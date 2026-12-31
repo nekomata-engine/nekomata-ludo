@@ -1,0 +1,63 @@
+# nekomata, in ludo
+
+A library with what a game needs around its rules, written in
+[ludo](https://github.com/ludo-lang/ludo): a screen of the game's own pixels, screen shake and flashes,
+sprites by number, players and their devices, prompts that show the right key, a pause menu, saves, and a
+palette that code and sprites follow.
+
+It is an experiment beside [nekomata](https://github.com/nekomata-engine/nekomata), the engine whose
+games are written in Lua, and takes its names from there. Its tools, a palette editor first, will be built
+in this repository too.
+
+Two games use it. Play them in your browser:
+[Rooftops](https://ludo-lang.github.io/ludo/rooftops/) and
+[mypong](https://ludo-lang.github.io/ludo/mypong/).
+
+## Use it in a game
+
+Copy the folder [`libs/nekomata`](libs/nekomata) into the `libs` folder beside your game's own file, and
+write `use "nekomata"`. [`nekomata.ludo`](libs/nekomata/nekomata.ludo) begins with an example and declares
+all that a game may name. The copy is yours: it changes only when you copy the folder again. Its version is
+in a line of that file.
+
+## Work on it
+
+`make check` runs the tests on Linux on x86-64, interpreted and compiled. It needs git, make and a C
+compiler that has ASan, such as gcc. The first run fetches ludo, at the commit that
+[`LUDO_COMMIT`](LUDO_COMMIT) names, into `.deps/ludo`.
+
+`make format` formats the C files of the tests. It needs [uv](https://docs.astral.sh/uv/).
+
+### The library and ludo at the same time
+
+Clone both beside each other. This tests the library over your clone of ludo as it stands, with what you
+have not committed:
+
+```sh
+make check LUDO=../ludo
+```
+
+- **A change to the library that needs a change to ludo**: merge ludo's first. Then put the commit it became
+  on ludo's `main` in `LUDO_COMMIT`, in the pull request here.
+- **A change to ludo that breaks the library** fails ludo's checks, through the copies that Rooftops and
+  mypong have. Mend the library in a pull request here, and copy it from there into the one that changes
+  ludo. Merge ludo's, move `LUDO_COMMIT` to what it became, and then merge the one here.
+
+To bring a new version to the two games, copy the folder into both in ludo's repository. Its checks fail
+when the two differ:
+
+```sh
+for game in rooftops mypong; do
+  rm -r ../ludo/examples/$game/libs/nekomata
+  cp -r libs/nekomata ../ludo/examples/$game/libs/
+done
+```
+
+### Versions
+
+A version is a tag, such as `v0.1.0`, on `main`. Once it has one, `make check` fails when the library
+changes and its version line does not.
+
+## Licence
+
+[zlib](LICENSE), as ludo has.
