@@ -1,0 +1,23 @@
+# nekomata, in ludo
+
+A game library written in ludo, and the home of its tools. `README.md` says how to build, test and work on
+ludo at the same time.
+
+- `libs/nekomata/`: the library. `nekomata.ludo` declares all that a game may name; the other files hold the
+  longer parts. A game copies this folder, so it uses nothing outside it.
+- `tests/`: `nekomata.ludo` is the library's own test program. `test_library.c` plays it and each mistake
+  that stops with a message, and `test_reload.c` saves files while a game runs. Both use ludo's test host.
+- `LUDO_COMMIT`: the commit of ludo that the tests are built from.
+
+## Before you…
+
+- **write ludo** → `.deps/ludo/.agents/skills/ludo/SKILL.md` (after `make ludo`), and ludo's
+  `docs/spec/` for what a call does
+- **write C in `tests/`** → `.deps/ludo/docs/agents/c-standard.md`
+- **name something** → `GLOSSARY.md` here, then ludo's
+- **add to the library** → ludo's own syntax or a `$.` call comes first: no wrapper that only renames one.
+  A function gets in when a real game needs it. A call that can only be a mistake stops with a message that
+  names the function, and has a row in `test_library.c`
+- **change the library** → raise its version line if that version has a tag. Never edit a game's copy
+- **look for a ticket** → they are in `ludo-lang/ludo`; the second stage is ludo-lang/ludo#358. Write
+  issue numbers in full, as the history here does

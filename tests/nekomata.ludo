@@ -1,5 +1,5 @@
--- The `nekomata` project library, called as a game calls it. test_interp.c and test_compiled.c put
--- this file beside a copy of libs/nekomata and run it, so an assert that fails fails `make check`.
+-- The library, called as a game calls it. test_library.c plays this file beside a copy of libs/, so
+-- an assert that fails fails `make check`.
 -- `to_logical` says where the camera puts a point of the game on the canvas.
 
 use "nekomata"
@@ -217,7 +217,7 @@ fn of_two_flashes_the_longer_time_counts()
 end
 of_two_flashes_the_longer_time_counts()
 
--- test_compiled.c looks at the colours: a flash that is whole, then half gone, then of
+-- test_library.c looks at the colours: a flash that is whole, then half gone, then of
 -- another colour, and then of a see-through one. It lies over all of the canvas, though the game shakes and scrolls.
 fn a_flash_covers_the_canvas(screen: !Target)
   n: !nekomata.Engine = small()
@@ -271,7 +271,7 @@ fn an_even_game_shakes_by_its_own_pixels(n: !nekomata.Engine, screen: !Target)
   $.assert(moved > 15, "it shakes")
 end
 
--- test_compiled.c looks at what is in the picture, and that the picture is then put on the screen.
+-- test_library.c looks at what is in the picture, and that the picture is then put on the screen.
 fn an_even_game_is_finished_in_its_picture(n: !nekomata.Engine, screen: !Target)
   n!.flash(0.1, $.rgb8(255, 0, 77))
   n!.settings.menu.effects = true
@@ -674,7 +674,7 @@ fn a_line_says_how_wide_it_is()
 end
 a_line_says_how_wide_it_is()
 
--- test_compiled.c looks at where all this lands and in which colours. A screen of 320 by 180 is
+-- test_library.c looks at where all this lands and in which colours. A screen of 320 by 180 is
 -- four times as large on the canvas.
 fn the_prompts_are_drawn(screen: !Target)
   p: !nekomata.Players = {}
@@ -944,7 +944,7 @@ fn a_shake_and_a_flash_stand_still_in_a_pause()
 end
 a_shake_and_a_flash_stand_still_in_a_pause()
 
--- test_compiled.c looks at where it lands and in which colours: on the second row, with a volume of 3,
+-- test_library.c looks at where it lands and in which colours: on the second row, with a volume of 3,
 -- then in the question, and with all the rows there is room for. A shake and scrolling do not move it.
 fn the_menu_is_drawn(screen: !Target)
   n: !nekomata.Engine = paused(QUIET)
@@ -972,7 +972,7 @@ end
 -- Sprites by number
 -- ---------------------------------------------------------------------------
 
--- test_compiled.c looks at which part of the sheet each one is. In 2 columns and 4 rows, they are the
+-- test_library.c looks at which part of the sheet each one is. In 2 columns and 4 rows, they are the
 -- first, the last of the first row, the first of the second and the last of all.
 fn the_sprites_of_a_sheet(screen: !Target)
   picture := $.graphics.slice_image($.graphics.debug_image, {
