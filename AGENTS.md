@@ -19,5 +19,6 @@ ludo at the same time.
   A function gets in when a real game needs it. A call that can only be a mistake stops with a message that
   names the function, and has a row in `test_library.c`
 - **change the library** → raise its version line if that version has a tag. Never edit a game's copy
-- **look for a ticket** → they are in `ludo-lang/ludo`; the second stage is ludo-lang/ludo#358. Write
-  issue numbers in full, as the history here does
+- **look for a ticket** → they are in this repository; the palette editor is nekomata-engine/nekomata-ludo#2.
+  Its spec, and tickets for the language, are in `ludo-lang/ludo`. Write issue numbers in full, as the
+  history here does
