@@ -72,6 +72,15 @@ pub fn has_open_field(e: AnimationEditor) -> bool
   e.naming.field.is_open or e.event_naming.field.is_open or e.file_actions.name.is_open
 end
 
+-- All that is under way belongs here: it is dropped where the file is another from now on.
+fn drop_what_is_under_way(e: !AnimationEditor)
+  e!.naming = {}
+  e!.event_naming = {}
+  e!.file_actions = {}
+  e!.drag = {}
+  e!.picking = none
+end
+
 -- Whether there is something that the file does not have. A drag is a change that the document has begun.
 pub fn has_unfinished(e: AnimationEditor) -> bool
   has_open_field(e) or e.document.changes.is_changing or e.document.changes.is_unsaved or e.file.is_not_saved
@@ -118,11 +127,7 @@ pub fn look_at_file(e: !AnimationEditor, folder: $.storage.Folder, m: !message.M
       end
     end
     animation_document.open(e!.document, a, e.file.state == open_file.State.ready)
-    e!.naming = {}
-    e!.file_actions = {}
-    e!.picking = none
-    e!.event_naming = {}
-    e!.drag = {}
+    drop_what_is_under_way(e!)
     animation_rows.keep_in_view(e!)
     animation_band.forget_events(e!.band)
     e!.text.is_stale = true
@@ -183,11 +188,7 @@ end
 
 fn start_afresh(e: !AnimationEditor)
   e!.document = {}
-  e!.naming = {}
-  e!.file_actions = {}
-  e!.picking = none
-  e!.event_naming = {}
-  e!.drag = {}
+  drop_what_is_under_way(e!)
   e!.why.clear()
   e!.first_row = 0
   e!.text = {}
