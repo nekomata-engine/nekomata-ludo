@@ -33,6 +33,13 @@ The tab *Palette* shows each slot with its name, its colour and, in a band at it
 colour. A click selects one. To give it another colour, click the hex value, type six digits and press
 Enter. Escape leaves the colour as it was.
 
+The four dials set red, green and blue, or hue, saturation and value, and *light*: how bright the
+colour looks, from 0 for black to 100 for white. Turning it keeps the hue. Drag a dial up or down, or turn the
+wheel over it. Ctrl turns finely, and Shift goes from one round number to the next. A double click opens a
+field for an exact number, and a right click takes the painted colour's own. *Reset to painted* does so for
+the whole colour. While the slot stays selected, turning saturation, value or light to an end and back
+brings the hue back.
+
 *Add* puts a slot at the end and *Insert* one after the selected, each with the colour of the one before it.
 *Delete* takes the selected one away. A click on its name lets you type another. To move a slot, drag its
 swatch to another's place, or hold Alt and press the arrow keys. Code asks for colours by name, so moving a

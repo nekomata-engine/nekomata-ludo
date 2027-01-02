@@ -23,6 +23,7 @@ pub type Document = struct
   can_change:  bool = false
   is_changing: bool = false
   is_unsaved:  bool = false -- a change was finished, and nobody has tried to write it yet
+  next_id:     u32 = 0 -- no slot has had it yet, those that were undone neither
   before:      Step = {} -- of the change that is under way, or was finished in this frame
   is_new:      bool = true -- these are for `keep`
   is_finished: bool = false
@@ -41,6 +42,10 @@ pub fn open(d: !Document, p: palette.Palette, can_change: bool)
   d! = {}
   d!.palette = p
   d!.can_change = can_change
+  for i in 0..<p.count do
+    d!.palette.slots[i].id = i as u32
+  end
+  d!.next_id = p.count as u32
 end
 
 -- ---------------------------------------------------------------------------
@@ -130,6 +135,8 @@ pub fn put_slot(d: !Document, at: usize, slot: palette.Slot)
     i -= 1
   end
   d!.palette.slots[at] = slot
+  d!.palette.slots[at].id = d.next_id
+  d!.next_id += 1
   d!.palette.count += 1
   d!.selected = at
   finish_change(d!) if is_alone

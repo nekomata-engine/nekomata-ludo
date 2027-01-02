@@ -1,7 +1,8 @@
 /* Plays the tools window over a folder in memory, interpreted and compiled, for the programs
    test_tools*.c. Each of them is a program of its own, and `make check` runs them all. Its words:
 
-   - a script of hands, one after the other: POINT, CLICK, KEYS, TYPE, WAIT;
+   - a script of hands, one after the other: POINT, CLICK, KEYS, TYPE, WAIT,
+     DRAG, WHEEL;
    - what the folder has: file_change, with ROOFTOPS and THE_LIBRARY;
    - what is drawn: filled, outlined, line_drawn, written, and in_frame for when;
    - what a place on the canvas shows at the end, sprites too: pixel_at;
@@ -44,6 +45,46 @@ bool tools_begin(int argc, char **argv);
 #define KEYS(list) {.frames = 1, .keys = (list), .key_count = COUNT(list)}, WAIT(1)
 #define TYPE(words) {.frames = 1, .text = (words)}
 #define WAIT(n) {.frames = (n)}
+
+/* The mouse beyond a click. */
+#define AT(x, y) .position = {(x), (y)}, .over = true
+/* A frame of a drag: the mouse goes up by so many pixels while the pointer stays, as it does when
+   the window keeps it. */
+#define DRAG(x, y, up)                                                                             \
+    {                                                                                              \
+        .frames = 1, .pointer = {                                                                  \
+            AT(x, y),                                                                              \
+            .motion = {0, -(float)(up)},                                                           \
+            .down = 1u << LUDO_POINTER_LEFT,                                                       \
+            .locked = true                                                                         \
+        }                                                                                          \
+    }
+#define DRAG_WITH(list, x, y, up)                                                                  \
+    {                                                                                              \
+        .frames = 1, .keys = (list), .key_count = COUNT(list), .pointer = {                        \
+            AT(x, y),                                                                              \
+            .motion = {0, -(float)(up)},                                                           \
+            .down = 1u << LUDO_POINTER_LEFT,                                                       \
+            .locked = true                                                                         \
+        }                                                                                          \
+    }
+#define LET_GO(x, y)                                                                               \
+    {                                                                                              \
+        .frames = 1, .pointer = { AT(x, y), .locked = true }                                       \
+    }
+#define WHEEL(x, y, away)                                                                          \
+    {                                                                                              \
+        .frames = 1, .pointer = { AT(x, y), .scroll = {0, -(float)(away)} }                        \
+    }
+#define WHEEL_WITH(list, x, y, away)                                                               \
+    {                                                                                              \
+        .frames = 1, .keys = (list), .key_count = COUNT(list), .pointer = {                        \
+            AT(x, y),                                                                              \
+            .scroll = {0, -(float)(away)}                                                          \
+        }                                                                                          \
+    }
+#define RIGHT_CLICK(x, y)                                                                          \
+    {.frames = 1, .pointer = {AT(x, y), .down = 1u << LUDO_POINTER_RIGHT}}, POINT(x, y)
 
 /* ---- The folder ----------------------------------------------------------------------- */
 

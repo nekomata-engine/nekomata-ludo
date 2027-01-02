@@ -1,0 +1,314 @@
+-- Round dials, each of which sets one number. They know nothing of what the numbers stand for: the tab
+-- hands over all its dials as they are in this frame, and is told what the author did to one of them.
+-- The tab's input:
+--
+--     if dial.hear(dials!, w!, row) then
+--       begin one change         if dials.has_begun
+--       set dials.which to dials.value, in that change or as one of its own    if dials.has_turned
+--       set dials.which to what it is at first                                 if dials.is_reset
+--       finish the change        if dials.has_ended
+--     end
+--
+-- A drag up or down turns a dial, and so does the wheel over it: Control turns finely, and Shift goes
+-- from one round number to the next. A double click opens a field for the number, and a click of the
+-- right button asks for a reset. While one is dragged the pointer is its own, hidden and in its place.
+
+use "precise"
+
+use "./controls.ludo"
+use "./keys.ludo"
+use "./text_field.ludo"
+use "./theme.ludo"
+
+-- What the dial's sweep goes over, from 0.
+pub type Scale = struct
+  most:     f64
+  step:     f64 -- the round numbers of Shift
+  per_unit: f64 = 1.0 -- a number is kept to so many parts of a whole one
+end
+
+-- A dial as it is in this frame.
+pub type Dial = struct
+  x:      f32 -- of its middle
+  y:      f32
+  name:   string
+  scale:  Scale
+  value:  f64
+  colour: $.Color
+end
+
+-- One is enough for all the dials of a tab.
+pub type Dials = struct
+  which:      usize = 0 -- the place, in the row, of the one that all else here is about
+  is_turning: bool = false -- it is dragged
+  has_begun:  bool = false -- these are for this frame alone
+  has_turned: bool = false
+  has_ended:  bool = false
+  is_reset:   bool = false
+  value:      f64 = 0.0 -- what it was turned to, or what was typed
+  field:      text_field.TextField = {} -- its `why` is the tab's to draw
+  at:         f64 = 0.0 -- from 0 to 1, for `value` before that was made a round number
+  has_moved:  bool = false -- since the press
+  frames:     u32 = LONG_AGO -- since the press before
+end
+
+const RADIUS:   f32 = 34.0
+const SWEEP:    f64 = 150.0 -- pixels of a drag from one end to the other
+const NOTCH:    f64 = 0.02 -- of the sweep, for one notch of the wheel
+const FINE:     f64 = 10.0 -- times finer, with Control
+const TWICE:    u32 = 18 -- frames, 0.3 seconds: a second press within them is a double click
+const LONG_AGO: u32 = 1000
+const SAME:     f64 = 0.000001 -- two numbers that differ by less, which is the error of a tab's own maths
+
+-- ---------------------------------------------------------------------------
+-- Numbers
+-- ---------------------------------------------------------------------------
+
+fn place_of(scale: Scale, value: f64) -> f64
+  precise.clamp(value / scale.most, 0.0, 1.0)
+end
+
+fn nearest(value: f64, step: f64) -> f64
+  precise.floor(value / step + 0.5) * step
+end
+
+fn number_at(scale: Scale, at: f64, is_stepped: bool) -> f64
+  value := at * scale.most
+  value = nearest(value, scale.step) if is_stepped
+  precise.clamp(precise.floor(value * scale.per_unit + 0.5) / scale.per_unit, 0.0, scale.most)
+end
+
+-- As the dial shows it. A hue of 359.7 is no 360.
+fn whole(d: Dial) -> u32
+  precise.min(nearest(d.value, 1.0), d.scale.most) as u32
+end
+
+-- What was typed is digits only, and no more than the scale has, so this cannot be too large.
+fn number_of(digits: []u8) -> u32
+  number: u32 = 0
+  for byte in digits do
+    number = number * 10 + (byte - 0x30) as u32
+  end
+  number
+end
+
+-- ---------------------------------------------------------------------------
+-- Input
+-- ---------------------------------------------------------------------------
+
+-- Once in each frame, with all the tab's dials that can be used. True where the author did something
+-- to one, or is about to: then look at what it was, or call `let_go` to refuse it.
+pub fn hear(d: !Dials, w: !controls.Window, row: []Dial) -> bool
+  d!.has_begun = false
+  d!.has_turned = false
+  d!.has_ended = false
+  d!.is_reset = false
+  d!.frames += 1 if d.frames < LONG_AGO
+  let_go(d!) if d.which >= row.len
+  if d.field.is_open then
+    hear_field(d!, w!, row[d.which])
+    return d.has_turned if d.has_turned or d.field.is_open
+  end
+  if d.is_turning then
+    drag(d!, w!, row[d.which])
+    return true
+  end
+  for i in 0..<row.len do
+    return touch(d!, w!, row[i], i) if is_over(w, row[i])
+  end
+  false
+end
+
+-- Ends a drag or closes the field, with no more said of it. For what is refused, or was undone.
+pub fn let_go(d: !Dials)
+  d!.is_turning = false
+  d!.has_begun = false
+  d!.has_turned = false
+  d!.has_ended = false
+  d!.is_reset = false
+  d!.frames = LONG_AGO
+  text_field.close(d!.field)
+end
+
+fn is_over(w: controls.Window, one: Dial) -> bool
+  around: controls.Box = { x = one.x - RADIUS, y = one.y - RADIUS, w = RADIUS * 2.0, h = RADIUS * 2.0 }
+  return false if not controls.is_hovered(w, around)
+  across := w.pointer.x - one.x
+  down   := w.pointer.y - one.y
+  across * across + down * down <= RADIUS * RADIUS
+end
+
+-- What is done to a dial that the pointer is over.
+fn touch(d: !Dials, w: !controls.Window, one: Dial, i: usize) -> bool
+  if w.pressed then
+    is_double := d.which == i and d.frames <= TWICE
+    d!.which = i
+    w!.is_taken = true
+    if is_double then
+      open_field(d!, one)
+      return true
+    end
+    d!.frames = 0
+    d!.is_turning = true
+    d!.has_begun = true
+    d!.has_moved = false
+    d!.value = one.value
+    d!.at = place_of(one.scale, one.value)
+    return true
+  end
+  if $.input.pointer_pressed($.input.PointerButton.right) then
+    d!.which = i
+    d!.is_reset = true
+    return true
+  end
+  away := -$.input.scroll().y as f64 -- from the author
+  return false if away == 0.0 or w.held
+  -- It goes on from where the last notch left it, or a small one would never reach the next number.
+  d!.at = place_of(one.scale, one.value) if d.which != i or precise.abs(d.value - one.value) > SAME
+  d!.which = i
+  turn(d!, one.scale, away * NOTCH)
+  true
+end
+
+fn turn(d: !Dials, scale: Scale, by: f64)
+  travel := by
+  travel = by / FINE if keys.is_control_down()
+  d!.at = precise.clamp(d.at + travel, 0.0, 1.0)
+  d!.value = number_at(scale, d.at, keys.is_shift_down())
+  d!.has_turned = true
+end
+
+-- The motion is that of the mouse, which goes on where the window ends.
+fn drag(d: !Dials, w: !controls.Window, one: Dial)
+  w!.is_taken = true
+  up := -$.input.pointer_motion().y as f64
+  if up != 0.0 then
+    d!.has_moved = true
+    turn(d!, one.scale, up / SWEEP)
+  end
+  if w.held then
+    w!.is_kept = d.has_moved
+  else
+    d!.is_turning = false
+    d!.has_ended = true
+  end
+end
+
+-- ---------------------------------------------------------------------------
+-- The field for a number
+-- ---------------------------------------------------------------------------
+
+fn field_box(one: Dial) -> controls.Box
+  { x = one.x - 44.0, y = one.y + 63.0, w = 88.0, h = 30.0 }
+end
+
+fn open_field(d: !Dials, one: Dial)
+  room: ![16]u8 = { [_] = 0 }
+  d!.frames = LONG_AGO
+  text_field.open(d!.field, format(room!, "{}", whole(one)), controls.LARGE)
+end
+
+fn hear_field(d: !Dials, w: !controls.Window, one: Dial)
+  room: ![48]u8 = { [_] = 0 }
+  text_field.hear(d!.field, w!, field_box(one))
+  while text_field.take_letter(d!.field) do
+    text_field.refuse(d!.field, rule(room!, one.scale)) if not is_in(one.scale, d.field.text.view())
+  end
+  return if not d.field.is_entered
+  if d.field.text.len == 0 then
+    text_field.complain(d!.field, rule(room!, one.scale))
+    return
+  end
+  typed := number_of(d.field.text.view())
+  -- Entering the number that it shows leaves a number between two whole ones as it is.
+  if typed != whole(one) then
+    d!.value = typed as f64
+    d!.has_turned = true
+  end
+  text_field.close(d!.field)
+end
+
+fn rule(room: ![48]u8, scale: Scale) -> []u8
+  format(room!, "a whole number from 0 to {}", scale.most as u32)
+end
+
+-- Whether it is digits only, or nothing yet, and no number above the scale's.
+fn is_in(scale: Scale, text: []u8) -> bool
+  number: u32 = 0
+  for byte in text do
+    return false if byte < 0x30 or byte > 0x39
+    number = number * 10 + (byte - 0x30) as u32
+    return false if number as f64 > scale.most
+  end
+  true
+end
+
+-- ---------------------------------------------------------------------------
+-- Drawing
+-- ---------------------------------------------------------------------------
+
+-- The sweep goes clockwise from the bottom left to the bottom right, in short lines for want of an arc.
+const FROM:  f64 = 2.356194490192345 -- radians clockwise from the right: 135 degrees
+const WHOLE: f64 = 4.71238898038469 -- 270 degrees
+const LINES: usize = 18
+
+type Point = struct
+  x: f32
+  y: f32
+end
+
+-- Where the lines meet, each 15 degrees after the one before, on a circle of radius 1. Worked out here
+-- each time, they would cost more than all else in a frame.
+const MEET: [19]Point = {
+  { x = -0.7071068, y = 0.7071068 }, { x = -0.8660254, y = 0.5 }, { x = -0.9659258, y = 0.258819 },
+  { x = -1.0, y = 0.0 }, { x = -0.9659258, y = -0.258819 }, { x = -0.8660254, y = -0.5 },
+  { x = -0.7071068, y = -0.7071068 }, { x = -0.5, y = -0.8660254 }, { x = -0.258819, y = -0.9659258 },
+  { x = 0.0, y = -1.0 }, { x = 0.258819, y = -0.9659258 }, { x = 0.5, y = -0.8660254 },
+  { x = 0.7071068, y = -0.7071068 }, { x = 0.8660254, y = -0.5 }, { x = 0.9659258, y = -0.258819 },
+  { x = 1.0, y = 0.0 }, { x = 0.9659258, y = 0.258819 }, { x = 0.8660254, y = 0.5 },
+  { x = 0.7071068, y = 0.7071068 },
+}
+
+pub fn draw(d: Dials, screen: !Target, row: []Dial)
+  for i in 0..<row.len do
+    draw_one(screen!, row[i])
+    text_field.draw(d.field, screen!, field_box(row[i])) if i == d.which
+  end
+end
+
+fn draw_one(screen: !Target, one: Dial)
+  at := place_of(one.scale, one.value)
+  angle := FROM + at * WHOLE
+  tip: Point = { x = precise.cos(angle) as f32, y = precise.sin(angle) as f32 }
+  whole_lines := (at * LINES as f64) as usize
+  draw_ring(screen!, one, whole_lines, LINES, theme.surface_high())
+  if at > 0.0 then
+    draw_ring(screen!, one, 0, whole_lines, one.colour)
+    draw_piece(screen!, one, MEET[whole_lines], tip, one.colour)
+  end
+  cap := RADIUS - 10.0
+  screen!.fill_ellipse({ position = $.vec2(one.x - cap, one.y - cap), size = $.vec2(cap * 2.0, cap * 2.0),
+                         paint = theme.surface_high() })
+  screen!.stroke_line({ point_a = $.vec2(one.x, one.y), point_b = on_circle(one, tip, RADIUS - 12.0),
+                        thickness = 3.0, paint = one.colour })
+  words: controls.Box = { x = one.x - 44.0, y = one.y + 40.0, w = 88.0, h = 24.0 }
+  controls.write_in_middle(screen!, one.name, words, controls.LARGE, one.colour)
+  room: ![16]u8 = { [_] = 0 }
+  controls.write_in_middle(screen!, format(room!, "{}", whole(one)), field_box(one), controls.LARGE, theme.text())
+end
+
+-- The lines of the sweep from one up to another.
+fn draw_ring(screen: !Target, one: Dial, first: usize, last: usize, colour: $.Color)
+  for i in first..<last do
+    draw_piece(screen!, one, MEET[i], MEET[i + 1], colour)
+  end
+end
+
+fn draw_piece(screen: !Target, one: Dial, from: Point, to: Point, colour: $.Color)
+  screen!.stroke_line({ point_a = on_circle(one, from, RADIUS - 3.0), point_b = on_circle(one, to, RADIUS - 3.0),
+                        thickness = 6.0, paint = colour })
+end
+
+fn on_circle(one: Dial, at: Point, radius: f32) -> $.vec2
+  $.vec2(one.x + at.x * radius, one.y + at.y * radius)
+end

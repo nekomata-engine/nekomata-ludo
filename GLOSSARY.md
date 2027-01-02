@@ -30,5 +30,14 @@ The picture of one palette slot in the tools window: its colour, its painted col
 **Preview**:
 A cell of one of the game's PNGs in the tools window, twice: as it was painted, and with the palette.
 
+**Dial**:
+A round control of the tools window that sets one number.
+_Avoid_: encoder (nekomata's word for it), knob
+
+**Lightness**:
+How bright a colour looks, from 0 for black to 100 for white. Pure yellow has 97 and pure blue 45, though both
+have the value 100. Its dial says *light*.
+_Avoid_: brightness, value (that is the V of HSV)
+
 **Read-only file**:
 A file that the tools show and never write, because it has something in it that they do not understand.

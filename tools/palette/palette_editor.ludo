@@ -8,6 +8,7 @@ use "../window/keys.ludo"
 use "../window/message.ludo"
 use "../window/text_field.ludo"
 use "./palette.ludo"
+use "./palette_dials.ludo"
 use "./palette_document.ludo"
 use "./palette_file.ludo"
 
@@ -36,6 +37,7 @@ pub type PaletteEditor = struct
   name:        text_field.TextField = {}
   is_dragging: bool = false -- the selected slot, by its swatch
   repeat:      keys.Repeat = {} -- of the keys that move it
+  dials:       palette_dials.PaletteDials = {}
 end
 
 pub fn is_empty(e: PaletteEditor) -> bool
@@ -55,7 +57,7 @@ pub fn may_change(e: PaletteEditor, m: !message.Message) -> bool
 end
 
 -- Once a second, and before each write. Where another program changed the file, or deleted it, this
--- reads it and starts afresh: what the author had not finished or not saved is dropped.
+-- reads it and starts afresh: what the author had not finished or not saved is dropped, and so is a drag.
 pub fn look(e: !PaletteEditor, folder: $.storage.Folder, m: !message.Message)
   e!.has_library = has_library(folder)
   version := version_of(folder)
@@ -65,7 +67,7 @@ pub fn look(e: !PaletteEditor, folder: $.storage.Folder, m: !message.Message)
   is_dropping := has_unfinished(e)
   index := e.document.selected
   name := e.document.palette.slots[index].name
-  e! = { version = version, has_library = e.has_library }
+  e! = { version = version, has_library = e.has_library, dials = { is_rgb = e.dials.is_rgb } }
   read(e!, folder)
   select(e!, name.view(), index)
   is_still_unreadable := was_unreadable and e.version == UNREADABLE
@@ -75,7 +77,8 @@ end
 -- Whether there is something that the file does not have. Each field of the tab belongs here, and a
 -- drag is a change that the document has begun.
 fn has_unfinished(e: PaletteEditor) -> bool
-  e.document.is_changing or e.document.is_unsaved or e.not_saved or e.hex.is_open or e.name.is_open
+  return true if e.hex.is_open or e.name.is_open or e.dials.dials.field.is_open
+  e.document.is_changing or e.document.is_unsaved or e.not_saved
 end
 
 fn version_of(folder: $.storage.Folder) -> u64

@@ -140,6 +140,88 @@ static void check_an_edit_drops_any_change_that_has_begun(void) {
     LUDO_CHECK(left_behind.writes == 0 && strcmp(left_behind.palette, edited()) == 0);
 }
 
+/* Dark blue's red is dragged from 29 to 80 when the edit comes. The cursor is let go at the next
+   look, and the hand that drags on turns nothing. The dials still show red, green and blue, and the
+   next drag begins with what the file has now. */
+static void check_an_edit_in_the_middle_of_a_dials_drag(void) {
+    const file_change folder[] = {ROOFTOPS, THE_LIBRARY, {58, "palette.ludo", edited(), 0, 0}};
+    static const held script[] = {
+        SELECT_DARK_BLUE,   CLICK(1130, 310),   WAIT(50),           PRESS(934, 402),
+        DRAG(934, 402, 30), DRAG(934, 402, 0),  DRAG(934, 402, 0),  DRAG(934, 402, 0),
+        DRAG(934, 402, 0),  DRAG(934, 402, 0),  DRAG(934, 402, 30), POINT(934, 402), /* 56 to 63 */
+        PRESS(934, 402),    DRAG(934, 402, 30), LET_GO(934, 402),
+    };
+    const char *const shows[] = {
+        in_frame(60, DARK_BLUE_IS(0x502b53)),
+        in_frame(61, DARK_BLUE_IS(GREEN)),
+        in_frame(61, DROPPED_BELOW),
+        in_frame(61, "release_pointer_lock"),
+        in_frame(61, written("slot 2 of 10", 890, 130, 16, TEXT)),
+        in_frame(61, written("R", 926, 446, 16, 0xe84848)),
+        in_frame(63, DARK_BLUE_IS(GREEN)),
+        in_frame(66, DARK_BLUE_IS(0x33aa55)),
+    };
+    LUDO_CHECK(tools_play(script, COUNT(script), 63, folder, COUNT(folder), shows, 7));
+    LUDO_CHECK(left_behind.writes == 0 && strcmp(left_behind.palette, edited()) == 0);
+    LUDO_CHECK(tools_play(script, COUNT(script), 67, folder, COUNT(folder), shows, COUNT(shows)));
+    LUDO_CHECK(left_behind.writes == 1);
+}
+
+/* Dark blue is on its way to the first place when the edit comes. It is let go there, and stays
+   where the file has it. */
+static void check_an_edit_in_the_middle_of_a_slots_drag(void) {
+    const file_change folder[] = {ROOFTOPS, THE_LIBRARY, {58, "palette.ludo", edited(), 0, 0}};
+    static const held script[] = {
+        WAIT(54),
+        PRESS(200, 200),
+        {.frames = 7,
+         .pointer = {.position = {60, 200}, .over = true, .down = 1u << LUDO_POINTER_LEFT}},
+        POINT(60, 200), /* in 63 */
+    };
+    const char *const lands = outlined(42, 136, 121, 150, 5, 0x569cd6);
+    const char *const shows[] = {
+        in_frame(60, lands),
+        in_frame(61, DARK_BLUE_IS(GREEN)),
+        in_frame(61, DROPPED_BELOW),
+        in_frame(64, DARK_BLUE_IS(GREEN)),
+        in_frame(64, written("slot 2 of 10", 890, 130, 16, TEXT)),
+    };
+    const play how = {.frames = 64,
+                      .script = script,
+                      .script_count = COUNT(script),
+                      .changes = folder,
+                      .change_count = COUNT(folder),
+                      .shows = shows,
+                      .show_count = COUNT(shows)};
+    LUDO_CHECK(never_does("tools.ludo", how, in_frame(61, lands)));
+    LUDO_CHECK(left_behind.writes == 0 && strcmp(left_behind.palette, edited()) == 0);
+}
+
+/* A name and a dial's number that are being typed are unfinished as well. */
+static void check_an_edit_closes_every_field(void) {
+    const file_change folder[] = {ROOFTOPS, THE_LIBRARY, {30, "palette.ludo", edited(), 0, 0}};
+    static const held name[] = {SELECT_DARK_BLUE, CLICK(1000, 153), TYPE("glow")};
+    static const held number[] = {SELECT_DARK_BLUE, CLICK(934, 402), CLICK(934, 402), TYPE("12")};
+    const char *const shows[] = {in_frame(61, DROPPED_BELOW), in_frame(61, DARK_BLUE_IS(GREEN)),
+                                 in_frame(60, outlined(884, 145, 366, 18, 1, 0x569cd6)),
+                                 in_frame(60, outlined(890, 465, 88, 30, 1, 0x569cd6))};
+    play how = {.frames = 61,
+                .script = name,
+                .script_count = COUNT(name),
+                .changes = folder,
+                .change_count = COUNT(folder),
+                .shows = shows,
+                .show_count = 3};
+    LUDO_CHECK(
+        never_does("tools.ludo", how, in_frame(61, outlined(884, 145, 366, 18, 1, 0x569cd6))));
+    how.script = number;
+    how.script_count = COUNT(number);
+    const char *const of_number[] = {shows[0], shows[1], shows[3]};
+    how.shows = of_number;
+    LUDO_CHECK(
+        never_does("tools.ludo", how, in_frame(61, outlined(890, 465, 88, 30, 1, 0x569cd6))));
+}
+
 /* A change that could not be saved is dropped as well, and nothing is "not saved" any more. */
 static void check_an_edit_drops_what_was_not_saved(void) {
     const file_change folder[] = {ROOFTOPS,
@@ -279,6 +361,9 @@ int main(int argc, char **argv) {
     check_an_edit_just_before_an_undo_wins();
     check_an_edit_in_the_middle_of_typing();
     check_an_edit_drops_any_change_that_has_begun();
+    check_an_edit_in_the_middle_of_a_dials_drag();
+    check_an_edit_in_the_middle_of_a_slots_drag();
+    check_an_edit_closes_every_field();
     check_an_edit_drops_what_was_not_saved();
     check_a_damaged_file_is_read_only_until_it_is_mended();
     check_a_file_that_cannot_be_read_for_a_while();

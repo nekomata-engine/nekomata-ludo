@@ -31,6 +31,7 @@ pub type Window = struct
   held:     bool = false
   released: bool = false
   is_taken:  bool = false -- by one control, which hears the pointer alone in this frame
+  is_kept:   bool = false -- by a drag that goes on past the window's edge: the cursor is hidden and stays
   is_typing: bool = false -- into a text field, so that a letter is no shortcut
 end
 
@@ -43,7 +44,15 @@ pub fn hear(w: !Window)
   w!.released = $.input.pointer_released($.input.PointerButton.left)
   w!.began = w.pointer if w.pressed
   w!.is_taken = false
+  w!.is_kept = false
   w!.is_typing = false
+end
+
+-- Once in each frame, after every control was asked. ludo may refuse to keep it, and then is asked
+-- again. A drag that is gone in whatever way lets the cursor go here.
+pub fn keep_pointer(w: Window)
+  $.input.request_pointer_lock() if w.is_kept and not $.input.pointer_locked()
+  $.input.release_pointer_lock() if not w.is_kept and $.input.pointer_locked()
 end
 
 fn has(b: Box, at: $.vec2) -> bool

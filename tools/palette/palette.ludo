@@ -9,6 +9,7 @@ pub type Slot = struct
   name:    TextBuf[LONGEST_NAME] = {}
   painted: ?u32 = none -- 0xrrggbb, as the PNGs have it
   colour:  u32 = 0
+  id:      u32 = 0 -- which slot it is, wherever it goes and whatever its name: the document gives it
 end
 
 pub type Palette = struct

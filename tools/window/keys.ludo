@@ -8,6 +8,10 @@ pub fn is_alt_down() -> bool
   $.input.key_down($.input.Key.left_alt) or $.input.key_down($.input.Key.right_alt)
 end
 
+pub fn is_shift_down() -> bool
+  $.input.key_down($.input.Key.left_shift) or $.input.key_down($.input.Key.right_shift)
+end
+
 -- ludo tells of a key once, when it goes down. This is for keys that go on working while they are
 -- held, as the system's do in any text. One value is enough for all the keys that one place asks for.
 pub type Repeat = struct

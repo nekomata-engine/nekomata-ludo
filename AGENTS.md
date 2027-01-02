@@ -5,11 +5,13 @@ ludo at the same time.
 
 - `libs/nekomata/`: the library. `nekomata.ludo` declares all that a game may name; the other files hold the
   longer parts. A game copies this folder, so it uses nothing outside it.
+- `libs/precise/`: ludo's own library for maths, which the tools use. It is a copy: change it in ludo.
 - `tools.ludo` and `tools/`: the tools window, a program of its own. `tools/window/` has its colours and its
   controls, and knows nothing of palettes. `tools/palette/` has the Palette tab: `palette.ludo` is a palette in
   hand, `palette_document.ludo` has its commands and undo, `palette_file.ludo` reads and writes its file,
   `palette_editor.ludo` is what the tab has open and saves it, `palette_layout.ludo` says where things are,
-  `palette_tab.ludo` has the input and the drawing, and `preview.ludo` shows a sprite before and after.
+  `colours.ludo` has the maths of colours, `palette_tab.ludo` has the input and the drawing of the whole tab, and
+  the other files have a part of it each, such as the dials or the preview of a sprite.
   `tools/art.ludo` finds the game's PNGs and hears of their changes. `tools/editors.ludo` is the one value
   with what every tab has open. The scripts in `tools/` are the repository's.
 - `tests/`: `nekomata.ludo` is the library's own test program. `test_library.c` plays it and each mistake
