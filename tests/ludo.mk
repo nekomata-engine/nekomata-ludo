@@ -16,7 +16,7 @@ $(BUILD)/objects/%.o: %.c $(TEST_HEADERS)
 	@mkdir -p $(@D)
 	@$(CC) $(TEST_CFLAGS) -w -c -o $@ $<
 
-$(BUILD)/objects/ours/%.o: $(HERE)/tests/%.c $(HERE)/tests/tools_play.h $(TEST_HEADERS)
+$(BUILD)/objects/ours/%.o: $(HERE)/tests/%.c $(wildcard $(HERE)/tests/*.h) $(TEST_HEADERS)
 	@mkdir -p $(@D)
 	@$(CC) $(TEST_CFLAGS) -c -o $@ $<
 

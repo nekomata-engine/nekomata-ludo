@@ -1,0 +1,127 @@
+-- The list of slots: the buttons that add, insert and delete one, and moving one by dragging its
+-- swatch or with Alt and the arrow keys.
+
+use "../editors.ludo"
+use "../window/controls.ludo"
+use "../window/keys.ludo"
+use "../window/message.ludo"
+use "../window/theme.ludo"
+use "./palette.ludo"
+use "./palette_document.ludo"
+use "./palette_editor.ludo"
+use "./palette_layout.ludo"
+use "./palette_name.ludo"
+
+const ADD:    controls.Box = { x = 890.0, y = 560.0, w = 113.0, h = 36.0 }
+const INSERT: controls.Box = { x = 1013.0, y = 560.0, w = 113.0, h = 36.0 }
+const DELETE: controls.Box = { x = 1136.0, y = 560.0, w = 113.0, h = 36.0 }
+const HINT:   controls.Box = { x = 30.0, y = 676.0, w = 800.0, h = 8.0 }
+
+-- ---------------------------------------------------------------------------
+-- The buttons
+-- ---------------------------------------------------------------------------
+
+fn is_full(e: palette_editor.PaletteEditor) -> bool
+  e.document.palette.count == palette.MOST_SLOTS
+end
+
+fn has_one(e: palette_editor.PaletteEditor) -> bool
+  e.document.palette.count == 1
+end
+
+fn hear_buttons(open: !editors.Editors, w: controls.Window)
+  adds    := controls.is_clicked(w, ADD)
+  inserts := controls.is_clicked(w, INSERT)
+  deletes := controls.is_clicked(w, DELETE)
+  return if not adds and not inserts and not deletes
+  return if not palette_editor.may_change(open.palette, open!.message)
+  if deletes then
+    delete(open!)
+  elseif is_full(open.palette) then
+    message.say(open!.message, "A palette has 256 slots at most.")
+  elseif adds then
+    palette_document.add_slot_after(open!.palette.document, open.palette.document.palette.count - 1)
+  else
+    palette_document.add_slot_after(open!.palette.document, open.palette.document.selected)
+  end
+end
+
+fn delete(open: !editors.Editors)
+  if has_one(open.palette) then
+    message.say(open!.message, "A palette has one slot at least.")
+    return
+  end
+  name := palette_editor.selected_slot(open.palette).name
+  palette_document.delete_selected(open!.palette.document)
+  palette_name.say_where_it_was(open!.message, name.view())
+end
+
+-- ---------------------------------------------------------------------------
+-- Moving
+-- ---------------------------------------------------------------------------
+
+-- To be called when a swatch was pressed and is selected. Where nothing may be changed, the drag only
+-- says so, once it gets to another swatch.
+pub fn begin_drag(open: !editors.Editors)
+  _ = palette_document.begin_change(open!.palette.document)
+  open!.palette.is_dragging = true
+end
+
+-- Where the slot that is dragged would land: the other swatch that the pointer is on.
+pub fn target(e: palette_editor.PaletteEditor, w: controls.Window) -> ?usize
+  return none if not e.is_dragging
+  slots := e.document.palette.count
+  for i in 0..<slots do
+    return i if i != e.document.selected and controls.is_under_pointer(w, palette_layout.cell(slots, i))
+  end
+  return none
+end
+
+fn hear_drag(open: !editors.Editors, w: !controls.Window)
+  return if not open.palette.is_dragging
+  w!.is_taken = true
+  to := target(open.palette, w) or open.palette.document.selected
+  if not open.palette.document.is_changing then -- it was undone, or nothing may be changed
+    return if w.held and not open.palette.document.can_change and to == open.palette.document.selected
+    _ = palette_editor.may_change(open.palette, open!.message) if to != open.palette.document.selected
+    open!.palette.is_dragging = false
+    return
+  end
+  return if w.held
+  palette_document.move_selected(open!.palette.document, to)
+  palette_document.finish_change(open!.palette.document)
+  open!.palette.is_dragging = false
+end
+
+-- Left and right by one place, up and down by a row.
+pub fn hear_shortcuts(open: !editors.Editors)
+  return if palette_editor.is_empty(open.palette) or open.palette.document.is_changing or not keys.is_alt_down()
+  from  := open.palette.document.selected
+  count := open.palette.document.palette.count
+  row   := palette_layout.columns(count)
+  to := from
+  to = from - 1 if keys.is_struck(open!.palette.repeat, $.input.Key.left) and from >= 1
+  to = from + 1 if keys.is_struck(open!.palette.repeat, $.input.Key.right) and from + 1 < count
+  to = from - row if keys.is_struck(open!.palette.repeat, $.input.Key.up) and from >= row
+  to = from + row if keys.is_struck(open!.palette.repeat, $.input.Key.down) and from + row < count
+  return if to == from or not palette_editor.may_change(open.palette, open!.message)
+  palette_document.move_selected(open!.palette.document, to)
+end
+
+-- ---------------------------------------------------------------------------
+-- The tab's calls
+-- ---------------------------------------------------------------------------
+
+pub fn hear(open: !editors.Editors, w: !controls.Window)
+  return if palette_editor.is_empty(open.palette)
+  hear_drag(open!, w!)
+  hear_buttons(open!, w)
+end
+
+pub fn draw(e: palette_editor.PaletteEditor, w: controls.Window, screen: !Target)
+  is_fixed := not e.document.can_change
+  controls.draw_button(screen!, w, ADD, "Add", { is_off = is_fixed or is_full(e) })
+  controls.draw_button(screen!, w, INSERT, "Insert", { is_off = is_fixed or is_full(e) })
+  controls.draw_button(screen!, w, DELETE, "Delete", { is_off = is_fixed or has_one(e) })
+  controls.write(screen!, "drag or Alt+arrows: move    Ctrl+Z: undo", HINT.x, HINT.y, controls.SMALL, theme.text_dim())
+end

@@ -4,7 +4,7 @@
 use "./controls.ludo"
 use "./theme.ludo"
 
-const LONGEST: usize = 144
+pub const LONGEST: usize = 144
 const FRAMES:  u32 = 240 -- four seconds, for a line of small letters or two
 
 pub const PLACE: controls.Box = { x = 840.0, y = 644.0, w = 410.0, h = 50.0 } -- of three lines at most

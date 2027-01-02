@@ -1,0 +1,69 @@
+-- The selected slot's name, which can be typed.
+
+use "../editors.ludo"
+use "../window/controls.ludo"
+use "../window/message.ludo"
+use "../window/text_field.ludo"
+use "../window/theme.ludo"
+use "./palette.ludo"
+use "./palette_document.ludo"
+use "./palette_editor.ludo"
+
+const FIELD: controls.Box = { x = 884.0, y = 145.0, w = 366.0, h = 18.0 }
+const WHY:   controls.Box = { x = 890.0, y = 272.0, w = 360.0, h = 8.0 }
+
+-- A letter that no name can have here is refused. A whole name that will not do, such as one that is
+-- taken, stays with its reason, because more letters can mend it.
+pub fn hear(open: !editors.Editors, w: !controls.Window)
+  return if palette_editor.is_empty(open.palette)
+  if not open.palette.name.is_open then
+    if controls.is_pressed(w, FIELD) and palette_editor.may_change(open.palette, open!.message) then
+      name := palette_editor.selected_slot(open.palette).name
+      text_field.open(open!.palette.name, name.view(), controls.SMALL)
+    end
+    return
+  end
+  text_field.hear(open!.palette.name, w!, FIELD)
+  return if not open.palette.name.is_open
+  while text_field.take_letter(open!.palette.name) do
+    if reason := palette.why_no_beginning(open.palette.name.text.view()) then
+      text_field.refuse(open!.palette.name, reason)
+    end
+  end
+  return if open.palette.name.why.len > 0 and not open.palette.name.is_entered
+  slot := open.palette.document.selected
+  name := open.palette.name.text
+  if reason := palette.why_no_new_name(open.palette.document.palette, slot, name.view()) then
+    text_field.complain(open!.palette.name, reason)
+  elseif open.palette.name.is_entered then
+    enter(open!)
+  end
+end
+
+fn enter(open: !editors.Editors)
+  before := palette_editor.selected_slot(open.palette).name
+  after  := open.palette.name.text
+  text_field.close(open!.palette.name)
+  return if palette.is_same(before.view(), after.view())
+  palette_document.rename_selected(open!.palette.document, after.view())
+  say_where_it_was(open!.message, before.view())
+end
+
+-- After a name went away. Whether the game's code has it, only its compiler knows.
+pub fn say_where_it_was(m: !message.Message, name: []u8)
+  room: ![message.LONGEST]u8 = { [_] = 0 }
+  message.say(m!, format(room!, "If the game still uses {}, its compile errors in the terminal name the places.",
+                         name))
+end
+
+pub fn draw(e: palette_editor.PaletteEditor, w: controls.Window, screen: !Target)
+  if e.name.is_open then
+    text_field.draw(e.name, screen!, FIELD)
+    controls.write(screen!, controls.fitting(e.name.why.view(), WHY.w, controls.SMALL), WHY.x, WHY.y,
+                   controls.SMALL, theme.danger())
+    return
+  end
+  text_field.draw_closed(screen!, w, FIELD)
+  controls.write(screen!, palette_editor.selected_slot(e).name.view(), FIELD.x + text_field.inset(controls.SMALL),
+                 FIELD.y + 5.0, controls.SMALL, theme.text())
+end

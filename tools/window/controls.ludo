@@ -197,6 +197,7 @@ pub type Swatch = struct
   colour:      $.Color
   band:        ?$.Color = none -- at the right; without one there is a stroke through it
   is_selected: bool = false
+  is_target:   bool = false -- what is dragged would land here
   has_name:    bool = true -- there is room for one below
 end
 
@@ -211,7 +212,9 @@ pub fn draw_swatch(screen: !Target, w: Window, cell: Box, name: []u8, swatch: Sw
   band_w = 3.0 if band_w < 3.0
   fill(screen!, b, swatch.colour)
   draw_band(screen!, { x = b.x + b.w - band_w, y = b.y, w = band_w, h = b.h }, swatch.band)
-  if swatch.is_selected then
+  if swatch.is_target then
+    outline(screen!, b, 5.0, theme.accent())
+  elseif swatch.is_selected then
     outline(screen!, b, 3.0, theme.selection())
   elseif is_hovered(w, cell) then
     outline(screen!, b, 3.0, theme.accent())

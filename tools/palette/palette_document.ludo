@@ -117,3 +117,67 @@ pub fn set_colour(d: !Document, slot: usize, colour: u32)
   d!.palette.slots[slot].colour = colour
   finish_change(d!) if is_alone
 end
+
+-- Puts this slot at `at`, before the one that is there, and selects it. A palette that is full stays
+-- as it is.
+pub fn put_slot(d: !Document, at: usize, slot: palette.Slot)
+  return if d.palette.count == palette.MOST_SLOTS
+  is_alone := begin_change(d!)
+  return if not d.is_changing
+  i := d.palette.count
+  while i > at do
+    d!.palette.slots[i] = d.palette.slots[i - 1]
+    i -= 1
+  end
+  d!.palette.slots[at] = slot
+  d!.palette.count += 1
+  d!.selected = at
+  finish_change(d!) if is_alone
+end
+
+-- A new one, with that one's colour, for code only and with a name that is free.
+pub fn add_slot_after(d: !Document, before: usize)
+  name := palette.free_name(d.palette, before + 2) -- its own number, as the tools count slots
+  put_slot(d!, before + 1, { name = name, colour = d.palette.slots[before].colour })
+end
+
+-- The next one is selected then, or the last. The only one stays.
+pub fn delete_selected(d: !Document)
+  return if d.palette.count <= 1
+  is_alone := begin_change(d!)
+  return if not d.is_changing
+  for i in d.selected + 1..<d.palette.count do
+    d!.palette.slots[i - 1] = d.palette.slots[i]
+  end
+  d!.palette.count -= 1
+  d!.selected = d.palette.count - 1 if d.selected == d.palette.count
+  finish_change(d!) if is_alone
+end
+
+-- To the place `to`. Those between the two make room.
+pub fn move_selected(d: !Document, to: usize)
+  is_alone := begin_change(d!)
+  return if not d.is_changing
+  slot := d.palette.slots[d.selected]
+  i := d.selected
+  while i < to do
+    d!.palette.slots[i] = d.palette.slots[i + 1]
+    i += 1
+  end
+  while i > to do
+    d!.palette.slots[i] = d.palette.slots[i - 1]
+    i -= 1
+  end
+  d!.palette.slots[to] = slot
+  d!.selected = to
+  finish_change(d!) if is_alone
+end
+
+-- To a name for which `palette.why_no_new_name` has no reason.
+pub fn rename_selected(d: !Document, name: []u8)
+  is_alone := begin_change(d!)
+  return if not d.is_changing
+  d!.palette.slots[d.selected].name.clear()
+  d!.palette.slots[d.selected].name.append(name)
+  finish_change(d!) if is_alone
+end

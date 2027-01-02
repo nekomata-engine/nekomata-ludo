@@ -4,6 +4,7 @@
 -- The file on the disk always wins: `look` takes what another program did to it, and nothing is
 -- written over that.
 
+use "../window/keys.ludo"
 use "../window/message.ludo"
 use "../window/text_field.ludo"
 use "./palette.ludo"
@@ -32,6 +33,9 @@ pub type PaletteEditor = struct
   not_saved:   bool = false -- the last write failed, so the file has not what the document has
   has_library: bool = false -- the game has nekomata, which its palette's file needs
   hex:         text_field.TextField = {}
+  name:        text_field.TextField = {}
+  is_dragging: bool = false -- the selected slot, by its swatch
+  repeat:      keys.Repeat = {} -- of the keys that move it
 end
 
 pub fn is_empty(e: PaletteEditor) -> bool
@@ -71,7 +75,7 @@ end
 -- Whether there is something that the file does not have. Each field of the tab belongs here, and a
 -- drag is a change that the document has begun.
 fn has_unfinished(e: PaletteEditor) -> bool
-  e.document.is_changing or e.document.is_unsaved or e.not_saved or e.hex.is_open
+  e.document.is_changing or e.document.is_unsaved or e.not_saved or e.hex.is_open or e.name.is_open
 end
 
 fn version_of(folder: $.storage.Folder) -> u64

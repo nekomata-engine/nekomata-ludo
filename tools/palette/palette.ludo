@@ -67,23 +67,53 @@ pub fn is_digit(byte: u8) -> bool
   byte >= 0x30 and byte <= 0x39
 end
 
+-- Why a name cannot begin with this, or nothing: no more letters could make it right.
+pub fn why_no_beginning(name: []u8) -> ?string
+  return "a name begins with a letter or _" if name.len > 0 and is_digit(name[0])
+  for byte in name do
+    return "a name has only letters a to z, digits and _" unless is_letter(byte) or is_digit(byte)
+  end
+  return "a name has 40 letters at most" if name.len > LONGEST_NAME
+  return none
+end
+
 -- Why a slot cannot have this name, or nothing. ludo makes a function of it. That another slot may
 -- have it already is for `find` to say.
 pub fn why_no_name(name: []u8) -> ?string
   return "a name has a letter at least" if name.len == 0
-  return "a name begins with a letter or _" if is_digit(name[0])
-  for byte in name do
-    return "a name has only letters from a to z, digits and _" unless is_letter(byte) or is_digit(byte)
+  if reason := why_no_beginning(name) then
+    return reason
   end
   return "_ alone is no name" if is_same(name, "_")
   for word in KEYWORDS do
     return "this name is a word of ludo's own" if is_same(name, word)
   end
   if is_same(name, "SLOTS") or is_same(name, "nekomata") then
-    return "the palette's file has another use for this name"
+    return "palette.ludo itself uses this name"
   end
-  return "a name has 40 letters at most" if name.len > LONGEST_NAME
   return none
+end
+
+-- The same for the slot at `slot`, which can keep the name that it has.
+pub fn why_no_new_name(p: Palette, slot: usize, name: []u8) -> ?string
+  if taken := find(p, name) then
+    return "another slot has this name" if taken != slot
+  end
+  why_no_name(name)
+end
+
+-- `colour_` and this number, or the next one that no slot has.
+pub fn free_name(p: Palette, number: usize) -> TextBuf[LONGEST_NAME]
+  name: !TextBuf[LONGEST_NAME] = {}
+  room: ![LONGEST_NAME]u8 = { [_] = 0 }
+  free := number
+  name!.append(format(room!, "colour_{}", free))
+  while _taken := find(p, name.view()) do
+    free += 1
+    name!.clear()
+    name!.append(format(room!, "colour_{}", free))
+  end
+  name
 end
 
 -- ---------------------------------------------------------------------------

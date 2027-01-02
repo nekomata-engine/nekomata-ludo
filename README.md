@@ -33,6 +33,12 @@ The tab *Palette* shows each slot with its name, its colour and, in a band at it
 colour. A click selects one. To give it another colour, click the hex value, type six digits and press
 Enter. Escape leaves the colour as it was.
 
+*Add* puts a slot at the end and *Insert* one after the selected, each with the colour of the one before it.
+*Delete* takes the selected one away. A click on its name lets you type another. To move a slot, drag its
+swatch to another's place, or hold Alt and press the arrow keys. Code asks for colours by name, so moving a
+slot changes nothing in the game. After a deletion or a new name, the game's compile errors name the places
+that still have the old one, and the game goes on as it was until you have changed them.
+
 Each change is saved at once, and on Linux a game that runs beside the tools takes it on. Ctrl+Z takes back
 one change after the other, and saves too. When the file cannot be written, the tab says *not saved* and
 keeps the change, and the next one is saved with it.
