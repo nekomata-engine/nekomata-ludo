@@ -3,6 +3,7 @@
 #include "ludo_compiler.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 enum { PATH = 4096, LINE = 512, LINES = 256 };
@@ -52,12 +53,146 @@ static ludo_file_status write_file(void *context, ludo_folder_id id, const uint8
     return stub->write_file(context, id, path, path_length, bytes, length);
 }
 
+/* ---- Pictures in letters ---------------------------------------------------------------- */
+
+static uint32_t pixel_of(uint8_t letter) {
+    static const struct {
+        char letter;
+        uint32_t pixel;
+    } pixels[] = {{'b', 0xff1d2b53}, {'r', 0xffff004d}, {'p', 0xffff77a8}, {'h', 0xffffccaa},
+                  {'x', 0xff00aa33}, {'R', 0x80ff004d}, {'s', 0x00ff004d}};
+    for (size_t i = 0; i < COUNT(pixels); i++) {
+        if ((uint8_t)pixels[i].letter == letter) {
+            return pixels[i].pixel;
+        }
+    }
+    return 0;
+}
+
+static ludo_decode_status decode_image(void *context, ludo_image_id image, const uint8_t *bytes,
+                                       size_t length) {
+    const size_t head = sizeof PICTURE - 1;
+    if (length <= head || memcmp(bytes, PICTURE, head) != 0) {
+        return stub->decode_image(context, image, bytes, length);
+    }
+    bytes += head;
+    length -= head;
+    const uint8_t *end = memchr(bytes, '\n', length);
+    const size_t width = end != NULL ? (size_t)(end - bytes) : length;
+    const size_t height = length / (width + 1);
+    if (stub->resize_image(context, image, (int32_t)width, (int32_t)height) != LUDO_RESIZED) {
+        return LUDO_DECODE_NO_MEMORY;
+    }
+    uint32_t *pixels = stub->get_pixels(context, image);
+    for (size_t i = 0; i < width * height; i++) {
+        pixels[i] = pixel_of(bytes[i / width * (width + 1) + i % width]);
+    }
+    return LUDO_DECODE_OK;
+}
+
+/* ---- What the frame shows --------------------------------------------------------------- */
+
+enum { DRAWN = 4096, DRAWN_PIXELS = 1 << 18 };
+
+typedef struct drawn {
+    ludo_vec2 position;
+    ludo_vec2 size;
+    ludo_color colour;      /* of a box */
+    const uint32_t *pixels; /* of a sprite, or NULL */
+    size_t width;
+    size_t height;
+} drawn;
+
+/* Of the frame that is drawn now, and so of the last one at the end. */
+static drawn drawn_now[DRAWN];
+static size_t drawn_count;
+static uint32_t drawn_pixels[DRAWN_PIXELS];
+static size_t drawn_pixel_count;
+
+static void forget_what_is_drawn(void) {
+    drawn_count = 0;
+    drawn_pixel_count = 0;
+}
+
+static void give_up(const char *why) {
+    (void)fprintf(stderr, "%s\n", why);
+    exit(1);
+}
+
+static void keep(drawn it) {
+    if (drawn_count == DRAWN) {
+        give_up("a frame draws too much for pixel_at");
+    }
+    drawn_now[drawn_count++] = it;
+}
+
+/* Each frame begins with a box over all of the canvas. */
+static void fill_rect(void *context, ludo_target_id target, const ludo_rect_desc *desc) {
+    const float whole = 1280;
+    if (desc->size.x >= whole) {
+        forget_what_is_drawn();
+    }
+    keep((drawn){.position = desc->position, .size = desc->size, .colour = desc->paint.color});
+    stub->fill_rect(context, target, desc);
+}
+
+static void fill_sprite(void *context, ludo_target_id target, const ludo_sprite_desc *desc) {
+    const ludo_vec2 size = stub->image_size(context, desc->image);
+    uint32_t *pixels = drawn_pixels + drawn_pixel_count;
+    const size_t count = (size_t)size.x * (size_t)size.y;
+    if (count > DRAWN_PIXELS - drawn_pixel_count) {
+        give_up("a frame's sprites have too many pixels for pixel_at");
+    }
+    if (stub->read_pixels(context, desc->image, pixels)) {
+        drawn_pixel_count += count;
+        keep((drawn){.position = desc->position,
+                     .size = desc->size,
+                     .pixels = pixels,
+                     .width = (size_t)size.x,
+                     .height = (size_t)size.y});
+    }
+    stub->fill_sprite(context, target, desc);
+}
+
+static uint32_t over(uint32_t below, uint32_t pixel, unsigned shift) {
+    const uint32_t alpha = pixel >> 24;
+    const uint32_t a = below >> shift & 255;
+    const uint32_t b = pixel >> shift & 255;
+    return ((a * (255 - alpha) + b * alpha + 127) / 255) << shift;
+}
+
+uint32_t pixel_at(float x, float y) {
+    uint32_t shown = 0;
+    for (size_t i = 0; i < drawn_count; i++) {
+        const drawn *it = &drawn_now[i];
+        const float across = (x + 0.5f - it->position.x) / it->size.x;
+        const float down = (y + 0.5f - it->position.y) / it->size.y;
+        if (across < 0 || across >= 1 || down < 0 || down >= 1) {
+            continue;
+        }
+        uint32_t pixel = (uint32_t)it->colour.a << 24 | (uint32_t)it->colour.r << 16 |
+                         (uint32_t)it->colour.g << 8 | it->colour.b;
+        if (it->pixels != NULL) {
+            pixel = it->pixels[(size_t)(down * (float)it->height) * it->width +
+                               (size_t)(across * (float)it->width)];
+        }
+        shown = over(shown, pixel, 16) | over(shown, pixel, 8) | over(shown, pixel, 0);
+    }
+    return shown;
+}
+
+/* ---- Starting and stopping -------------------------------------------------------------- */
+
 static ludo_interp_status start(const engine *real, void *run, const ludo_host *host,
                                 const ludo_host_constants *constants) {
     left_behind = (left){0};
     stub = host;
     ours = *host;
     ours.write_file = write_file;
+    ours.decode_image = decode_image;
+    ours.fill_rect = fill_rect;
+    ours.fill_sprite = fill_sprite;
+    forget_what_is_drawn();
     return real->start(run, &ours, constants);
 }
 

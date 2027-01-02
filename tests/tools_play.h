@@ -4,6 +4,7 @@
    - a script of hands, one after the other: POINT, CLICK, KEYS, TYPE, WAIT;
    - what the folder has: file_change, with ROOFTOPS and THE_LIBRARY;
    - what is drawn: filled, outlined, line_drawn, written, and in_frame for when;
+   - what a place on the canvas shows at the end, sprites too: pixel_at;
    - what the folder has at the end: left_behind. */
 #ifndef NEKOMATA_TOOLS_PLAY_H
 #define NEKOMATA_TOOLS_PLAY_H
@@ -52,6 +53,34 @@ const char *rooftops(void);
 #define ROOFTOPS {.path = "palette.ludo", .text = rooftops()}
 #define THE_LIBRARY {.path = "libs/nekomata/nekomata.ludo", .text = "library nekomata\n"}
 
+/* The text of a file that the tools take for a PNG: PICTURE and then a line for each row of pixels,
+   with a letter for each pixel. Any other text is a damaged PNG.
+
+   b, r, p, h   Rooftops' dark blue, red, pink and peach ("skin")
+   x            a green that Rooftops has in no slot
+   R            its red, half see-through
+   .            see-through, and s too, whose colour is its red */
+#define PICTURE "picture\n"
+
+/* The sheet of Rooftops, as it is there: two cells of 16 by 16, which are its cat. */
+#define ROOFTOPS_CAT                                                                               \
+    PICTURE "b.....b..b....b.b.....b..b....b.\n"                                                   \
+            "bb...bb.bhb..bhbbb...bb.bhb..bhb\n"                                                   \
+            "brbbbrb.bhb..bhbbrbbbrb.bhb..bhb\n"                                                   \
+            "bhhhhhb.bhb..bhbbhhhhhb.bhb..bhb\n"                                                   \
+            "bhbhbhb..bhb.bhbbbbhbbb..bhb.bhb\n"                                                   \
+            "bhhphhb..bhhbhb.bhhphhb..bhhbhb.\n"                                                   \
+            "bhhhhhb...bhhb..bhhbhhb...bhhb..\n"                                                   \
+            "bhhhhhb...bhb...bhhhhhb...bhb...\n"                                                   \
+            ".bhhhb....bhb....bhhhb....bhb...\n"                                                   \
+            ".bhhhhb...bhb....bhhhhb...bhb...\n"                                                   \
+            ".bhhhhhb.bhb.....bhhhhhb.bhb....\n"                                                   \
+            "bhhhhhhhbhhb....bhhhhhhhbhhb....\n"                                                   \
+            "bhhhbhhhhhb.....bhhhbhhhhhb.....\n"                                                   \
+            "bhhhbhhhhb......bhhhbhhhhb......\n"                                                   \
+            "bhhhbhhhhb......bhhhbhhhhb......\n"                                                   \
+            ".bbbbbbbb........bbbbbbbb.......\n"
+
 /* Of the play before, in each of its two runs the same. */
 typedef struct left {
     bool has_palette;
@@ -86,6 +115,10 @@ const char *outlined(float x, float y, float w, float h, float thickness, uint32
 const char *line_drawn(float ax, float ay, float bx, float by, float thickness, uint32_t colour);
 /* By the top left corner of its first letter. */
 const char *written(const char *text, float x, float y, float size, uint32_t colour);
+
+/* What the last frame of the play before has at this pixel, as 0xrrggbb: of boxes that are filled
+   and of the sprites of images that the tools made. Lines and letters are not in it. */
+uint32_t pixel_at(float x, float y);
 
 /* The same in one frame only; the first is 1. */
 const char *in_frame(unsigned frame, const char *what);
