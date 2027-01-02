@@ -83,8 +83,8 @@ works, and says in red that the files will not compile.
 ## What plays
 
 All animations of a file start at the same time and run on one clock. The first six are at the top. A loop starts
-over, and a `once` stays on its last frame until you press *Restart*. When an **animation event** happens, its name shows below
-the animation for a moment.
+over, and a `once` stays on its last frame until you press *Restart*. When an **animation event** happens, its name
+shows below the animation for a moment.
 
 The speed goes from a quarter to twice the game's. Below it is how far the selected animation is into its round.
 
@@ -195,14 +195,15 @@ the file stays as it is. Press 0 where you see no sheet.
 ## Your text editor at the same time
 
 A change to the file or to `sprites.png` shows within a second. What plays goes on, and the selected animation stays
-selected. The file on the disk always wins: a name that you are typing, a drag, or a change that could not be saved, is dropped
-then, and a message says so. When the open file is deleted, the one beside it opens.
+selected. The file on the disk always wins: a name that you are typing, a drag, or a change that could not be saved,
+is dropped then, and a message says so. When the open file is deleted, the one beside it opens.
 
 ## A file that is read-only
 
-The tools write these files whole, so they take only what they understand: the two lists in the form above,
-with any spacing and with comments, which are lost when the tab writes the file, and the constants of the animations and events. Anything else makes the file
-**read-only**. The tab shows the reason with its line, and the text, and never writes the file.
+The tools write these files whole, so they take only what they understand: the two lists in the form above, with any
+spacing and with comments, which are lost when the tab writes the file, and the constants of the animations and
+events. Anything else makes the file **read-only**. The tab shows the reason with its line, and the text, and never
+writes the file.
 
 - Names have small letters, digits and `_`, with 40 letters at most.
 - The animation frames are in the order of the animations. None is used twice, and none is left over.
