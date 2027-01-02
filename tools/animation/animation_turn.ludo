@@ -11,10 +11,6 @@ use "./animation_rows.ludo"
 use "./animation_sheet.ludo"
 use "./animation_text.ludo"
 
-pub fn needs_look(open: editors.Editors) -> bool
-  animation_editor.needs_look(open.animation)
-end
-
 pub fn look(open: !editors.Editors, folder: $.storage.Folder)
   animation_editor.look(open!.animation, folder, open!.message)
   animation_sheet.look(open!.sheet, folder)
@@ -42,7 +38,7 @@ pub fn finish(open: !editors.Editors, folder: $.storage.Folder)
     open!.animation.wanted = none
     animation_editor.open_file_at(open!.animation, i) if i < open.animation.files.count
   end
-  look(open!, folder) if needs_look(open) -- the input has gone to another file, or to this tab for the first time
+  look(open!, folder) if animation_editor.needs_look(open.animation) -- the input has gone to another file, or to this tab for the first time
   path := open.animation.file.path
   animation_text.follow(open!.animation.text, folder, path.view())
   animation_sheet.recolour(open!)

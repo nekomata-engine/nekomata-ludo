@@ -32,7 +32,7 @@ pub type AnimationEditor = struct
   document:    animation_document.Document = {} -- with nothing in it, of a file that was not understood
   why:         TextBuf[scan.LONGEST_REASON] = {} -- it was not
   has_library: bool = false -- the game has anim, which the files need
-  wanted:      ?usize = none -- the input asks for this file of the list, for `animation_frame.finish`
+  wanted:      ?usize = none -- the input asks for this file of the list, for `animation_turn.finish`
 
   band:        animation_band.Band = {}
   timeline:    timeline.Timeline = {}
