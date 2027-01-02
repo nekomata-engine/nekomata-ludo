@@ -5,9 +5,10 @@ A library with what a game needs around its rules, written in
 sprites by number, players and their devices, prompts that show the right key, a pause menu, saves, and a
 palette that code and sprites follow.
 
+With it comes a tools window, also written in ludo, which shows a game's palette.
+
 It is an experiment beside [nekomata](https://github.com/nekomata-engine/nekomata), the engine whose
-games are written in Lua, and takes its names from there. Its tools, a palette editor first, will be built
-in this repository too.
+games are written in Lua, and takes its names from there.
 
 Two games use it. Play them in your browser:
 [Rooftops](https://ludo-lang.github.io/ludo/rooftops/) and
@@ -20,11 +21,28 @@ write `use "nekomata"`. [`nekomata.ludo`](libs/nekomata/nekomata.ludo) begins wi
 all that a game may name. The copy is yours: it changes only when you copy the folder again. Its version is
 in a line of that file.
 
+## Look at a game's palette
+
+Clone this repository, and give the tools the folder that has your game's `palette.ludo`:
+
+```sh
+ludo tool tools.ludo my_game/
+```
+
+The tab *Palette* shows each slot with its name, its colour and, in a band at its right, its painted
+colour. A click selects one. Nothing can be changed there yet, and the tools write no file.
+
+They read the form that [`nekomata.ludo`](libs/nekomata/nekomata.ludo) shows for a palette, with any spacing
+and with comments. A file with anything else in it is shown as read-only, with the line and the reason.
+
 ## Work on it
 
 `make check` runs the tests on Linux on x86-64, interpreted and compiled. It needs git, make and a C
 compiler that has ASan, such as gcc. The first run fetches ludo, at the commit that
 [`LUDO_COMMIT`](LUDO_COMMIT) names, into `.deps/ludo`.
+
+`make tools-test` plays the tools' tests alone, and `make tools-test TEST=play_tools_NAME` those of
+`tests/test_tools_NAME.c`.
 
 `make format` formats the C files of the tests. It needs [uv](https://docs.astral.sh/uv/).
 

@@ -1,1 +1,33 @@
+-- The tools window, which works on the files of one game:
+--
+--     ludo tool tools.ludo my_game/
+--
+-- Each editor is a tab. This file has only what ludo takes from no other: the folder, what is kept
+-- between two frames, and the frame.
+
+use "./tools/editors.ludo"
+use "./tools/palette/palette_editor.ludo"
+use "./tools/palette/palette_tab.ludo"
+use "./tools/window/controls.ludo"
+use "./tools/window/theme.ludo"
+
 extern folder project
+
+$.graphics.set_canvas($.graphics.Style.crisp)
+
+const TABS: [1]string = { "Palette" }
+
+persist window: !controls.Window = {}
+persist open:   !editors.Editors = {}
+
+frame(screen: !Target, scratch: !Scratch)
+  palette_editor.look(open!.palette, project) if open.palette.state == palette_editor.State.unread
+
+  controls.hear(window!)
+  open!.tab = controls.choose_tab(window, TABS, open.tab)
+  palette_tab.hear(open!, window)
+
+  controls.fill(screen!, { w = $.graphics.canvas_size.x, h = $.graphics.canvas_size.y }, theme.back())
+  controls.draw_tabs(screen!, window, TABS, open.tab)
+  palette_tab.draw(open, window, screen!)
+end

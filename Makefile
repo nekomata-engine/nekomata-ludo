@@ -1,4 +1,4 @@
-# The checks of nekomata, which are built from ludo's sources. LUDO is ludo's folder: by default
+# The checks of nekomata and its tools, which are built from ludo's sources. LUDO is ludo's folder: by default
 # .deps/ludo, at the commit that the file LUDO_COMMIT names. To work on both at once, name
 # your own clone, which is taken as it is:
 #

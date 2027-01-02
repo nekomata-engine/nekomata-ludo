@@ -19,3 +19,13 @@ A pixel whose colour is no palette slot's painted colour. It is drawn as it was 
 
 **Colour ramp**:
 A run of neighbouring palette slots whose colours step evenly from the first to the last.
+
+**Tools window**:
+The program in which an author edits the files of one game, with a tab for each kind of file.
+_Avoid_: editor for the whole window (that is one tab)
+
+**Swatch**:
+The picture of one palette slot in the tools window: its colour, its painted colour in a band, and its name.
+
+**Read-only file**:
+A file that the tools show and never write, because it has something in it that they do not understand.

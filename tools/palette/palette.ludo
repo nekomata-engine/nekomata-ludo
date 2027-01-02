@@ -71,3 +71,21 @@ pub fn why_no_name(name: []u8) -> ?string
   return "a name has 40 letters at most" if name.len > LONGEST_NAME
   return none
 end
+
+-- ---------------------------------------------------------------------------
+-- Colours
+-- ---------------------------------------------------------------------------
+
+pub fn colour_of(rgb: u32) -> $.Color
+  $.rgb8((rgb >> 16 & 0xff) as u8, (rgb >> 8 & 0xff) as u8, (rgb & 0xff) as u8)
+end
+
+const DIGITS: string = "0123456789abcdef"
+
+-- Its six digits. ludo's `format` writes numbers in decimal only.
+pub fn put_hex(out: ![6]u8, rgb: u32)
+  for i in 0..<out.len do
+    shift := (out.len - 1 - i) as u32 * 4
+    out![i] = DIGITS[(rgb >> shift & 15) as usize]
+  end
+end

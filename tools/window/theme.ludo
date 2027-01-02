@@ -1,0 +1,13 @@
+-- The window's own colours, which are nekomata's. They stay as they are whatever a game's palette is.
+
+pub fn back() -> $.Color          $.rgb8(0x1e, 0x1e, 0x1e) end
+pub fn surface() -> $.Color       $.rgb8(0x2a, 0x2a, 0x2a) end
+pub fn surface_high() -> $.Color  $.rgb8(0x33, 0x33, 0x33) end
+pub fn border() -> $.Color        $.rgb8(0x44, 0x44, 0x44) end
+pub fn text() -> $.Color          $.rgb8(0xd4, 0xd4, 0xd4) end
+pub fn text_dim() -> $.Color      $.rgb8(0xbc, 0xbc, 0xbc) end -- what helps to read the rest
+pub fn text_muted() -> $.Color    $.rgb8(0x9c, 0x9c, 0x9c) end -- what cannot be used
+pub fn danger() -> $.Color        $.rgb8(0xe0, 0x6c, 0x6c) end
+pub fn accent() -> $.Color        $.rgb8(0x56, 0x9c, 0xd6) end
+pub fn on_accent() -> $.Color     $.rgb8(0x1e, 0x1e, 0x1e) end
+pub fn selection() -> $.Color     $.rgb8(0xe0, 0xc0, 0x60) end

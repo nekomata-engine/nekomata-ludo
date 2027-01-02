@@ -68,9 +68,8 @@ static void stop(const engine *real, void *run) {
     const uint8_t *bytes = NULL;
     size_t length = 0;
     real->stop(run);
-    left_behind.has_palette =
-        stub->read_file(stub->context, the_folder, (const uint8_t *)name, sizeof name - 1, &bytes,
-                        &length) == LUDO_FILE_OK;
+    left_behind.has_palette = stub->read_file(stub->context, the_folder, (const uint8_t *)name,
+                                              sizeof name - 1, &bytes, &length) == LUDO_FILE_OK;
     if (left_behind.has_palette && length < sizeof left_behind.palette) {
         memcpy(left_behind.palette, bytes, length);
     }
@@ -120,21 +119,21 @@ bool plays_file(const char *file, const play *how) {
 
 bool plays(const play *how) { return plays_file("tools.ludo", how); }
 
-bool never_does(play how, const char *part) {
+bool never_does(const char *file, play how, const char *part) {
     char path[PATH];
     char why[1024] = "";
     subject program;
-    if (!plays(&how)) {
+    if (!plays_file(file, &how)) {
         return false;
     }
     const engine first = on_interpreter();
     const engine second = on_compiled();
-    path_of(path, "tools.ludo");
+    path_of(path, file);
     how.shows = &part;
     how.show_count = 1;
-    const bool does = !subject_open(&program, path) ||
-                      compare_runs((side){&first, &program}, (side){&second, &program}, &how, why,
-                                   sizeof why);
+    const bool does =
+        !subject_open(&program, path) ||
+        compare_runs((side){&first, &program}, (side){&second, &program}, &how, why, sizeof why);
     if (does) {
         (void)fprintf(stderr, "it does what it is not to: %s\n", part);
     }

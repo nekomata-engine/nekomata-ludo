@@ -12,7 +12,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0 # the tags, for tools/check-version.sh
-      - name: The library's tests, interpreted and compiled, over ludo at LUDO_COMMIT
+      - name: The tests of the library and the tools, interpreted and compiled, over ludo at LUDO_COMMIT
         run: make check
       - name: Install uv, which fetches the pinned clang-format
         run: pip install uv

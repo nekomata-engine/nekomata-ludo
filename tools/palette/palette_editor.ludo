@@ -1,0 +1,52 @@
+-- What the Palette tab has open: the folder's palette, whether it may be changed, and the slot that
+-- is selected. Here the folder is looked at. Input and drawing are the tab's.
+
+use "./palette.ludo"
+use "./palette_file.ludo"
+
+pub const FILE: string = "palette.ludo"
+const LIBRARY: string = "libs/nekomata/nekomata.ludo"
+
+pub type State = enum
+  unread -- the folder was not looked at yet
+  missing -- it has no such file
+  read_only -- the file has something that the tools do not understand: they never write it
+  ready
+end
+
+pub type PaletteEditor = struct
+  state:       State = State.unread
+  palette:     palette.Palette = {} -- of a file that is read-only, what could be read
+  why:         TextBuf[palette_file.LONGEST_REASON] = {} -- it is read-only
+  has_library: bool = false -- the game has nekomata, which its palette's file needs
+  selected:    usize = 0 -- a slot's index, where there is one
+end
+
+pub fn is_empty(e: PaletteEditor) -> bool
+  e.palette.count == 0
+end
+
+pub fn look(e: !PaletteEditor, folder: $.storage.Folder)
+  e!.has_library = has_library(folder)
+  e!.palette = {}
+  e!.selected = 0
+  e!.why.clear()
+  bytes := $.storage.read_file(folder, FILE) rescue err then
+    if err == $.storage.FileError.missing then
+      e!.state = State.missing
+    else
+      e!.state = State.read_only
+      e!.why.append("the file could not be read")
+    end
+    return
+  end
+  e!.state = State.read_only
+  e!.state = State.ready if palette_file.read(bytes, e!.palette, e!.why)
+end
+
+fn has_library(folder: $.storage.Folder) -> bool
+  _version := $.storage.file_version(folder, LIBRARY) rescue err then
+    return err != $.storage.FileError.missing
+  end
+  true
+end

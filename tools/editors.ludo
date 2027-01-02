@@ -1,0 +1,9 @@
+-- What the editors have open, in one value: each tab is handed the whole of it, so that one can use
+-- what another has, unsaved changes too. tools.ludo keeps it.
+
+use "./palette/palette_editor.ludo"
+
+pub type Editors = struct
+  tab:     usize = 0 -- the one that is shown
+  palette: palette_editor.PaletteEditor = {}
+end

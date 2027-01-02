@@ -25,10 +25,18 @@ bool tools_begin(int argc, char **argv);
 
 /* Nothing carries over from one entry to the next: an entry that does not say where the pointer is
    has it outside the window. The button is up between two clicks. */
-#define POINT(x, y) {.frames = 1, .pointer = {.position = {(x), (y)}, .over = true}}
+#define POINT(x, y)                                                                                \
+    {                                                                                              \
+        .frames = 1, .pointer = {.position = {(x), (y)}, .over = true }                            \
+    }
 #define PRESS(x, y)                                                                                \
-    {.frames = 1,                                                                                  \
-     .pointer = {.position = {(x), (y)}, .over = true, .down = 1u << LUDO_POINTER_LEFT}}
+    {                                                                                              \
+        .frames = 1, .pointer = {                                                                  \
+            .position = {(x), (y)},                                                                \
+            .over = true,                                                                          \
+            .down = 1u << LUDO_POINTER_LEFT                                                        \
+        }                                                                                          \
+    }
 /* Two entries, and two frames: the press and the release. */
 #define CLICK(x, y) PRESS(x, y), POINT(x, y)
 /* `list` is an array of ludo_key, held together for a frame and then let go. */
@@ -61,8 +69,8 @@ bool plays(const play *how);
 /* The same for a program of tests/, by its file's name. */
 bool plays_file(const char *file, const play *how);
 
-/* Whether tools.ludo plays as `how` says and nothing that it does has `part` in it. */
-bool never_does(play how, const char *part);
+/* Whether the file plays as `how` says and nothing that it does has `part` in it. */
+bool never_does(const char *file, play how, const char *part);
 
 /* Whether `ludo check` takes this text as the palette.ludo of a game that has the library. It
    prints what is wrong. */

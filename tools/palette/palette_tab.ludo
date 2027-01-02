@@ -1,0 +1,112 @@
+-- The Palette tab: what its input does, and how it looks.
+
+use "../editors.ludo"
+use "../window/controls.ludo"
+use "../window/theme.ludo"
+use "./palette.ludo"
+use "./palette_editor.ludo"
+use "./palette_layout.ludo"
+
+-- ---------------------------------------------------------------------------
+-- Input
+-- ---------------------------------------------------------------------------
+
+pub fn hear(open: !editors.Editors, w: controls.Window)
+  if i := slot_under(open.palette.palette.count, w) then
+    open!.palette.selected = i if w.pressed
+  end
+end
+
+-- The slot whose swatch the pointer is on.
+fn slot_under(slots: usize, w: controls.Window) -> ?usize
+  for i in 0..<slots do
+    return i if controls.is_hovered(w, palette_layout.cell(slots, i))
+  end
+  return none
+end
+
+-- ---------------------------------------------------------------------------
+-- Drawing
+-- ---------------------------------------------------------------------------
+
+pub fn draw(open: editors.Editors, w: controls.Window, screen: !Target)
+  e := open.palette
+  controls.draw_panel(screen!, palette_layout.PANEL, "Palette editor")
+  draw_intro(screen!, e)
+  draw_swatches(screen!, w, e)
+  draw_selected(screen!, e.palette.slots[e.selected], e) if not palette_editor.is_empty(e)
+  draw_warning(screen!) if not e.has_library
+end
+
+fn write_at(screen: !Target, b: controls.Box, text: []u8, size: f32, colour: $.Color)
+  controls.write(screen!, controls.fitting(text, b.w, size), b.x, b.y, size, colour)
+end
+
+fn draw_intro(screen: !Target, e: palette_editor.PaletteEditor)
+  room: ![80]u8 = { [_] = 0 }
+  match e.state do
+    unread then return end
+    missing then
+      write_at(screen!, palette_layout.INTRO, "This folder has no palette.ludo", controls.LARGE, theme.text_dim())
+    end
+    read_only then
+      write_at(screen!, palette_layout.INTRO, "palette.ludo is read-only", controls.LARGE, theme.danger())
+      write_at(screen!, palette_layout.WHY, e.why.view(), controls.SMALL, theme.danger())
+    end
+    ready then
+      slots: string = "slots"
+      slots = "slot" if e.palette.count == 1
+      text := format(room!, "{} {} in palette.ludo", e.palette.count, slots)
+      write_at(screen!, palette_layout.INTRO, text, controls.LARGE, theme.text_dim())
+    end
+  end
+end
+
+fn draw_swatches(screen: !Target, w: controls.Window, e: palette_editor.PaletteEditor)
+  slots := e.palette.count
+  for i in 0..<slots do
+    slot := e.palette.slots[i]
+    controls.draw_swatch(screen!, w, palette_layout.cell(slots, i), slot.name.view(), {
+      colour = palette.colour_of(slot.colour), band = painted_of(slot),
+      is_selected = i == e.selected, has_name = palette_layout.has_names(slots),
+    })
+  end
+end
+
+fn painted_of(slot: palette.Slot) -> ?$.Color
+  if painted := slot.painted then
+    return palette.colour_of(painted)
+  end
+  return none
+end
+
+-- The column beside the swatches.
+fn draw_selected(screen: !Target, slot: palette.Slot, e: palette_editor.PaletteEditor)
+  room: ![40]u8 = { [_] = 0 }
+  number := format(room!, "slot {} of {}", e.selected + 1, e.palette.count)
+  write_at(screen!, palette_layout.NUMBER, number, controls.LARGE, theme.text())
+  write_at(screen!, palette_layout.NAME, slot.name.view(), controls.SMALL, theme.text())
+  draw_colour(screen!, palette_layout.COLOUR, palette.colour_of(slot.colour), "colour")
+  if painted := slot.painted then
+    draw_colour(screen!, palette_layout.PAINTED, palette.colour_of(painted), "painted")
+  else
+    draw_colour(screen!, palette_layout.PAINTED, none, "not painted")
+  end
+  digits: ![6]u8 = { [_] = 0 }
+  palette.put_hex(digits!, slot.colour)
+  controls.write(screen!, "hex", palette_layout.HEX.x, palette_layout.HEX.y + 7.0, controls.LARGE, theme.text())
+  controls.write(screen!, digits, palette_layout.HEX_VALUE.x + 8.0, palette_layout.HEX_VALUE.y + 7.0,
+                 controls.LARGE, theme.text())
+end
+
+fn draw_colour(screen: !Target, b: controls.Box, colour: ?$.Color, caption: []u8)
+  controls.draw_band(screen!, b, colour)
+  controls.outline(screen!, b, 1.0, theme.border())
+  controls.write(screen!, caption, b.x, b.y + b.h + palette_layout.UNDER_A_BOX, controls.SMALL, theme.text_dim())
+end
+
+fn draw_warning(screen: !Target)
+  b := palette_layout.WARNING
+  controls.write(screen!, "palette.ludo will not compile:", b.x, b.y, controls.SMALL, theme.danger())
+  controls.write(screen!, "this game has no libs/nekomata.", b.x, b.y + 14.0, controls.SMALL, theme.danger())
+end
