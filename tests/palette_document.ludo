@@ -137,6 +137,99 @@ fn another_palette_has_no_history(d: !palette_document.Document, h: !palette_doc
   $.assert(not undo(d!, h!) and colour(d, 0) == 1, "with nothing to undo")
 end
 
+fn is_named(d: palette_document.Document, slot: usize, name: []u8) -> bool
+  palette.is_same(d.palette.slots[slot].name.view(), name)
+end
+
+-- a, b and c, with the colours 1, 2 and 3. Each has been painted.
+fn make_named(d: !palette_document.Document, h: !palette_document.History, count: usize)
+  p: !palette.Palette = {}
+  names: [3]string = { "a", "b", "c" }
+  p!.count = count
+  for i in 0..<p.count do
+    p!.slots[i].name.append(names[i])
+    p!.slots[i].colour = i as u32 + 1
+    p!.slots[i].painted = i as u32 + 1
+  end
+  palette_document.open(d!, p, true)
+  end_frame(d!, h!)
+end
+
+fn is_as_made(d: palette_document.Document) -> bool
+  d.palette.count == 3 and is_named(d, 0, "a") and is_named(d, 1, "b") and is_named(d, 2, "c") and
+    colour(d, 0) == 1 and colour(d, 1) == 2 and colour(d, 2) == 3
+end
+
+fn a_slot_is_added_after_another(d: !palette_document.Document, h: !palette_document.History)
+  make_named(d!, h!, 3)
+  palette_document.add_slot_after(d!, 0)
+  end_frame(d!, h!)
+  $.assert(d.palette.count == 4 and d.selected == 1 and d.is_unsaved, "there is one more, selected and to be saved")
+  $.assert(colour(d, 1) == 1 and is_named(d, 1, "colour_2"), "with the colour before it and the name of its place")
+  painted := d.palette.slots[1].painted or 99
+  $.assert(painted == 99, "and no painted colour")
+  $.assert(is_named(d, 0, "a") and is_named(d, 2, "b") and is_named(d, 3, "c"), "the others follow it")
+  palette_document.add_slot_after(d!, 0)
+  end_frame(d!, h!)
+  $.assert(is_named(d, 1, "colour_3") and is_named(d, 2, "colour_2"), "a name that is taken is passed over")
+  $.assert(undo(d!, h!) and undo(d!, h!) and is_as_made(d) and d.selected == 0, "each is a step")
+end
+
+fn a_slot_is_deleted(d: !palette_document.Document, h: !palette_document.History)
+  make_named(d!, h!, 3)
+  d!.selected = 1
+  palette_document.delete_selected(d!)
+  end_frame(d!, h!)
+  $.assert(d.palette.count == 2 and is_named(d, 0, "a") and is_named(d, 1, "c"), "it is gone")
+  $.assert(d.selected == 1 and d.is_unsaved, "the next one is selected")
+  palette_document.delete_selected(d!)
+  end_frame(d!, h!)
+  $.assert(d.palette.count == 1 and d.selected == 0, "or the last one")
+  d!.is_unsaved = false
+  palette_document.delete_selected(d!)
+  end_frame(d!, h!)
+  $.assert(d.palette.count == 1 and is_named(d, 0, "a") and not d.is_unsaved, "one slot stays")
+  $.assert(undo(d!, h!) and undo(d!, h!) and is_as_made(d) and d.selected == 1, "each is a step")
+end
+
+fn a_palette_is_full(d: !palette_document.Document, h: !palette_document.History)
+  make_named(d!, h!, 1)
+  for i in 1..<palette.MOST_SLOTS do
+    palette_document.add_slot_after(d!, i - 1)
+    end_frame(d!, h!)
+  end
+  $.assert(d.palette.count == 256 and is_named(d, 255, "colour_256"), "256 slots")
+  d!.is_unsaved = false
+  palette_document.add_slot_after(d!, 255)
+  end_frame(d!, h!)
+  $.assert(d.palette.count == 256 and d.selected == 255 and not d.is_unsaved, "and no more")
+end
+
+fn a_slot_is_moved(d: !palette_document.Document, h: !palette_document.History)
+  make_named(d!, h!, 3)
+  palette_document.move_selected(d!, 2)
+  end_frame(d!, h!)
+  $.assert(is_named(d, 0, "b") and is_named(d, 1, "c") and is_named(d, 2, "a"), "to the end")
+  $.assert(d.selected == 2 and colour(d, 2) == 1, "it stays selected, and takes its colour along")
+  palette_document.move_selected(d!, 1)
+  end_frame(d!, h!)
+  $.assert(is_named(d, 0, "b") and is_named(d, 1, "a") and is_named(d, 2, "c"), "and back by one")
+  d!.is_unsaved = false
+  palette_document.move_selected(d!, 1)
+  end_frame(d!, h!)
+  $.assert(not d.is_unsaved, "to where it is, is no change")
+  $.assert(undo(d!, h!) and undo(d!, h!) and is_as_made(d) and d.selected == 0, "each is a step")
+end
+
+fn a_slot_is_renamed(d: !palette_document.Document, h: !palette_document.History)
+  make_named(d!, h!, 3)
+  d!.selected = 1
+  palette_document.rename_selected(d!, "sky")
+  end_frame(d!, h!)
+  $.assert(is_named(d, 1, "sky") and colour(d, 1) == 2 and d.is_unsaved, "it has the name")
+  $.assert(undo(d!, h!) and is_as_made(d), "which is a step")
+end
+
 persist document: !palette_document.Document = {}
 persist history:  !palette_document.History = {}
 
@@ -148,5 +241,10 @@ a_second_change_in_a_frame_waits(document!, history!)
 the_oldest_steps_are_forgotten(document!, history!)
 a_read_only_palette_takes_nothing(document!, history!)
 another_palette_has_no_history(document!, history!)
+a_slot_is_added_after_another(document!, history!)
+a_slot_is_deleted(document!, history!)
+a_palette_is_full(document!, history!)
+a_slot_is_moved(document!, history!)
+a_slot_is_renamed(document!, history!)
 
 $.print("a palette's history is as it should be")

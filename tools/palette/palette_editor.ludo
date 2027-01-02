@@ -1,6 +1,7 @@
 -- What the Palette tab has open: the folder's palette, whether it may be changed, and whether the
 -- file has it. Here the folder is looked at and written to. Input and drawing are the tab's.
 
+use "../window/keys.ludo"
 use "../window/message.ludo"
 use "../window/text_field.ludo"
 use "./palette.ludo"
@@ -24,6 +25,9 @@ pub type PaletteEditor = struct
   not_saved:   bool = false -- the last write failed, so the file has not what the document has
   has_library: bool = false -- the game has nekomata, which its palette's file needs
   hex:         text_field.TextField = {}
+  name:        text_field.TextField = {}
+  is_dragging: bool = false -- the selected slot, by its swatch
+  repeat:      keys.Repeat = {} -- of the keys that move it
 end
 
 pub fn is_empty(e: PaletteEditor) -> bool
