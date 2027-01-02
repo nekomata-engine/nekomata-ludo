@@ -110,6 +110,63 @@ static void check_the_promises(const char *folder) {
     check_plays(path, &how);
 }
 
+/* What nekomata's own tests ask of `anim`. */
+static void check_anim_keeps_its_promises(const char *folder) {
+    static const char *const shows[] = {"print\tline='anim keeps its promises'"};
+    static const play how = {.shows = shows, .show_count = 1};
+    char path[512];
+    (void)snprintf(path, sizeof path, "%s/anim.ludo", folder);
+    check_plays(path, &how);
+}
+
+/* The two sprites of the example, cut out of its sheet. */
+#define SPRITE_1 "2147483648"
+#define SPRITE_2 "2147483649"
+#define AT_CENTRE(x) "\tposition.x=" x "\tposition.y=68 (0x42880000)"
+
+/* The example: the cat idles for a second and a half, walks for a second, bonks on the way, then
+   stands. It idles for 1.2 s on its first sprite, and takes a step every 0.3 s. nekomata's own
+   example does the same in each of these frames. */
+static void check_the_example(const char *folder) {
+    static const ludo_key d[] = {LUDO_KEY_D}, a[] = {LUDO_KEY_A},
+                          d_and_j[] = {LUDO_KEY_D, LUDO_KEY_J}, w[] = {LUDO_KEY_W},
+                          s[] = {LUDO_KEY_S};
+    static const held script[] = {
+        {.frames = 90},
+        {.frames = 60, .keys = d, .key_count = 1},
+        {.frames = 1, .keys = d_and_j, .key_count = 2},
+        {.frames = 49, .keys = d, .key_count = 1},
+        {.frames = 1, .keys = w, .key_count = 1},
+        {.frames = 30, .keys = a, .key_count = 1},
+        {.frames = 1, .keys = s, .key_count = 1},
+    };
+    static const char *const shows[] = {
+        /* Its second sprite after 1.2 s, which is 72 frames. */
+        "frame 71, fill_sprite\t" ON_PAGE "image=" SPRITE_1 AT_CENTRE("80 (0x42a00000)"),
+        "frame 72, fill_sprite\t" ON_PAGE "image=" SPRITE_2 AT_CENTRE("80 (0x42a00000)"),
+        "frame 90, fill_text\t" ON_PAGE "text='idle x1.0'",
+        /* The first step puffs at once. */
+        "frame 91, stroke_ellipse\t",
+        "frame 91, fill_text\t" ON_PAGE "text='walk x1.0'",
+        "frame 150, fill_sprite\t" ON_PAGE "image=" SPRITE_1 AT_CENTRE("120 (0x42f00000)"),
+        /* It bonks where it stands, and for 560 ms though D is held. */
+        "frame 151, fill_text\t" ON_PAGE "text='bonk x1.0'",
+        "frame 184, fill_sprite\t" ON_PAGE "image=" SPRITE_2 AT_CENTRE("120 (0x42f00000)"),
+        "frame 200, fill_text\t" ON_PAGE "text='walk x1.0'",
+        "frame 201, fill_text\t" ON_PAGE "text='idle x2.0'",
+        "frame 231, fill_text\t" ON_PAGE "text='walk x2.0'",
+        "frame 232, fill_text\t" ON_PAGE "text='idle x1.0'",
+    };
+    const play how = {.frames = 240,
+                      .script = script,
+                      .script_count = sizeof script / sizeof script[0],
+                      .shows = shows,
+                      .show_count = sizeof shows / sizeof shows[0]};
+    char path[512];
+    (void)snprintf(path, sizeof path, "%s/examples/animation/animation.ludo", folder);
+    check_plays(path, &how);
+}
+
 /* ---- What stops with a message ----------------------------------------------------------- */
 
 static void check_a_full_save_names_the_entry(const char *folder) {
@@ -134,6 +191,20 @@ typedef struct mistake {
     WITH_ENGINE "picture := $.graphics.slice_image($.graphics.debug_image, { "                     \
                 "position = $.vec2(0.0, 0.0), size = $.vec2(18.0, 19.0) })\n"                      \
                 "sheet: nekomata.Sheet = { image = picture, cell = $.vec2(8.0, 4.0) }\n"
+
+/* Two animations that can be played, two that cannot, and two of one name. */
+#define WITH_ANIM                                                                                  \
+    "use \"anim\"\n"                                                                               \
+    "const A: [6]anim.Animation = {\n"                                                             \
+    "  { name = \"walk\", first = 0, count = 2 }, "                                                \
+    "{ name = \"hit\", mode = anim.Mode.once, first = 1, count = 1 },\n"                           \
+    "  { name = \"long\", first = 1, count = 3 }, { name = \"still\", first = 2, count = 1 },\n"   \
+    "  { name = \"twin\", first = 0, count = 1 }, { name = \"twin\", first = 1, count = 1 },\n}\n" \
+    "const F: [3]anim.AnimationFrame = {\n"                                                        \
+    "  { sprite = 1, ms = 125, event = \"step\" }, { sprite = 2, ms = 125 }, "                     \
+    "{ sprite = 3, ms = 0 },\n}\n"                                                                 \
+    "zero: f64 = 0.0\n"
+#define WITH_PLAYER WITH_ANIM "p: !anim.Player = {}\n"
 
 static void check_the_mistakes(const char *folder) {
     static const mistake mistakes[] = {
@@ -187,6 +258,66 @@ static void check_the_mistakes(const char *folder) {
                      "{ { name = \"sky\", painted = 1, colour = 0xff1d2b53 } }\n"
                      "r!.follow($.graphics.debug_image, slots)\n",
          "nekomata.follow: \\\"sky\\\" has more than the six digits of a colour", true},
+        {WITH_ANIM "_ = anim.sprite_at(A, F, 6, 0.0)\n",
+         "anim.sprite_at: there is no animation 6, as there are 6 from 0", true},
+        {WITH_ANIM "_ = anim.sprite_at(A, F, 2, 0.0)\n",
+         "anim.sprite_at: \\\"long\\\" has 3 animation frames from 1, and the list has only 3",
+         true},
+        {WITH_ANIM "_ = anim.sprite_at(A, F, 3, 0.0)\n",
+         "anim.sprite_at: animation frame 0 of \\\"still\\\" lasts no time", true},
+        {WITH_ANIM "_ = anim.sprite_at(A, F, 0, zero / zero)\n",
+         "anim.sprite_at: the time is nan, which is no finite number", true},
+        {WITH_ANIM "_ = anim.frame_at(A, F, 0, 1.0 / zero)\n",
+         "anim.frame_at: the time is inf, which is no finite number", true},
+        {WITH_ANIM "_ = anim.round_ms(A, F, 0, -1.0 / zero)\n",
+         "anim.round_ms: the time is -inf, which is no finite number", true},
+        {WITH_ANIM "_ = anim.events_between(A, F, 0, \"step\", zero / zero, 1.0)\n",
+         "anim.events_between: the time is nan, which is no finite number", true},
+        {WITH_ANIM "_ = anim.events_between(A, F, 0, \"step\", 0.0, 1.0 / zero)\n",
+         "anim.events_between: the time is inf, which is no finite number", true},
+        {WITH_ANIM "_ = anim.events_between(A, F, 0, \"step\", 0.0, 2500.5)\n",
+         "anim.events_between: the time has more than 10000 rounds of \\\"walk\\\"", true},
+        {WITH_ANIM "_ = anim.starts_between(A, F, 1, 0, 0.0, 1.0)\n",
+         "anim.starts_between: \\\"hit\\\" has no animation frame at 0", true},
+        {WITH_ANIM "_ = anim.starts_between(A, F, 1, 2, 0.0, 1.0)\n",
+         "anim.starts_between: \\\"hit\\\" has no animation frame at 2", true},
+        {WITH_ANIM "_ = anim.starts_between(A, F, 0, 0, zero / zero, 1.0)\n",
+         "anim.starts_between: the time is nan, which is no finite number", true},
+        {WITH_ANIM "_ = anim.starts_between(A, F, 0, 0, 0.0, 1.0 / zero)\n",
+         "anim.starts_between: the time is inf, which is no finite number", true},
+        {WITH_PLAYER "p!.play(A, 6)\n", "anim.play: there is no animation 6, as there are 6 from 0",
+         true},
+        {WITH_PLAYER "p!.restart(A, 7)\n",
+         "anim.restart: there is no animation 7, as there are 6 from 0", true},
+        {WITH_PLAYER "p!.play(A, 5)\n", "anim.play: two animations are called \\\"twin\\\"", true},
+        {WITH_PLAYER "p!.play(A, 2)\n"
+                     "p!.update(A, F, 0.1)\n",
+         "anim.update: \\\"long\\\" has 3 animation frames from 1, and the list has only 3", true},
+        {WITH_PLAYER "p!.play(A, 0)\n"
+                     "p!.update(A, F, zero / zero)\n",
+         "anim.update: the time is nan, which is no finite number", true},
+        {WITH_PLAYER "p!.play(A, 0)\n"
+                     "p!.update(A, F, 1e9)\n",
+         "anim.update: the time has more than 10000 rounds of \\\"walk\\\"", true},
+        {WITH_PLAYER "p!.play(A, 3)\n"
+                     "_ = p.sprite(A, F)\n",
+         "anim.sprite: animation frame 0 of \\\"still\\\" lasts no time", true},
+        {WITH_PLAYER "_ = p.done(A, F, 6)\n",
+         "anim.done: there is no animation 6, as there are 6 from 0", true},
+        {WITH_PLAYER "_ = p.playing(A, F, 6)\n",
+         "anim.playing: there is no animation 6, as there are 6 from 0", true},
+        {WITH_PLAYER "p!.name = \"run\"\n"
+                     "p!.update(A, F, 0.1)\n",
+         "anim.update: it plays \\\"run\\\", and there is no such animation any more", true},
+        {WITH_PLAYER
+         "a: [1]anim.Animation = { { name = \"all\", first = 0, count = 17 } }\n"
+         "f: ![17]anim.AnimationFrame = { [_] = { sprite = 1, ms = 1 } }\n"
+         "names: [17]string = { \"a\", \"b\", \"c\", \"d\", \"e\", \"f\", \"g\", \"h\", \"i\", "
+         "\"j\", \"k\", \"l\", \"m\", \"n\", \"o\", \"p\", \"q\" }\n"
+         "for i in 0..<names.len do f![i].event = names[i] end\n"
+         "p!.play(a, 0)\np!.update(a, f, 0.016)\n$.print(\"sixteen\")\n"
+         "p!.update(a, f, 0.017)\n",
+         "anim.update: it passes more than 16 different animation events", true},
     };
     char path[512];
     (void)snprintf(path, sizeof path, "%s/mistake.ludo", folder);
@@ -207,6 +338,8 @@ int main(int argc, char **argv) {
         return 2;
     }
     check_the_promises(argv[1]);
+    check_anim_keeps_its_promises(argv[1]);
+    check_the_example(argv[1]);
     check_a_full_save_names_the_entry(argv[1]);
     check_the_mistakes(argv[1]);
     if (ludo_test_failures != 0) {

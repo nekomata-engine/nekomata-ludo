@@ -1,0 +1,146 @@
+-- What the mouse does on a block: a press selects it, its right edge is dragged for another time, and the block itself
+-- to another place. A second press soon after opens the name of its animation event. Delete takes the selected
+-- one away.
+--
+-- A drag is one change of the document, from the press on. So all of it is one step of undo, and it is saved when it
+-- ends.
+
+use "../editors.ludo"
+use "../window/controls.ludo"
+use "../window/keys.ludo"
+use "./animation_block_commands.ludo"
+use "./animation_document.ludo"
+use "./animation_editor.ludo"
+use "./animation_event.ludo"
+use "./animation_layout.ludo"
+use "./animation_rows.ludo"
+use "./timeline.ludo"
+
+const TWICE: u32 = 24 -- turns of the tools, 0.4 seconds: a second press before they passed is a double click
+
+pub type Kind = enum
+  nothing
+  edge
+  block
+end
+
+pub type Drag = struct
+  kind:    Kind = Kind.nothing
+  number:  usize = 0 -- the animation
+  place:   usize = 0 -- its animation frame that was pressed, from 0
+  from_ms: u32 = 0 -- its time at the press
+  from_x:  f32 = 0.0 -- where that was
+  last:    $.vec2 = $.vec2(0.0, 0.0) -- where the pointer was when the drag was last heard
+  turns:   u32 = 0 -- a press on the same block is the second of a double click for so many turns of the tools
+end
+
+-- To be called once the press has selected the row.
+pub fn hear(open: !editors.Editors, w: controls.Window)
+  open!.animation.drag.turns -= 1 if open.animation.drag.turns > 0
+  if w.pressed then
+    end_unheard(open!, w)
+    press(open!, w)
+  end
+  go_on(open!, w)
+end
+
+-- A new press while there is a drag: no frame heard how that ended. Otherwise its change would stay open, and all
+-- other editing would wait. It ends where the pointer was last.
+fn end_unheard(open: !editors.Editors, w: controls.Window)
+  before: !controls.Window = w
+  before!.pointer = open.animation.drag.last
+  before!.held = false
+  go_on(open!, before)
+end
+
+fn go_on(open: !editors.Editors, w: controls.Window)
+  open!.animation.drag.last = w.pointer
+  drag := open.animation.drag
+  if drag.kind == Kind.edge then
+    change_time(open!, w, drag)
+  elseif drag.kind == Kind.block and not w.held then
+    open!.animation.drag.kind = Kind.nothing
+    drop(open!, w, drag)
+  end
+end
+
+-- From the left of the rows' time, as timeline.ludo has it.
+fn axis_x(w: controls.Window) -> f64
+  (w.pointer.x - animation_layout.RULER.x) as f64
+end
+
+-- The whole height of the row counts, with the flag above the block. Beside the blocks it selects none.
+fn press(open: !editors.Editors, w: controls.Window)
+  before := open.animation.drag
+  open!.animation.drag = {}
+  return unless number := animation_rows.row_under(open.animation, w)
+  animation_document.select(open!.animation.document, number) -- where the end of a drag selected another
+  track := animation_layout.track(animation_layout.row(number - open.animation.first_row))
+  return if not controls.is_under_pointer(w, track)
+  it     := open.animation.document.animations.animations[number]
+  frames := open.animation.document.animations.frames[0..<open.animation.document.animations.frame_count]
+  kind   := Kind.block
+  edge   := timeline.edge_at(open.animation.timeline, it, frames, axis_x(w))
+  if _it := edge then
+    kind = Kind.edge
+  end
+  at := edge or timeline.block_at(open.animation.timeline, it, frames, axis_x(w))
+  open!.animation.document.selected_frame = at
+  return unless place := at
+  -- A file that cannot be changed says so when something is to change.
+  return if kind == Kind.edge and not animation_editor.may_change(open.animation, open!.message)
+  if kind == Kind.block and before.turns > 0 and before.number == number and before.place == place then
+    animation_event.open(open!.animation, number, place) if animation_editor.may_change(open.animation, open!.message)
+    return
+  end
+  has_begun := animation_document.begin_change(open!.animation.document)
+  return if kind == Kind.edge and not has_begun -- a change was finished in this frame already
+  ms := open.animation.document.animations.frames[it.first + place].ms
+  open!.animation.drag = { kind = kind, number = number, place = place, from_ms = ms, from_x = w.pointer.x }
+  open!.animation.drag.turns = TWICE if kind == Kind.block
+end
+
+fn change_time(open: !editors.Editors, w: controls.Window, drag: Drag)
+  ms := timeline.dragged_ms(open.animation.timeline, drag.from_ms, (w.pointer.x - drag.from_x) as f64,
+                            keys.is_shift_down())
+  animation_block_commands.set_ms(open!.animation.document, drag.number, drag.place, ms)
+  return if w.held
+  open!.animation.drag.kind = Kind.nothing
+  animation_document.finish_change(open!.animation.document)
+end
+
+-- On another block of its animation it has the place of that one, and after the last it is the last.
+fn drop(open: !editors.Editors, w: controls.Window, drag: Drag)
+  it     := open.animation.document.animations.animations[drag.number]
+  frames := open.animation.document.animations.frames[0..<open.animation.document.animations.frame_count]
+  x      := axis_x(w)
+  beside := drag.place -- before the first it stays
+  beside = it.count - 1 if x + open.animation.timeline.scroll > 0.0
+  under := timeline.edge_at(open.animation.timeline, it, frames, x) or
+           timeline.block_at(open.animation.timeline, it, frames, x)
+  place := under or beside
+  if place != drag.place and animation_editor.may_change(open.animation, open!.message) then
+    open!.animation.drag.turns = 0
+    animation_block_commands.move(open!.animation.document, drag.number, drag.place, place)
+  end
+  animation_document.finish_change(open!.animation.document)
+end
+
+-- The place in the file's frames of the one whose right edge is dragged, or would be by a press here.
+pub fn grip(e: animation_editor.AnimationEditor, w: controls.Window) -> ?usize
+  return e.document.animations.animations[e.drag.number].first + e.drag.place if e.drag.kind == Kind.edge
+  return none if e.drag.kind == Kind.block or animation_editor.has_open_field(e)
+  return none unless number := animation_rows.row_under(e, w)
+  return none if not controls.is_under_pointer(w, animation_layout.TIME_AREA)
+  it     := e.document.animations.animations[number]
+  frames := e.document.animations.frames[0..<e.document.animations.frame_count]
+  return none unless place := timeline.edge_at(e.timeline, it, frames, axis_x(w))
+  return it.first + place
+end
+
+pub fn hear_shortcuts(open: !editors.Editors)
+  return if not $.input.key_pressed($.input.Key.delete) and not $.input.key_pressed($.input.Key.backspace)
+  return unless place := open.animation.document.selected_frame
+  return if not animation_editor.may_change(open.animation, open!.message)
+  animation_block_commands.delete(open!.animation.document, open.animation.document.selected, place)
+end

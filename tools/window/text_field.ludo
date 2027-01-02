@@ -2,11 +2,9 @@
 -- has it says what is refused, letter by letter, and what becomes of the text in the end. The tab's
 -- input for a field that is open:
 --
---     text_field.hear(field!, w!, BOX)
---     while text_field.take_letter(field!) do
---       if reason := why_not(field.text.view()) then text_field.refuse(field!, reason) end
+--     if text_field.hear_letters(field!, w!, BOX, why_not) then
+--       if field.is_entered then ... text_field.close(field!) end
 --     end
---     if field.is_entered then ... text_field.close(field!) end
 --
 -- While it is open, the keys and the mouse over its box are its own (controls.Window). Escape closes
 -- it, and so does a press elsewhere, which then does what it does there.
@@ -120,6 +118,19 @@ pub fn take_letter(f: !TextField) -> bool
     f!.caret += next - f.taken
   end
   f!.taken = next
+  true
+end
+
+-- All of a field's input in a frame, where a text that `why_not` has a reason against is refused letter by letter. False
+-- where the field is closed, or was closed by this.
+pub fn hear_letters(f: !TextField, w: !controls.Window, b: controls.Box, why_not: fn([]u8) -> ?string) -> bool
+  hear(f!, w!, b)
+  return false if not f.is_open
+  while take_letter(f!) do
+    if reason := why_not(f.text.view()) then
+      refuse(f!, reason)
+    end
+  end
   true
 end
 

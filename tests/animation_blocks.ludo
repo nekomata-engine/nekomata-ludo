@@ -1,0 +1,172 @@
+-- The commands that change one animation frame, and the time axis of the blocks. test_tools_animation_file.c plays this
+-- beside a copy of the tools.
+
+use "anim"
+use "./tools/animation/animation_block_commands.ludo"
+use "./tools/animation/animation_document.ludo"
+use "./tools/animation/animations.ludo"
+use "./tools/animation/timeline.ludo"
+use "./tools/letters.ludo"
+
+-- `a` with the sprites 1 to 4 and `b` with 5. The first has the event `one`, and the fourth and the fifth have `two`.
+fn start() -> animation_document.Document
+  a: !animations.Animations = { count = 2 }
+  a!.names[0] = animations.named("a")
+  a!.names[1] = animations.named("b")
+  animations.insert_frames(a!, 0, 0, 4)
+  animations.insert_frames(a!, 1, 0, 1)
+  for i in 0..<5 as usize do
+    a!.frames[i] = { sprite = i + 1, ms = 100 }
+  end
+  a!.event_of[0] = animations.take_event(a!, "one") or 0
+  a!.event_of[3] = animations.take_event(a!, "two") or 0
+  a!.event_of[4] = a.event_of[3]
+  d: !animation_document.Document = {}
+  animation_document.open(d!, a, true)
+  d
+end
+
+-- Each frame's sprite and event, those of `b` after a line.
+fn expect(d: animation_document.Document, want: []u8)
+  out:  !TextBuf[400] = {}
+  room: ![80]u8 = { [_] = 0 }
+  for place in 0..<d.animations.frame_count do
+    out!.append(" ") if place > 0
+    out!.append("| ") if place == d.animations.animations[1].first
+    out!.append(format(room!, "{}{}", d.animations.frames[place].sprite,
+                       animations.event_at(d.animations.events, d.animations.event_of[place])))
+  end
+  said: ![500]u8 = { [_] = 0 }
+  $.assert(letters.is_same(out.view(), want), format(said!, "{} and not {}", want, out.view()))
+end
+
+fn expect_moved(from: usize, to: usize, want: []u8)
+  d: !animation_document.Document = start()
+  animation_block_commands.move(d!, 0, from, to)
+  expect(d, want)
+  $.assert((d.selected_frame or 99) == to, "it is selected in its new place")
+end
+
+fn moves()
+  expect(start(), "1one 2 3 4two | 5two")
+  expect_moved(0, 2, "2 3 1one 4two | 5two")
+  expect_moved(3, 1, "1one 4two 2 3 | 5two")
+  expect_moved(0, 3, "2 3 4two 1one | 5two")
+  expect_moved(3, 0, "4two 1one 2 3 | 5two")
+end
+moves()
+
+fn deletions()
+  d: !animation_document.Document = start()
+  d!.selected_frame = 3
+  animation_block_commands.delete(d!, 0, 3)
+  expect(d, "1one 2 3 | 5two")
+  $.assert((d.selected_frame or 99) == 2, "the last one is selected")
+  $.assert(d.animations.animations[1].first == 3, "the later animations begin sooner")
+end
+deletions()
+
+fn times_and_events()
+  d: !animation_document.Document = start()
+  animation_block_commands.set_ms(d!, 1, 0, 70)
+  $.assert(d.animations.frames[4].ms == 70 and d.animations.frames[3].ms == 100, "the time of one frame")
+  d! = start()
+  animation_block_commands.set_event(d!, 0, 1, "two")
+  expect(d, "1one 2two 3 4two | 5two")
+  $.assert(d.animations.event_count == 2, "it is the event that there was")
+  d! = start()
+  animation_block_commands.set_event(d!, 0, 0, "")
+  expect(d, "1 2 3 4two | 5two")
+  $.assert(d.animations.event_count == 1, "no frame has it any more")
+  d! = start()
+  animation_block_commands.set_event(d!, 0, 0, "one")
+  $.assert(not d.changes.is_unsaved, "the same name is no change")
+end
+times_and_events()
+
+-- All 64 are in use, each once, and then the last frame has one that another has.
+fn a_full_list_of_events()
+  d: !animation_document.Document = start()
+  a: !animations.Animations = { count = 1 }
+  a!.names[0] = animations.named("a")
+  animations.insert_frames(a!, 0, 0, animations.MOST_EVENTS + 1)
+  room: ![20]u8 = { [_] = 0 }
+  for i in 0..<animations.MOST_EVENTS do
+    a!.event_of[i] = animations.take_event(a!, format(room!, "e{}", i)) or animations.NO_EVENT
+  end
+  animation_document.open(d!, a, true)
+  why := animations.why_no_new_event(d.animations, animations.MOST_EVENTS, "new") or ""
+  $.assert(letters.is_same(why, "the tools have room for 64 different animation events"), "there is no room")
+  why = animations.why_no_new_event(d.animations, animations.MOST_EVENTS, "e5") or ""
+  $.assert(why.len == 0, "one that is there needs none")
+  why = animations.why_no_new_event(d.animations, 7, "new") or ""
+  $.assert(why.len == 0, "the one that it had leaves its room")
+  animation_block_commands.set_event(d!, 0, 7, "new")
+  $.assert(letters.is_same(animations.event_at(d.animations.events, d.animations.event_of[7]), "new"), "it is named")
+  animation_block_commands.set_event(d!, 0, animations.MOST_EVENTS, "new")
+end
+a_full_list_of_events()
+
+fn is_near(a: f64, b: f64) -> bool
+  a - b < 0.001 and b - a < 0.001
+end
+
+fn the_axis()
+  t: !timeline.Timeline = {}
+  timeline.zoom(t!, 1.0, 0.0)
+  $.assert(is_near(timeline.x_of(t, 200.0), 125.0), "a notch is a quarter more")
+  timeline.zoom(t!, -2.0, 0.0)
+  $.assert(is_near(timeline.x_of(t, 200.0), 80.0), "and back")
+  timeline.zoom(t!, 100.0, 0.0)
+  $.assert(t.pixels == 8.0, "the nearest")
+  timeline.zoom(t!, -200.0, 0.0)
+  $.assert(t.pixels == 0.05, "the furthest")
+  t! = { scroll = 40.0 }
+  under := timeline.ms_at(t, 300.0)
+  timeline.zoom(t!, 3.0, 300.0)
+  $.assert(is_near(timeline.ms_at(t, 300.0), under), "the time under the pointer stays")
+  t! = {}
+  timeline.zoom(t!, -3.0, 500.0)
+  $.assert(t.scroll == 0.0, "nothing is before the start")
+  timeline.scroll_by(t!, 90.0)
+  timeline.scroll_by(t!, -30.0)
+  $.assert(t.scroll == 60.0, "it scrolls")
+  timeline.scroll_by(t!, -100.0)
+  $.assert(t.scroll == 0.0, "no further than the start")
+end
+the_axis()
+
+fn expect_ms(from: u32, pixels: f64, is_fine: bool, want: u32)
+  ms := timeline.dragged_ms({}, from, pixels, is_fine)
+  room: ![60]u8 = { [_] = 0 }
+  $.assert(ms == want, format(room!, "{} and not {}", want, ms))
+end
+
+-- The numbers are nekomata's.
+fn dragged_times()
+  expect_ms(125, 13.0, false, 150)
+  expect_ms(125, -13.0, false, 100)
+  expect_ms(125, 13.0, true, 151)
+  expect_ms(125, 0.6, true, 126)
+  expect_ms(125, 0.0, true, 125)
+  expect_ms(30, -400.0, false, 1)
+  expect_ms(30, -400.0, true, 1)
+  expect_ms(4294967295, 50.0, false, 4294967295)
+end
+dragged_times()
+
+-- Blocks from 0 to 50 and from 50 to 175.
+fn what_is_pressed()
+  playing: [1]anim.Animation = { { name = "a", first = 0, count = 2 } }
+  frames:  [2]anim.AnimationFrame = { { sprite = 1, ms = 100 }, { sprite = 1, ms = 250 } }
+  it := playing[0]
+  $.assert((timeline.edge_at({}, it, frames[0..<2], 46.0) or 99) == 99, "the block")
+  $.assert((timeline.edge_at({}, it, frames[0..<2], 47.0) or 99) == 0, "the edge, from its left")
+  $.assert((timeline.edge_at({}, it, frames[0..<2], 53.0) or 99) == 0, "and from its right")
+  $.assert((timeline.edge_at({}, it, frames[0..<2], 54.0) or 99) == 99, "the next block")
+  $.assert((timeline.edge_at({}, it, frames[0..<2], 178.0) or 99) == 1, "after the last")
+  $.assert((timeline.edge_at({ scroll = 30.0 }, it, frames[0..<2], 20.0) or 99) == 0, "where it is scrolled")
+end
+what_is_pressed()
+
+$.print("the blocks are changed as they should be")

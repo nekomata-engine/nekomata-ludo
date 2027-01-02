@@ -1,0 +1,46 @@
+-- What the Animation tab does in each frame beside its input and its drawing, while it is shown. tools.ludo makes these
+-- calls: `look` once a second and where it is needed at once, then the tab's input, `keep_history` where there is
+-- something to keep, and `finish`. `leave` is for the frame in which another tab is chosen.
+
+use "../editors.ludo"
+use "./animation_band.ludo"
+use "./animation_document.ludo"
+use "./animation_editor.ludo"
+use "./animation_file_actions.ludo"
+use "./animation_rows.ludo"
+use "./animation_sheet.ludo"
+use "./animation_text.ludo"
+
+pub fn look(open: !editors.Editors, folder: $.storage.Folder)
+  animation_editor.look(open!.animation, folder, open!.message)
+  animation_sheet.look(open!.sheet, folder)
+end
+
+-- The history is a value of its own, and large, so this is only called when it is to change.
+pub fn keep_history(open: !editors.Editors, history: !animation_document.History)
+  if animation_document.keep(open!.animation.document, history!) then
+    animation_rows.keep_in_view(open!.animation)
+    animation_rows.bring_into_view(open!.animation, open.animation.document.selected)
+  end
+end
+
+-- The tab does not hear the time while another is shown, so the question whether to delete a file ends here.
+pub fn leave(open: !editors.Editors)
+  open!.animation.file_actions.asking = 0
+end
+
+-- After all input, and after everything that can change the palette. What is open is saved before another file opens, and
+-- before it gets another name.
+pub fn finish(open: !editors.Editors, folder: $.storage.Folder)
+  animation_editor.save(open!.animation, folder, open!.message)
+  animation_file_actions.finish(open!, folder) if animation_file_actions.is_wanted(open.animation)
+  if i := open.animation.wanted then
+    open!.animation.wanted = none
+    animation_editor.open_file_at(open!.animation, i) if i < open.animation.files.count
+  end
+  look(open!, folder) if animation_editor.needs_look(open.animation) -- the input has gone to another file, or to this tab for the first time
+  path := open.animation.file.path
+  animation_text.follow(open!.animation.text, folder, path.view())
+  animation_sheet.recolour(open!)
+  animation_band.play(open!.animation)
+end

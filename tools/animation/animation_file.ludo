@@ -1,0 +1,365 @@
+-- Reads an animation file and writes one. It reads the form that it writes, which libs/anim/anim.ludo shows, with other
+-- spacing, comments, and a number or a list written another way. It refuses all else with the reason, because the
+-- whole file is written again, and what was not understood would be lost.
+
+use "anim"
+use "../letters.ludo"
+use "../scan.ludo"
+use "./animations.ludo"
+
+const MOST_NUMBER: u32 = 0xffffffff
+
+-- False with the reason in `why`, and then `into` has no meaning.
+pub fn read(bytes: []u8, into: !animations.Animations, why: !TextBuf[scan.LONGEST_REASON]) -> bool
+  s: !scan.Scan = {}
+  into! = {}
+  scan.go_on(s!, bytes)
+  scan.take_each(s!, bytes, { "use", "\"anim\"" })
+  constants: !scan.Scan = s
+  pass_constants(s!, bytes, none)
+  read_animations(s!, bytes, into!)
+  read_frames(s!, bytes, into!)
+  scan.refuse(s!, s.line, "nothing can follow `FRAMES`") if s.kind != scan.Kind.finish
+  if s.why.len == 0 then
+    -- Once more, as now it is known what they are to be.
+    pass_constants(constants!, bytes, into)
+    s!.why = constants.why
+  end
+  why! = s.why
+  s.why.len == 0
+end
+
+-- ---------------------------------------------------------------------------
+-- The constants
+-- ---------------------------------------------------------------------------
+
+-- Up to the name `ANIMATIONS`. One that is missing is no loss. One that is not as the editor would write it is:
+-- the game's code has it. That is only looked at where the lists are known.
+fn pass_constants(s: !scan.Scan, bytes: []u8, known: ?animations.Animations)
+  while s.why.len == 0 do
+    scan.take_each(s!, bytes, { "pub", "const" })
+    return if s.why.len > 0 or scan.is_at(s, bytes, "ANIMATIONS")
+    line := s.line
+    from := s.from
+    to   := s.to
+    scan.go_on(s!, bytes)
+    scan.take(s!, bytes, ":")
+    if scan.is_at(s, bytes, "usize") then
+      scan.take_each(s!, bytes, { "usize", "=" })
+      number := scan.take_number(s!, bytes, MOST_NUMBER, "the number of an animation was expected")
+      if a := known then
+        check_number(s!, line, a, bytes[from..<to], number)
+      end
+    elseif scan.is_at(s, bytes, "string") then
+      scan.take_each(s!, bytes, { "string", "=" })
+      event: !TextBuf[animations.LONGEST_NAME] = {}
+      read_name(s!, bytes, event!)
+      if a := known then
+        check_event(s!, line, a, bytes[from..<to], event.view())
+      end
+    else
+      scan.refuse(s!, line, "only numbers of animations and animation events can be before `ANIMATIONS`")
+    end
+  end
+end
+
+fn check_number(s: !scan.Scan, line: usize, a: animations.Animations, constant: []u8, number: u32)
+  for i in 0..<a.count do
+    if animations.is_constant(constant, a.names[i].text.view()) then
+      scan.refuse(s!, line, "this is the number of another animation") if number as usize != i
+      return
+    end
+  end
+  scan.refuse(s!, line, "no animation has the name of this constant")
+end
+
+fn check_event(s: !scan.Scan, line: usize, a: animations.Animations, constant: []u8, event: []u8)
+  if not animations.is_event_constant(constant, event) then
+    scan.refuse(s!, line, "an animation event's constant has its name, as `STEP_EVENT` has")
+    return
+  end
+  if _event := animations.find_event(a, event) then
+    return
+  end
+  scan.refuse(s!, line, "no animation frame has the animation event of this constant")
+end
+
+-- ---------------------------------------------------------------------------
+-- The two lists
+-- ---------------------------------------------------------------------------
+
+-- From `ANIMATIONS`.
+fn read_animations(s: !scan.Scan, bytes: []u8, into: !animations.Animations)
+  room: ![scan.LONGEST_REASON]u8 = { [_] = 0 }
+  scan.take_each(s!, bytes, { "ANIMATIONS", ":", "[" })
+  line  := s.line
+  count := scan.take_number(s!, bytes, MOST_NUMBER, "the number of animations was expected")
+  scan.take_each(s!, bytes, { "]", "anim", ".", "Animation", "=", "{" })
+  while s.why.len == 0 and not scan.is_at(s, bytes, "}") do
+    if into.count == animations.MOST then
+      scan.refuse(s!, s.line, format(room!, "the tools have room for {} animations in a file", animations.MOST))
+      return
+    end
+    name: !animations.Name = {}
+    it := read_animation(s!, bytes, into, name!)
+    return if s.why.len > 0
+    into!.animations[into.count] = it
+    into!.names[into.count] = name
+    into!.count += 1
+    break unless scan.is_at(s, bytes, ",")
+    scan.take(s!, bytes, ",")
+  end
+  if count as usize != into.count then
+    scan.refuse(s!, line, format(room!, "`[{}]` was expected, as the list has so many animations", into.count))
+  end
+  scan.take(s!, bytes, "}")
+end
+
+-- So many animation frames have the animations up to now.
+fn frames_of(a: animations.Animations) -> usize
+  return 0 if a.count == 0
+  last := a.animations[a.count - 1]
+  last.first + last.count
+end
+
+fn read_animation(s: !scan.Scan, bytes: []u8, before: animations.Animations,
+                  name: !animations.Name) -> anim.Animation
+  mode := anim.Mode.loop
+  first: ?u32 = none
+  count: ?u32 = none
+  has_mode := false
+  scan.take(s!, bytes, "{")
+  line := s.line
+  while s.why.len == 0 and not scan.is_at(s, bytes, "}") do
+    if scan.is_at(s, bytes, "name") then
+      refuse_twice(s!, "name", name.text.len > 0)
+      scan.take_each(s!, bytes, { "name", "=" })
+      read_animation_name(s!, bytes, before, name!.text)
+    elseif scan.is_at(s, bytes, "mode") then
+      refuse_twice(s!, "mode", has_mode)
+      has_mode = true
+      scan.take_each(s!, bytes, { "mode", "=" })
+      mode = read_mode(s!, bytes)
+    elseif scan.is_at(s, bytes, "first") then
+      refuse_twice(s!, "first", is_there(first))
+      scan.take_each(s!, bytes, { "first", "=" })
+      first = scan.take_number(s!, bytes, MOST_NUMBER, "the place of an animation frame was expected")
+    elseif scan.is_at(s, bytes, "count") then
+      refuse_twice(s!, "count", is_there(count))
+      scan.take_each(s!, bytes, { "count", "=" })
+      count = scan.take_number(s!, bytes, MOST_NUMBER, "the number of its animation frames was expected")
+    else
+      scan.refuse(s!, s.line, "an animation has only `name`, `mode`, `first` and `count`")
+    end
+    break unless scan.is_at(s, bytes, ",")
+    scan.take(s!, bytes, ",")
+  end
+  scan.refuse(s!, line, "an animation has no name") if name.text.len == 0
+  scan.refuse(s!, line, "an animation has no `first`") if not is_there(first)
+  scan.refuse(s!, line, "an animation has no `count`") if not is_there(count)
+  scan.take(s!, bytes, "}")
+  -- Frames that two animations share, or that none has, would not be so any more once the editor wrote the file.
+  it: anim.Animation = { name = "", mode = mode, first = frames_of(before), count = (count or 0) as usize }
+  if it.count > 0 and (first or 0) as usize != it.first then
+    room: ![scan.LONGEST_REASON]u8 = { [_] = 0 }
+    scan.refuse(s!, line, format(room!, "`first` is to be {} here, after the animation frames before",
+                                 it.first))
+  end
+  it
+end
+
+fn is_there(number: ?u32) -> bool
+  return true if _n := number
+  false
+end
+
+fn refuse_twice(s: !scan.Scan, field: string, is_twice: bool)
+  return if not is_twice
+  room: ![scan.LONGEST_REASON]u8 = { [_] = 0 }
+  scan.refuse(s!, s.line, format(room!, "`{}` is there twice", field))
+end
+
+fn read_mode(s: !scan.Scan, bytes: []u8) -> anim.Mode
+  scan.take_each(s!, bytes, { "anim", ".", "Mode", "." })
+  mode := anim.Mode.loop
+  if scan.is_at(s, bytes, "once") then
+    mode = anim.Mode.once
+  elseif not scan.is_at(s, bytes, "loop") then
+    scan.refuse(s!, s.line, "`loop` or `once` was expected")
+    return mode
+  end
+  scan.go_on(s!, bytes)
+  mode
+end
+
+fn read_animation_name(s: !scan.Scan, bytes: []u8, before: animations.Animations,
+                       out: !TextBuf[animations.LONGEST_NAME])
+  line := s.line
+  read_name(s!, bytes, out!)
+  return if s.why.len > 0
+  if reason := animations.why_no_animation_name(out.view()) then
+    scan.refuse(s!, line, reason)
+  elseif _other := animations.find(before, out.view()) then
+    scan.refuse(s!, line, "another animation has this name")
+  end
+end
+
+-- An animation's or an event's.
+fn read_name(s: !scan.Scan, bytes: []u8, out: !TextBuf[animations.LONGEST_NAME])
+  return if s.why.len > 0
+  if s.kind != scan.Kind.quoted then
+    scan.refuse(s!, s.line, "a name in quotes was expected")
+    return
+  end
+  if reason := animations.why_no_name(scan.quoted(bytes, s)) then
+    scan.refuse(s!, s.line, reason)
+    return
+  end
+  out!.append(scan.quoted(bytes, s))
+  scan.go_on(s!, bytes)
+end
+
+-- From the `pub` before `FRAMES`.
+fn read_frames(s: !scan.Scan, bytes: []u8, into: !animations.Animations)
+  room: ![scan.LONGEST_REASON]u8 = { [_] = 0 }
+  scan.take_each(s!, bytes, { "pub", "const", "FRAMES", ":", "[" })
+  line  := s.line
+  count := scan.take_number(s!, bytes, MOST_NUMBER, "the number of animation frames was expected")
+  scan.take_each(s!, bytes, { "]", "anim", ".", "AnimationFrame", "=", "{" })
+  while s.why.len == 0 and not scan.is_at(s, bytes, "}") do
+    if into.frame_count == animations.MOST_FRAMES then
+      scan.refuse(s!, s.line, format(room!, "the tools have room for {} animation frames in a file",
+                                     animations.MOST_FRAMES))
+      return
+    end
+    event: !animations.Name = {}
+    it := read_frame(s!, bytes, into, event!)
+    return if s.why.len > 0
+    into!.frames[into.frame_count] = it
+    if event.text.len > 0 then
+      place := animations.take_event(into!, event.text.view()) or animations.NO_EVENT
+      if place == animations.NO_EVENT then
+        scan.refuse(s!, s.line, format(room!, "the tools have room for {} different animation events in a file",
+                                       animations.MOST_EVENTS))
+        return
+      end
+      into!.event_of[into.frame_count] = place
+    end
+    into!.frame_count += 1
+    break unless scan.is_at(s, bytes, ",")
+    scan.take(s!, bytes, ",")
+  end
+  if count as usize != into.frame_count then
+    scan.refuse(s!, line, format(room!, "`[{}]` was expected, as the list has so many animation frames",
+                                 into.frame_count))
+  end
+  if frames_of(into) != into.frame_count then
+    scan.refuse(s!, line, format(room!, "the animations have {} animation frames, and `FRAMES` has {}",
+                                 frames_of(into), into.frame_count))
+  end
+  scan.take(s!, bytes, "}")
+end
+
+fn read_frame(s: !scan.Scan, bytes: []u8, a: animations.Animations,
+              event: !animations.Name) -> anim.AnimationFrame
+  sprite: ?u32 = none
+  ms:     ?u32 = none
+  scan.take(s!, bytes, "{")
+  line := s.line
+  while s.why.len == 0 and not scan.is_at(s, bytes, "}") do
+    if scan.is_at(s, bytes, "sprite") then
+      refuse_twice(s!, "sprite", is_there(sprite))
+      scan.take_each(s!, bytes, { "sprite", "=" })
+      sprite = scan.take_number(s!, bytes, MOST_NUMBER, "the number of a sprite was expected")
+    elseif scan.is_at(s, bytes, "ms") then
+      refuse_twice(s!, "ms", is_there(ms))
+      scan.take_each(s!, bytes, { "ms", "=" })
+      ms = scan.take_number(s!, bytes, MOST_NUMBER, "a whole number of ms was expected")
+    elseif scan.is_at(s, bytes, "event") then
+      refuse_twice(s!, "event", event.text.len > 0)
+      scan.take_each(s!, bytes, { "event", "=" })
+      read_event(s!, bytes, a, event!.text)
+    else
+      scan.refuse(s!, s.line, "an animation frame has only `sprite`, `ms` and `event`")
+    end
+    break unless scan.is_at(s, bytes, ",")
+    scan.take(s!, bytes, ",")
+  end
+  scan.refuse(s!, line, "an animation frame has no sprite") if not is_there(sprite)
+  scan.refuse(s!, line, "an animation frame has no `ms`") if not is_there(ms)
+  it: anim.AnimationFrame = { sprite = (sprite or 0) as usize, ms = ms or 0 }
+  scan.take(s!, bytes, "}")
+  scan.refuse(s!, line, "sprites are counted from 1") if it.sprite == 0
+  scan.refuse(s!, line, "an animation frame lasts 1 ms at least") if it.ms == 0
+  it
+end
+
+fn read_event(s: !scan.Scan, bytes: []u8, a: animations.Animations, out: !TextBuf[animations.LONGEST_NAME])
+  line := s.line
+  read_name(s!, bytes, out!)
+  for i in 0..<a.count do
+    if animations.has_constant_of(a.names[i].text.view(), out.view()) then
+      scan.refuse(s!, line, "an animation has the constant of this animation event")
+    end
+  end
+end
+
+-- ---------------------------------------------------------------------------
+-- Writing
+-- ---------------------------------------------------------------------------
+
+pub const LONGEST_FILE: usize = 131072 -- with the longest names and numbers everywhere it needs 117,000
+
+-- What was read from a file of this form gives the same bytes again. The events are to be tidy.
+pub fn write(a: animations.Animations, out: !TextBuf[LONGEST_FILE])
+  out!.clear()
+  out!.append("use \"anim\"\n\n")
+  write_constants(a, out!)
+  write_animations(a.animations[0..<a.count], a.names[0..<a.count], out!)
+  write_frames(a.frames[0..<a.frame_count], a.event_of[0..<a.frame_count], a.events[0..<a.event_count], out!)
+end
+
+fn write_constants(a: animations.Animations, out: !TextBuf[LONGEST_FILE])
+  room: ![LONGEST_LINE]u8 = { [_] = 0 }
+  for i in 0..<a.count do
+    constant := animations.constant_of(a.names[i].text.view())
+    out!.append(format(room!, "pub const {}: usize = {}\n", constant.text.view(), i))
+  end
+  out!.append("\n") if a.count > 0
+  for i in 0..<a.event_count do
+    event    := a.events[i].text.view()
+    constant := animations.constant_of(event)
+    out!.append(format(room!, "pub const {}_EVENT: string = \"{}\"\n", constant.text.view(), event))
+  end
+  out!.append("\n") if a.event_count > 0
+end
+
+const LONGEST_LINE: usize = 120
+
+fn write_animations(playing: []anim.Animation, names: []animations.Name, out: !TextBuf[LONGEST_FILE])
+  room: ![LONGEST_LINE]u8 = { [_] = 0 }
+  out!.append(format(room!, "pub const ANIMATIONS: [{}]anim.Animation = {", playing.len))
+  out!.append("\n") if playing.len > 0
+  for i in 0..<playing.len do
+    mode: string = ""
+    mode = " mode = anim.Mode.once," if playing[i].mode == anim.Mode.once
+    out!.append(format(room!, "  { name = \"{}\",{} first = {}, count = {} },\n", names[i].text.view(), mode,
+                       playing[i].first, playing[i].count))
+  end
+  out!.append("}\n\n")
+end
+
+fn write_frames(frames: []anim.AnimationFrame, event_of: []usize, events: []animations.Name,
+                out: !TextBuf[LONGEST_FILE])
+  room: ![LONGEST_LINE]u8 = { [_] = 0 }
+  out!.append(format(room!, "pub const FRAMES: [{}]anim.AnimationFrame = {", frames.len))
+  out!.append("\n") if frames.len > 0
+  for i in 0..<frames.len do
+    out!.append(format(room!, "  { sprite = {}, ms = {}", frames[i].sprite, frames[i].ms))
+    if event_of[i] != animations.NO_EVENT then
+      out!.append(format(room!, ", event = \"{}\"", animations.event_at(events, event_of[i])))
+    end
+    out!.append(" },\n")
+  end
+  out!.append("}\n")
+end

@@ -1,0 +1,170 @@
+-- What is done to a whole animation: the buttons beside the band, which are for the selected one, and those of each
+-- row. Undo is here too.
+
+use "anim"
+use "../editors.ludo"
+use "../window/controls.ludo"
+use "../window/keys.ludo"
+use "../window/message.ludo"
+use "../window/theme.ludo"
+use "./animation_commands.ludo"
+use "./animation_document.ludo"
+use "./animation_editor.ludo"
+use "./animation_layout.ludo"
+use "./animation_name.ludo"
+use "./animation_rows.ludo"
+use "./animations.ludo"
+
+-- Of frames in a second, for evening out.
+const RATES:       [4]u32    = { 6, 8, 12, 24 }
+const RATE_LABELS: [4]string = { "6", "8", "12", "24" }
+pub const FIRST_RATE: usize = 1
+
+type RowButton = enum
+  rename
+  duplicate
+  delete
+end
+
+const ROW_BUTTONS: [animation_layout.ROW_BUTTONS]RowButton = {
+  RowButton.rename, RowButton.duplicate, RowButton.delete,
+}
+const ROW_LABELS: [animation_layout.ROW_BUTTONS]string = { "ren", "dup", "del" }
+
+-- ---------------------------------------------------------------------------
+-- Input
+-- ---------------------------------------------------------------------------
+
+pub fn hear(open: !editors.Editors, w: controls.Window)
+  for i in 0..<RATES.len do
+    open!.animation.rate = i if controls.is_clicked(w, animation_layout.RATE_BUTTONS[i])
+  end
+  if controls.is_clicked(w, animation_layout.UNDO) and open.animation.document.can_undo then
+    undo(open!)
+  end
+  hear_rows(open!, w)
+  return if open.animation.document.animations.count == 0
+  selected := open.animation.document.selected
+  if controls.is_clicked(w, animation_layout.REVERSE) and may_change(open!) then
+    animation_commands.reverse(open!.animation.document, selected)
+  end
+  if controls.is_clicked(w, animation_layout.EVEN_OUT) and may_change(open!) then
+    animation_commands.even_out(open!.animation.document, selected, RATES[open.animation.rate])
+  end
+end
+
+pub fn hear_shortcuts(open: !editors.Editors)
+  undo(open!) if keys.is_control_down() and $.input.key_pressed($.input.Key.z)
+end
+
+fn may_change(open: !editors.Editors) -> bool
+  animation_editor.may_change(open.animation, open!.message)
+end
+
+fn undo(open: !editors.Editors)
+  animation_document.undo(open!.animation.document) if may_change(open!)
+end
+
+fn hear_rows(open: !editors.Editors, w: controls.Window)
+  count := open.animation.document.animations.count
+  first := open.animation.first_row
+  for i in 0..<animation_rows.shown(count, first) do
+    r := animation_layout.row(i)
+    if controls.is_clicked(w, animation_layout.row_mode(r)) then
+      switch_mode(open!, first + i) if may_change(open!)
+      return
+    end
+    for place in 0..<ROW_BUTTONS.len do
+      if controls.is_clicked(w, animation_layout.row_button(r, place)) then
+        press(open!, ROW_BUTTONS[place], first + i) if may_change(open!)
+        return
+      end
+    end
+  end
+  if slot := animation_rows.add_slot(count, first) then
+    if controls.is_clicked(w, animation_layout.add(animation_layout.row(slot))) and may_add(open!) then
+      animation_name.open_new(open!.animation)
+    end
+  end
+end
+
+fn switch_mode(open: !editors.Editors, number: usize)
+  mode := anim.Mode.once
+  mode = anim.Mode.loop if open.animation.document.animations.animations[number].mode == anim.Mode.once
+  animation_commands.set_mode(open!.animation.document, number, mode)
+end
+
+fn press(open: !editors.Editors, button: RowButton, number: usize)
+  match button do
+    rename then
+      animation_name.open(open!.animation, number)
+    end
+    duplicate then
+      duplicate(open!, number)
+    end
+    delete then
+      delete(open!, number)
+    end
+  end
+end
+
+-- The copy's name opens at once.
+fn duplicate(open: !editors.Editors, number: usize)
+  return if not may_add(open!) or not may_add_frames(open!, number)
+  animation_commands.duplicate(open!.animation.document, number)
+  animation_rows.bring_into_view(open!.animation, number + 1)
+  animation_name.open(open!.animation, number + 1)
+end
+
+fn delete(open: !editors.Editors, number: usize)
+  if open.animation.document.animations.count == 1 then
+    message.say(open!.message, "A file keeps one animation at least.")
+    return
+  end
+  animation_commands.delete(open!.animation.document, number)
+  animation_rows.keep_in_view(open!.animation)
+end
+
+fn may_add(open: !editors.Editors) -> bool
+  return false if not may_change(open!)
+  return true if open.animation.document.animations.count < animations.MOST
+  room: ![message.LONGEST]u8 = { [_] = 0 }
+  message.say(open!.message, format(room!, "The tools have room for {} animations in a file.", animations.MOST))
+  false
+end
+
+fn may_add_frames(open: !editors.Editors, number: usize) -> bool
+  count := open.animation.document.animations.animations[number].count
+  animation_editor.has_room(open.animation, count, open!.message)
+end
+
+-- ---------------------------------------------------------------------------
+-- Drawing
+-- ---------------------------------------------------------------------------
+
+pub fn draw(e: animation_editor.AnimationEditor, w: controls.Window, screen: !Target)
+  has_none := e.document.animations.count == 0
+  controls.draw_button(screen!, w, animation_layout.UNDO, "Undo", { is_off = not e.document.can_undo })
+  controls.draw_button(screen!, w, animation_layout.REVERSE, "Reverse", { is_off = has_none })
+  for i in 0..<RATES.len do
+    controls.draw_button(screen!, w, animation_layout.RATE_BUTTONS[i], RATE_LABELS[i], { is_on = i == e.rate })
+  end
+  controls.write_in(screen!, "fps", animation_layout.RATE, controls.LARGE, theme.text_dim())
+  controls.draw_button(screen!, w, animation_layout.EVEN_OUT, "Even out", { is_off = has_none })
+end
+
+-- The buttons of one row. `is_only` where the file has no other.
+pub fn draw_row(it: anim.Animation, is_only: bool, r: controls.Box, w: controls.Window, screen: !Target)
+  mode: string = "loop"
+  mode = "once" if it.mode == anim.Mode.once
+  controls.draw_button(screen!, w, animation_layout.row_mode(r), mode, { size = controls.SMALL })
+  for i in 0..<ROW_BUTTONS.len do
+    deletes := ROW_BUTTONS[i] == RowButton.delete
+    controls.draw_button(screen!, w, animation_layout.row_button(r, i), ROW_LABELS[i],
+                         { size = controls.SMALL, is_danger = deletes, is_off = deletes and is_only })
+  end
+end
+
+pub fn draw_add(r: controls.Box, w: controls.Window, screen: !Target)
+  controls.draw_button(screen!, w, animation_layout.add(r), "+ Add", {})
+end

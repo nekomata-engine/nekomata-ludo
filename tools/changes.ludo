@@ -1,0 +1,83 @@
+-- What undo keeps of a document, whatever the document is: when a change begins and ends, and the steps that can
+-- be taken back. What is between `begin` and `finish` is one step, so a drag can take many frames.
+--
+-- A document has a `Changes`, and one `before`: what it was when the change that is under way began. It fills that
+-- itself when `begin` is true, and puts it back when `drop` or `undo` is.
+--
+-- The steps are in a value of their own. They are large, and ludo's interpreter copies all of a `persist` in each
+-- frame that marks it, as input marks what is open. So a change is only noted here, and `keep` has the history
+-- follow, once, after the input of a frame that needs it.
+
+pub const MOST_STEPS: usize = 64 -- with more, the oldest is forgotten
+
+pub type Changes = struct
+  can_change:  bool = false
+  is_changing: bool = false
+  is_unsaved:  bool = false -- a change was finished, and nobody has tried to write it yet
+  is_new:      bool = true -- these are for `keep`
+  is_finished: bool = false
+  is_undoing:  bool = false
+end
+
+-- Which of a history's steps there are. They are in a ring, and each is what a finished change began with.
+pub type Kept = struct
+  next:  usize = 0 -- the place of the next one
+  count: usize = 0
+end
+
+-- False where one is under way already, where one was finished in this frame, and where nothing can be changed.
+pub fn begin(c: !Changes) -> bool
+  return false if c.is_changing or c.is_finished or not c.can_change
+  c!.is_changing = true
+  true
+end
+
+-- Makes a step of it. One that left the document as it was is none, and is not to be saved.
+pub fn finish(c: !Changes, is_as_before: bool)
+  return if not c.is_changing
+  c!.is_changing = false
+  return if is_as_before
+  c!.is_finished = true
+  c!.is_unsaved = true
+end
+
+-- As if it had not begun. True where there was one.
+pub fn drop(c: !Changes) -> bool
+  return false if not c.is_changing
+  c!.is_changing = false
+  true
+end
+
+-- Drops the change that is under way, which is true as with `drop`. Otherwise `keep` takes back the last step.
+pub fn undo(c: !Changes) -> bool
+  return true if drop(c!)
+  c!.is_undoing = true
+  false
+end
+
+pub fn needs_history(c: Changes) -> bool
+  c.is_new or c.is_finished or c.is_undoing
+end
+
+-- Gives the step that was taken back, if one was, which the document is then to be. `steps` is where the history
+-- has them.
+pub fn keep[S](c: !Changes, kept: !Kept, steps: ![MOST_STEPS]S, before: S) -> ?S
+  taken: ?usize = none
+  kept!.count = 0 if c.is_new
+  if c.is_finished then
+    steps![kept.next] = before
+    kept!.next = (kept.next + 1) % MOST_STEPS
+    kept!.count += 1 if kept.count < MOST_STEPS
+  end
+  if c.is_undoing and kept.count > 0 then
+    kept!.count -= 1
+    kept!.next = (kept.next + MOST_STEPS - 1) % MOST_STEPS
+    c!.is_unsaved = true
+    taken = kept.next
+  end
+  c!.is_new = false
+  c!.is_finished = false
+  c!.is_undoing = false
+  return steps[i] if i := taken
+  return none
+end

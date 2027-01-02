@@ -3,6 +3,7 @@
 -- tools, over a folder with the sheets.
 
 use "nekomata"
+use "./tools/animation/animation_sheet.ludo"
 use "./tools/art.ludo"
 use "./tools/editors.ludo"
 use "./tools/palette/preview.ludo"
@@ -25,7 +26,7 @@ const SLOTS: [7]nekomata.PaletteSlot = {
 -- The library takes an image that a game declares. One that was made has the same pixels.
 persist declared: !$.graphics.Image = $.graphics.create_pixel_image($.vec2(1.0, 1.0))
 persist in_game:  !nekomata.Recoloured = nekomata.recoloured(declared, SLOTS)
-persist open:     !editors.Editors = { preview = preview.make(none) }
+persist open:     !editors.Editors = { preview = preview.make(none), sheet = animation_sheet.make() }
 persist pngs:     !art.Art = art.make()
 
 -- With the slots from `first` on as they are painted.

@@ -1,0 +1,123 @@
+-- The blocks of one row: each animation frame on the time axis, its animation event as a flag above it, and a line
+-- where the time is. ludo cannot clip a drawing to a box (ludo-lang/ludo#387), so each part is cut, or left out, here.
+
+use "anim"
+use "nekomata"
+use "../window/controls.ludo"
+use "../window/theme.ludo"
+use "./animation_sheet.ludo"
+use "./animations.ludo"
+use "./timeline.ludo"
+
+const FLAG_H: f32 = 12.0 -- above the blocks
+const UNDER:  f32 = 2.0
+
+-- `track` is the row's part with the time axis, and `event_of` is beside `frames`. `selected` is the place of the
+-- selected block in this row, and `grip` that of the frame in `frames` whose right edge is dragged or can be.
+-- `sheet` is what animation_sheet.ludo cut.
+pub fn draw(playing: []anim.Animation, frames: []anim.AnimationFrame, event_of: []usize, events: []animations.Name,
+            number: usize, selected: ?usize, grip: ?usize, t: timeline.Timeline, time: f64,
+            sheet: ?nekomata.Sheet, track: controls.Box, screen: !Target)
+  it  := playing[number]
+  now := anim.frame_at(playing, frames, number, time)
+  x := timeline.block_x(t, it, frames, it.first)
+  flag: Flag = {} -- the last one, which is drawn when it is known where the next is
+  for place in it.first..<it.first + it.count do
+    next := x + timeline.block_width(t, frames[place].ms)
+    left := whole(x)
+    break if left >= track.w
+    b: controls.Box = { x = track.x + left, y = track.y + FLAG_H, w = whole(next) - left - 1.0,
+                        h = track.h - FLAG_H - UNDER }
+    look: Look = { is_now = place == (now or frames.len), is_selected = place - it.first == (selected or it.count),
+                   has_grip = place == (grip or frames.len) }
+    draw_block(frames[place], look, sheet, b, track, screen!)
+    if event_of[place] != animations.NO_EVENT then
+      draw_flag(events, flag, b.x - 2.0, track, screen!)
+      flag = { event = event_of[place], x = b.x }
+    end
+    x = next
+  end
+  draw_flag(events, flag, track.x + track.w, track, screen!)
+  if place := now then
+    round := anim.round_ms(playing, frames, number, time) or 0.0
+    line: controls.Box = { x = track.x + whole(timeline.playhead_x(t, it, frames, place, round)) - 1.0, y = track.y,
+                           w = 2.0, h = track.h }
+    if seen := controls.common(line, track) then
+      controls.fill(screen!, seen, theme.danger())
+    end
+  end
+end
+
+fn whole(x: f64) -> f32
+  (x + 0.5) as i64 as f32
+end
+
+type Look = struct
+  is_now:      bool -- it is the one that is shown
+  is_selected: bool
+  has_grip:    bool -- its right edge is dragged, or can be
+end
+
+const GRIP_W: f32 = 3.0
+
+fn draw_block(it: anim.AnimationFrame, look: Look, sheet: ?nekomata.Sheet, b: controls.Box, track: controls.Box,
+              screen: !Target)
+  if seen := controls.common(b, track) then
+    edge: $.Color = theme.border()
+    edge = theme.accent() if look.is_now
+    ground: $.Color = theme.surface()
+    ground = theme.selection() if look.is_selected
+    controls.fill(screen!, seen, ground)
+    if grip := controls.common({ x = b.x + b.w - GRIP_W, y = b.y, w = GRIP_W, h = b.h }, track) then
+      lit: $.Color = theme.border()
+      lit = theme.accent() if look.has_grip
+      controls.fill(screen!, grip, lit)
+    end
+    controls.outline(screen!, seen, 1.0, edge)
+  end
+  text_x := b.x + 4.0
+  side := b.h - 4.0
+  if b.w >= side + 4.0 then
+    picture: controls.Box = { x = b.x + 2.0, y = b.y + 2.0, w = side, h = side }
+    animation_sheet.draw_sprite(sheet, it.sprite, picture, screen!) if controls.is_within(picture, track)
+    text_x += side
+  end
+  colour: $.Color = theme.text()
+  colour = theme.on_selection() if look.is_selected
+  draw_words(it, colour, text_x, b, track, screen!)
+end
+
+-- The sprite and its time, or the sprite alone where both have no room. A part of a number would be another one.
+fn draw_words(it: anim.AnimationFrame, colour: $.Color, x: f32, b: controls.Box, track: controls.Box,
+              screen: !Target)
+  room: ![40]u8 = { [_] = 0 }
+  y := b.y + (b.h - controls.SMALL) / 2.0
+  w := b.x + b.w - 2.0 - x
+  words := format(room!, "{} {}ms", it.sprite, it.ms)
+  words = format(room!, "{} {}", it.sprite, it.ms) if controls.width(words, controls.SMALL) > w
+  words = format(room!, "{}", it.sprite) if controls.width(words, controls.SMALL) > w
+  place: controls.Box = { x = x, y = y, w = controls.width(words, controls.SMALL), h = controls.SMALL }
+  return if place.w > w or not controls.is_within(place, track)
+  controls.write(screen!, words, x, y, controls.SMALL, colour)
+end
+
+type Flag = struct
+  event: usize = animations.NO_EVENT -- in the file's events
+  x:     f32 = 0.0
+end
+
+-- The name ends before `right`, where the next flag is.
+fn draw_flag(events: []animations.Name, it: Flag, right: f32, track: controls.Box, screen: !Target)
+  flag: controls.Box = { x = it.x, y = track.y + 1.0, w = 7.0, h = FLAG_H - 1.0 }
+  return if it.event == animations.NO_EVENT or not controls.is_within(flag, track)
+  screen!.fill_triangle({
+    point_a = $.vec2(flag.x, flag.y), point_b = $.vec2(flag.x, flag.y + flag.h),
+    point_c = $.vec2(flag.x + flag.w, flag.y + flag.h / 2.0), paint = theme.accent(),
+  })
+  text_x := flag.x + 9.0
+  limit  := right
+  limit = track.x + track.w if limit > track.x + track.w
+  event := animations.event_at(events, it.event)
+  controls.write(screen!, controls.fitting(event, limit - text_x, controls.SMALL), text_x, track.y + 2.0,
+                 controls.SMALL, theme.accent())
+end

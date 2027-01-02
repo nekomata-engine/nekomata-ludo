@@ -1,0 +1,55 @@
+-- The commands that change one animation frame, as animation_commands.ludo has those for a whole animation. `number` is
+-- an animation's index and `place` one of its frames, from 0, and there must be both.
+
+use "./animation_document.ludo"
+use "./animations.ludo"
+
+pub fn set_ms(d: !animation_document.Document, number: usize, place: usize, ms: u32)
+  is_alone := animation_document.begin_change(d!)
+  return if not d.changes.is_changing
+  d!.animations.frames[d.animations.animations[number].first + place].ms = ms
+  animation_document.finish_change(d!) if is_alone
+end
+
+-- Those between the two places go one towards the one that it left. It has its event still, and is selected.
+pub fn move(d: !animation_document.Document, number: usize, from: usize, to: usize)
+  is_alone := animation_document.begin_change(d!)
+  return if not d.changes.is_changing
+  first := d.animations.animations[number].first
+  i     := first + from
+  frame_moved := d.animations.frames[i]
+  event_moved := d.animations.event_of[i]
+  while i != first + to do
+    next := i + 1
+    next = i - 1 if to < from
+    d!.animations.frames[i] = d.animations.frames[next]
+    d!.animations.event_of[i] = d.animations.event_of[next]
+    i = next
+  end
+  d!.animations.frames[i] = frame_moved
+  d!.animations.event_of[i] = event_moved
+  d!.selected = number
+  d!.selected_frame = to
+  animation_document.finish_change(d!) if is_alone
+end
+
+-- The one that has its place then is selected, or the last.
+pub fn delete(d: !animation_document.Document, number: usize, place: usize)
+  is_alone := animation_document.begin_change(d!)
+  return if not d.changes.is_changing
+  animations.remove_frames(d!.animations, number, place, 1)
+  animation_document.finish_change(d!) if is_alone
+end
+
+-- A name for which `animations.why_no_new_event` has no reason, or an empty one for no event.
+pub fn set_event(d: !animation_document.Document, number: usize, place: usize, event: []u8)
+  is_alone := animation_document.begin_change(d!)
+  return if not d.changes.is_changing
+  i := d.animations.animations[number].first + place
+  d!.animations.event_of[i] = animations.NO_EVENT
+  animations.tidy_events(d!.animations) -- the one that it had may leave its room
+  if event.len > 0 then
+    d!.animations.event_of[i] = animations.take_event(d!.animations, event) or animations.NO_EVENT
+  end
+  animation_document.finish_change(d!) if is_alone
+end

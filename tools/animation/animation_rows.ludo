@@ -1,0 +1,116 @@
+-- The rows, one for each animation: its name, the buttons of animation_actions.ludo, and its blocks, which
+-- animation_blocks.ludo draws. After the last is a row to add one.
+
+use "nekomata"
+use "../editors.ludo"
+use "../window/controls.ludo"
+use "../window/theme.ludo"
+use "./animation_actions.ludo"
+use "./animation_blocks.ludo"
+use "./animation_document.ludo"
+use "./animation_drag.ludo"
+use "./animation_editor.ludo"
+use "./animation_layout.ludo"
+use "./animations.ludo"
+
+-- After a change of the list, which can have fewer rows now. The row to add one counts as well.
+pub fn keep_in_view(e: !animation_editor.AnimationEditor)
+  slots := e.document.animations.count + 1
+  last_first: usize = 0
+  last_first = slots - animation_layout.ROWS if slots > animation_layout.ROWS
+  e!.first_row = last_first if e.first_row > last_first
+end
+
+-- For a selection that is not made by a press on the row. With the last one comes the row to add one.
+pub fn bring_into_view(e: !animation_editor.AnimationEditor, number: usize)
+  bottom := number
+  bottom = number + 1 if number + 1 == e.document.animations.count
+  e!.first_row = number if number < e.first_row
+  e!.first_row = bottom + 1 - animation_layout.ROWS if bottom >= e.first_row + animation_layout.ROWS
+end
+
+-- So many animations have a row that is shown.
+pub fn shown(count: usize, first: usize) -> usize
+  return 0 if first >= count
+  left := count - first
+  return animation_layout.ROWS if left > animation_layout.ROWS
+  left
+end
+
+-- Which of the rows that are shown is the one to add an animation, after the last one.
+pub fn add_slot(count: usize, first: usize) -> ?usize
+  return none if count < first or count - first >= animation_layout.ROWS
+  return count - first
+end
+
+-- The animation whose row the pointer is on, as `controls.is_hovered` says it.
+pub fn row_under(e: animation_editor.AnimationEditor, w: controls.Window) -> ?usize
+  for i in 0..<shown(e.document.animations.count, e.first_row) do
+    return e.first_row + i if controls.is_hovered(w, animation_layout.row(i))
+  end
+  return none
+end
+
+-- ---------------------------------------------------------------------------
+-- The tab's calls
+-- ---------------------------------------------------------------------------
+
+-- A row is selected by a press anywhere on it.
+pub fn hear(open: !editors.Editors, w: controls.Window)
+  return if not w.pressed
+  if number := row_under(open.animation, w) then
+    animation_document.select(open!.animation.document, number)
+  end
+end
+
+pub fn hear_shortcuts(open: !editors.Editors)
+  selected := open.animation.document.selected
+  count    := open.animation.document.animations.count
+  return if count == 0
+  if $.input.key_pressed($.input.Key.up) then
+    selected -= 1 if selected > 0
+  elseif $.input.key_pressed($.input.Key.down) then
+    selected += 1 if selected + 1 < count
+  else
+    return
+  end
+  animation_document.select(open!.animation.document, selected)
+  bring_into_view(open!.animation, selected)
+end
+
+pub fn draw(e: animation_editor.AnimationEditor, sheet: ?nekomata.Sheet, w: controls.Window, screen: !Target)
+  if e.document.animations.count == 0 then
+    b := animation_layout.track(animation_layout.row(0))
+    controls.write(screen!, "this file has no animations", b.x + 6.0, b.y + 13.0, controls.LARGE, theme.text_muted())
+  end
+  playing := e.document.animations.animations[0..<e.document.animations.count]
+  frames  := e.document.animations.frames[0..<e.document.animations.frame_count]
+  event_of := e.document.animations.event_of[0..<frames.len]
+  grip := animation_drag.grip(e, w)
+  for i in 0..<shown(playing.len, e.first_row) do
+    number := e.first_row + i
+    r := animation_layout.row(i)
+    draw_label(e.document.animations.names[number], number == e.document.selected, r, screen!)
+    animation_actions.draw_row(playing[number], playing.len == 1, r, w, screen!)
+    selected: ?usize = none
+    selected = e.document.selected_frame if number == e.document.selected
+    animation_blocks.draw(playing, frames, event_of, e.document.animations.events, number, selected, grip,
+                          e.timeline, e.band.time, sheet, animation_layout.track(r), screen!)
+  end
+  if slot := add_slot(playing.len, e.first_row) then
+    animation_actions.draw_add(animation_layout.row(slot), w, screen!)
+  end
+end
+
+-- The row's ground, and what is at its left.
+fn draw_label(name: animations.Name, is_selected: bool, r: controls.Box, screen: !Target)
+  ground: $.Color = theme.back()
+  colour: $.Color = theme.text_dim()
+  if is_selected then
+    ground = theme.surface_high()
+    colour = theme.text()
+  end
+  controls.fill(screen!, r, ground)
+  controls.fill(screen!, { x = r.x, y = r.y, w = 3.0, h = r.h }, theme.accent()) if is_selected
+  controls.write_large(screen!, name.text.view(), animation_layout.row_name(r), colour)
+end

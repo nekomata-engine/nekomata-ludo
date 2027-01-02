@@ -1,0 +1,52 @@
+-- The ruler over the rows: the time in milliseconds. The wheel over it and the rows zooms and scrolls their time axis.
+
+use "../editors.ludo"
+use "../window/controls.ludo"
+use "../window/keys.ludo"
+use "../window/theme.ludo"
+use "./animation_layout.ludo"
+use "./timeline.ludo"
+
+const STEPS: [10]f64 = { 10.0, 20.0, 50.0, 100.0, 200.0, 500.0, 1000.0, 2000.0, 5000.0, 10000.0 }
+const NARROWEST: f64 = 60.0 -- between two marks, in pixels
+const SCROLL: f64 = 60.0 -- pixels for each notch of the wheel
+
+-- While a name is typed, the blocks stay under it.
+pub fn hear(open: !editors.Editors, w: controls.Window)
+  return if w.is_typing or not controls.is_hovered(w, animation_layout.TIME_AREA)
+  turned := $.input.scroll()
+  if keys.is_shift_down() then
+    along := turned.y
+    along = turned.x if along == 0.0 -- some systems turn the wheel sideways for Shift
+    timeline.scroll_by(open!.animation.timeline, along as f64 * SCROLL) if along != 0.0
+  elseif turned.y != 0.0 then
+    timeline.zoom(open!.animation.timeline, -turned.y as f64, (w.pointer.x - animation_layout.RULER.x) as f64)
+  end
+end
+
+fn step_of(t: timeline.Timeline) -> f64
+  for step in STEPS do
+    return step if step * t.pixels >= NARROWEST
+  end
+  STEPS[STEPS.len - 1]
+end
+
+pub fn draw(t: timeline.Timeline, screen: !Target)
+  b := animation_layout.RULER
+  room: ![24]u8 = { [_] = 0 }
+  step := step_of(t)
+  mark := (timeline.ms_at(t, 0.0) / step) as u64
+  while timeline.x_of(t, mark as f64 * step) < b.w as f64 do
+    ms := mark as f64 * step
+    x := timeline.x_of(t, ms) as f32 as i32 as f32
+    mark += 1
+    continue if x < 0.0
+    controls.fill(screen!, { x = b.x + x, y = b.y + b.h - 6.0, w = 1.0, h = 6.0 }, theme.text_muted())
+    left := b.w - x - 3.0
+    text := format(room!, "{}", ms as u64)
+    -- A part of a number would be another one.
+    if controls.width(text, controls.SMALL) <= left then
+      controls.write(screen!, text, b.x + x + 3.0, b.y + 2.0, controls.SMALL, theme.text_muted())
+    end
+  end
+end

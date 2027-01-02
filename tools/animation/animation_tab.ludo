@@ -1,0 +1,144 @@
+-- The Animation tab: what its input does, and how it looks.
+
+use "../editors.ludo"
+use "../open_file.ludo"
+use "../window/controls.ludo"
+use "../window/theme.ludo"
+use "./animation_actions.ludo"
+use "./animation_band.ludo"
+use "./animation_cells.ludo"
+use "./animation_drag.ludo"
+use "./animation_editor.ludo"
+use "./animation_event.ludo"
+use "./animation_file_actions.ludo"
+use "./animation_file_name.ludo"
+use "./animation_files.ludo"
+use "./animation_layout.ludo"
+use "./animation_name.ludo"
+use "./animation_rows.ludo"
+use "./animation_ruler.ludo"
+use "./animation_sheet.ludo"
+use "./animation_text.ludo"
+
+const HINT_BLOCKS: [2]string = {
+  "drag a block: move    its right edge: time (Shift: 1 ms)    double click: animation event    Del: delete",
+  "wheel: zoom    Shift+wheel: scroll",
+}
+
+-- In this order: an open text field, which has the keys and its place for itself, then what was drawn over other things,
+-- and then the rest. The last are the keys.
+--
+-- Each part hears the mouse by `controls.is_hovered` and what is made of it, so that a press belongs to the place where
+-- it began until the button is up.
+pub fn hear(open: !editors.Editors, w: !controls.Window)
+  animation_name.hear(open!, w!)
+  animation_event.hear(open!, w!)
+  animation_file_name.hear(open!, w!)
+  animation_files.hear(open!, w)
+  animation_file_actions.hear(open!, w)
+  if has_animations(open.animation.file.state) then
+    animation_actions.hear(open!, w)
+    animation_band.hear(open!, w)
+    animation_rows.hear(open!, w)
+    animation_drag.hear(open!, w)
+    animation_ruler.hear(open!, w)
+  end
+  animation_text.hear(open!, w)
+  animation_cells.hear(open!, w)
+  -- A field that was opened in this frame has the keys from the next one on.
+  hear_shortcuts(open!) if not w.is_typing and not animation_editor.has_open_field(open.animation)
+end
+
+-- While a change is under way, as in a drag, no key may change what it works on.
+fn hear_shortcuts(open: !editors.Editors)
+  is_ready := has_animations(open.animation.file.state)
+  animation_band.hear_shortcuts(open!) if is_ready
+  animation_cells.hear_shortcuts(open!)
+  return if open.animation.document.changes.is_changing
+  animation_files.hear_shortcuts(open!)
+  return if not is_ready
+  animation_actions.hear_shortcuts(open!)
+  animation_drag.hear_shortcuts(open!)
+  animation_rows.hear_shortcuts(open!)
+end
+
+-- It was read and understood, though there may be none in it.
+fn has_animations(state: open_file.State) -> bool
+  state == open_file.State.ready
+end
+
+-- ---------------------------------------------------------------------------
+-- Drawing
+-- ---------------------------------------------------------------------------
+
+pub fn draw(open: editors.Editors, w: controls.Window, screen: !Target)
+  controls.draw_panel(screen!, animation_layout.PANEL, "Animation editor")
+  draw_intro(open.animation, screen!)
+  animation_files.draw(open.animation.files, w, screen!)
+  animation_file_actions.draw(open.animation, w, screen!)
+  sheet := animation_sheet.cut(open)
+  if has_animations(open.animation.file.state) then
+    animation_actions.draw(open.animation, w, screen!)
+    animation_band.draw(open.animation, sheet, w, screen!)
+    animation_ruler.draw(open.animation.timeline, screen!)
+    animation_rows.draw(open.animation, sheet, w, screen!)
+  elseif open.animation.why.len > 0 then
+    draw_not_understood(open.animation.why.view(), screen!)
+  end
+  if animation_editor.has_file(open.animation) then
+    animation_cells.draw(open, sheet, w, screen!)
+    animation_text.draw(open.animation.text, screen!)
+  end
+  -- Over all else, as they hear before all else.
+  animation_name.draw(open.animation, screen!)
+  animation_event.draw(open.animation, screen!)
+  animation_file_name.draw(open.animation, screen!)
+  controls.write_in(screen!, "PgUp/PgDn: file    up/down: animation    P: play, pause    Home: restart    Ctrl+Z: undo    click, drag cells: add",
+                    animation_layout.HINT, controls.SMALL, theme.text_dim())
+  room: ![160]u8 = { [_] = 0 }
+  controls.write_in(screen!, format(room!, "{}    {}", HINT_BLOCKS[0], HINT_BLOCKS[1]), animation_layout.HINT_BLOCKS,
+                    controls.SMALL, theme.text_dim())
+end
+
+fn draw_intro(e: animation_editor.AnimationEditor, screen: !Target)
+  room: ![1100]u8 = { [_] = 0 }
+  if e.file.is_not_saved then
+    controls.write_in(screen!, "not saved", animation_layout.NOT_SAVED, controls.LARGE, theme.danger())
+  end
+  if not animation_editor.has_file(e) then
+    if not e.files.is_listed then
+      say(screen!, "The folder could not be read", theme.danger())
+      return
+    end
+    say(screen!, "This folder has no animation files", theme.text_dim())
+    controls.write_in(screen!, "Each is a file such as animations/hero.ludo. New file makes one.", animation_layout.WHY, controls.SMALL,
+                      theme.text_dim())
+    return
+  end
+  path := e.file.path.view()
+  if e.file.is_unreadable or e.file.state == open_file.State.read_only then
+    say(screen!, format(room!, "{} is read-only", path), theme.danger())
+  elseif e.file.state == open_file.State.ready then
+    count := e.document.animations.count
+    words: string = "animations"
+    words = "animation" if count == 1
+    say(screen!, format(room!, "{} {} in {}", count, words, path), theme.text_dim())
+  end
+  if e.file.is_unreadable then
+    controls.write_in(screen!, "the file could not be read", animation_layout.WHY, controls.SMALL, theme.danger())
+  elseif not e.has_library then
+    controls.write_in(screen!, "Animation files will not compile: this game has no libs/anim.", animation_layout.WHY,
+                      controls.SMALL, theme.danger())
+  end
+end
+
+fn say(screen: !Target, text: []u8, colour: $.Color)
+  controls.write_large(screen!, text, animation_layout.INTRO, colour)
+end
+
+fn draw_not_understood(why: []u8, screen: !Target)
+  b := animation_layout.AREA
+  controls.write(screen!, "The tools do not understand this file, so they never write it:", b.x, b.y, controls.SMALL,
+                 theme.text_dim())
+  controls.write(screen!, why, b.x, b.y + 14.0, controls.SMALL, theme.danger())
+end

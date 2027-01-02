@@ -2,6 +2,7 @@
 
 use "../letters.ludo"
 use "../editors.ludo"
+use "../names.ludo"
 use "../window/controls.ludo"
 use "../window/message.ludo"
 use "../window/text_field.ludo"
@@ -22,13 +23,7 @@ pub fn hear(open: !editors.Editors, w: !controls.Window)
     end
     return
   end
-  text_field.hear(open!.palette.name, w!, palette_layout.NAME)
-  return if not open.palette.name.is_open
-  while text_field.take_letter(open!.palette.name) do
-    if reason := palette.why_no_beginning(open.palette.name.text.view()) then
-      text_field.refuse(open!.palette.name, reason)
-    end
-  end
+  return if not text_field.hear_letters(open!.palette.name, w!, palette_layout.NAME, names.why_no_beginning)
   return if open.palette.name.why.len > 0 and not open.palette.name.is_entered
   slot := open.palette.document.selected
   name := open.palette.name.text

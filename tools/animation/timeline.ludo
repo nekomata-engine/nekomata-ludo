@@ -1,0 +1,103 @@
+-- The time axis that the ruler and all rows share: where a time is, and how wide a block. It knows nothing of input
+-- or of drawing. All places are in pixels from the left of the rows' time.
+
+use "anim"
+use "precise"
+
+pub type Timeline = struct
+  pixels: f64 = 0.5 -- for each ms
+  scroll: f64 = 0.0 -- so many are off at the left
+end
+
+-- However short its time is, a block can be seen and pressed.
+const NARROWEST: f64 = 24.0
+
+const FEWEST_PIXELS: f64 = 0.05 -- for each ms
+const MOST_PIXELS:   f64 = 8.0
+const LN_NOTCH: f64 = 0.22314355131420976 -- a notch of the wheel makes all a quarter wider: e to this is 1.25
+
+const GRIP: f64 = 4.0 -- so far from a block's right edge, on both sides, the edge is pressed and not the block
+const EDGE_STEP: f64 = 10.0 -- ms
+
+pub fn x_of(t: Timeline, ms: f64) -> f64
+  ms * t.pixels - t.scroll
+end
+
+pub fn ms_at(t: Timeline, x: f64) -> f64
+  (x + t.scroll) / t.pixels
+end
+
+-- So many notches nearer, or further away below 0. The time at `x` stays where it is, but the axis never begins after
+-- the left.
+pub fn zoom(t: !Timeline, notches: f64, x: f64)
+  ms := ms_at(t, x)
+  t!.pixels = precise.clamp(t.pixels * precise.exp(notches * LN_NOTCH), FEWEST_PIXELS, MOST_PIXELS)
+  t!.scroll = precise.max(ms * t.pixels - x, 0.0)
+end
+
+-- By so many pixels to the right, or to the left below 0.
+pub fn scroll_by(t: !Timeline, pixels: f64)
+  t!.scroll = precise.max(t.scroll + pixels, 0.0)
+end
+
+pub fn block_width(t: Timeline, ms: u32) -> f64
+  w := ms as f64 * t.pixels
+  return NARROWEST if w < NARROWEST
+  w
+end
+
+-- The left of the block at this place in `frames`. Each begins where the one before ends, so a narrow one that is
+-- drawn wider moves the others.
+pub fn block_x(t: Timeline, it: anim.Animation, frames: []anim.AnimationFrame, place: usize) -> f64
+  x := -t.scroll
+  for i in it.first..<place do
+    x += block_width(t, frames[i].ms)
+  end
+  x
+end
+
+-- The place of the block at `x`, from 0 in its animation, or none beside them. The pixel between two is of the one
+-- before.
+pub fn block_at(t: Timeline, it: anim.Animation, frames: []anim.AnimationFrame, x: f64) -> ?usize
+  left := -t.scroll
+  return none if x < left
+  for i in 0..<it.count do
+    left += block_width(t, frames[it.first + i].ms)
+    return i if x < left
+  end
+  return none
+end
+
+-- The place of the block whose right edge is at `x`, from 0 in its animation, or none. To be asked before `block_at`.
+pub fn edge_at(t: Timeline, it: anim.Animation, frames: []anim.AnimationFrame, x: f64) -> ?usize
+  right := -t.scroll
+  for i in 0..<it.count do
+    right += block_width(t, frames[it.first + i].ms)
+    return i if precise.abs(x - right) < GRIP
+  end
+  return none
+end
+
+-- The time of a frame that had `from_ms`, when its edge was dragged so many pixels: in steps of 10 ms, or of 1. It goes
+-- by the way of the pointer and not by the block's width, which may be more than its time.
+pub fn dragged_ms(t: Timeline, from_ms: u32, pixels: f64, is_fine: bool) -> u32
+  step := EDGE_STEP
+  step = 1.0 if is_fine
+  ms := precise.floor((from_ms as f64 + pixels / t.pixels) / step + 0.5) * step
+  precise.clamp(ms, 1.0, 4294967295.0) as u32
+end
+
+-- The line that goes through the block of the frame that is shown, as far as its time has passed. `round_ms` is how
+-- far into its round the animation is.
+pub fn playhead_x(t: Timeline, it: anim.Animation, frames: []anim.AnimationFrame, place: usize,
+                  round_ms: f64) -> f64
+  before: u64 = 0
+  for i in it.first..<place do
+    before += frames[i].ms as u64
+  end
+  ms := frames[place].ms
+  passed := (round_ms - before as f64) / ms as f64
+  passed = 0.0 if passed < 0.0
+  passed = 1.0 if passed > 1.0
+  block_x(t, it, frames, place) + passed * block_width(t, ms)
+end

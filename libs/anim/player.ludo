@@ -1,0 +1,121 @@
+-- The player: which animation plays, for how long already, and which events the last update passed. It
+-- knows its animation by name alone and looks for it in each call, so it finds it again in a file that
+-- was changed.
+
+use "./anim.ludo"
+use "./playback.ludo"
+
+-- A player would play the first of two with one name, whichever was asked for.
+fn expect_own_name(animations: []anim.Animation, number: usize, caller: string)
+  playback.expect_number(animations, number, caller)
+  for i in 0..<number do
+    if playback.is_same(animations[i].name, animations[number].name) then
+      room: ![256]u8 = { [_] = 0 }
+      $.panic(format(room!, "anim.{}: two animations are called \"{}\"", caller, animations[number].name))
+    end
+  end
+end
+
+fn is_current(p: anim.Player, animations: []anim.Animation, number: usize) -> bool
+  return false unless name := p.name
+  playback.is_same(name, animations[number].name)
+end
+
+-- The number of its animation, or none before the first `play`.
+fn current(p: anim.Player, animations: []anim.Animation, caller: string) -> ?usize
+  return none unless name := p.name
+  for i in 0..<animations.len do
+    return i if playback.is_same(animations[i].name, name)
+  end
+  room: ![256]u8 = { [_] = 0 }
+  $.panic(format(room!, "anim.{}: it plays \"{}\", and there is no such animation any more", caller, name))
+end
+
+pub fn play(p: !anim.Player, animations: []anim.Animation, number: usize)
+  expect_own_name(animations, number, "play")
+  return if is_current(p, animations, number)
+  start(p!, animations, number)
+end
+
+pub fn restart(p: !anim.Player, animations: []anim.Animation, number: usize)
+  expect_own_name(animations, number, "restart")
+  start(p!, animations, number)
+end
+
+fn start(p: !anim.Player, animations: []anim.Animation, number: usize)
+  p!.name = animations[number].name
+  p!.t = 0.0
+  p!.passed_count = 0
+end
+
+pub fn update(p: !anim.Player, animations: []anim.Animation, frames: []anim.AnimationFrame, dt: f64)
+  p!.passed_count = 0
+  return unless number := current(p, animations, "update")
+  a := playback.animation(animations, frames, number, "update")
+  t0 := p.t
+  t1 := t0 + dt * p.speed
+  s := playback.event_span(a, frames, t0, t1, "update")
+  p!.t = t1
+  return unless span := s
+  late_ms: u64 = 0
+  for i in a.first..<a.first + a.count do
+    if event := frames[i].event then
+      times := playback.starts(span, late_ms)
+      pass(p!, event, times) if times > 0
+    end
+    late_ms += frames[i].ms as u64
+  end
+end
+
+fn pass(p: !anim.Player, event: string, times: usize)
+  for i in 0..<p.passed_count do
+    if playback.is_same(p.passed[i].event, event) then
+      p!.passed[i].times = p.passed[i].times + times
+      return
+    end
+  end
+  if p.passed_count == anim.MOST_EVENTS then
+    room: ![128]u8 = { [_] = 0 }
+    $.panic(format(room!, "anim.update: it passes more than {} different animation events", anim.MOST_EVENTS))
+  end
+  p!.passed[p.passed_count] = { event = event, times = times }
+  p!.passed_count = p.passed_count + 1
+end
+
+pub fn times(p: anim.Player, event: string) -> usize
+  for i in 0..<p.passed_count do
+    return p.passed[i].times if playback.is_same(p.passed[i].event, event)
+  end
+  0
+end
+
+pub fn sprite(p: anim.Player, animations: []anim.Animation, frames: []anim.AnimationFrame) -> ?usize
+  return none unless number := current(p, animations, "sprite")
+  return none unless at := playback.frame_at(animations, frames, number, p.t, "sprite")
+  frames[at].sprite
+end
+
+-- Whether its animation has ended, or none when that is not the one that is asked for.
+fn ended(
+  p: anim.Player, animations: []anim.Animation, frames: []anim.AnimationFrame, number: ?usize, caller: string
+) -> ?bool
+  if asked := number then
+    playback.expect_number(animations, asked, caller)
+    return none if not is_current(p, animations, asked)
+  end
+  return none unless at := current(p, animations, caller)
+  a := playback.animation(animations, frames, at, caller)
+  return a.mode == anim.Mode.once and p.t * 1000.0 >= playback.length_ms(a, frames) as f64
+end
+
+pub fn done(
+  p: anim.Player, animations: []anim.Animation, frames: []anim.AnimationFrame, number: ?usize
+) -> bool
+  ended(p, animations, frames, number, "done") or false
+end
+
+pub fn playing(
+  p: anim.Player, animations: []anim.Animation, frames: []anim.AnimationFrame, number: ?usize
+) -> bool
+  not (ended(p, animations, frames, number, "playing") or true)
+end

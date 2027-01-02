@@ -1,0 +1,43 @@
+-- The names that an author gives and that ludo then has in a file: what may be one. Each editor adds what its own
+-- file has in use.
+
+use "./letters.ludo"
+
+pub const LONGEST: usize = 40 -- in letters; the column beside the palette's swatches has room for no more
+
+-- Every keyword of ludo (chapter 1 of its specification, 2.3 and 2.4).
+const KEYWORDS: [38]string = {
+  "and", "as", "break", "const", "continue", "defer", "do", "else", "elseif", "end", "extern", "false",
+  "fn", "for", "frame", "if", "impl", "in", "library", "match", "not", "or", "persist", "pub", "rescue",
+  "return", "then", "true", "type", "unless", "unsafe", "use", "while", "distinct", "enum", "interface",
+  "numeric", "struct",
+}
+
+-- Why a name cannot begin with this, or nothing: no more letters could make it right.
+pub fn why_no_beginning(name: []u8) -> ?string
+  return "a name begins with a letter or _" if name.len > 0 and letters.is_digit(name[0])
+  for byte in name do
+    return "a name has only letters a to z, digits and _" unless letters.is_letter(byte) or letters.is_digit(byte)
+  end
+  return "a name has 40 letters at most" if name.len > LONGEST
+  return none
+end
+
+-- The same for a name that is whole. It may still be a word of ludo's own, which is no matter where ludo has the name in
+-- another form, as in capitals.
+pub fn why_no_word(name: []u8) -> ?string
+  return "a name has a letter at least" if name.len == 0
+  return "_ alone is no name" if letters.is_same(name, "_")
+  return why_no_beginning(name)
+end
+
+-- Why this can be no name in ludo, or nothing.
+pub fn why_no_name(name: []u8) -> ?string
+  if reason := why_no_word(name) then
+    return reason
+  end
+  for word in KEYWORDS do
+    return "this name is a word of ludo's own" if letters.is_same(name, word)
+  end
+  return none
+end

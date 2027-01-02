@@ -31,37 +31,58 @@ static void path_of(char *out, const char *file) {
     (void)snprintf(out, PATH, "%s/%s", played_from, file);
 }
 
-const char *rooftops(void) {
-    static char text[8192];
-    char path[PATH];
-    if (text[0] == '\0') {
-        path_of(path, "rooftops_palette.ludo");
-        FILE *file = fopen(path, "rb");
-        if (file == NULL || fread(text, 1, sizeof text - 1, file) == 0) {
-            (void)fprintf(stderr, "cannot read %s\n", path);
-        }
-        if (file != NULL) {
-            (void)fclose(file);
-        }
-    }
-    return text;
-}
-
 static void give_up(const char *why) {
     (void)fprintf(stderr, "%s\n", why);
     exit(1);
 }
 
-const char *rooftops_with(const char *from, const char *to) {
-    static char text[8192];
-    const char *at = strstr(rooftops(), from);
-    if (at == NULL) {
-        give_up("rooftops_with: Rooftops' palette does not have that part");
-        return text;
+enum { LONGEST_TEXT = 8192 };
+
+/* Reads the file once. */
+static const char *text_of(char text[LONGEST_TEXT], const char *file) {
+    char path[PATH];
+    if (text[0] == '\0') {
+        path_of(path, file);
+        FILE *it = fopen(path, "rb");
+        if (it == NULL || fread(text, 1, LONGEST_TEXT - 1, it) == 0) {
+            (void)fprintf(stderr, "cannot read %s\n", path);
+        }
+        if (it != NULL) {
+            (void)fclose(it);
+        }
     }
-    (void)snprintf(text, sizeof text, "%.*s%s%s", (int)(at - rooftops()), rooftops(), to,
-                   at + strlen(from));
     return text;
+}
+
+static const char *text_with(char out[LONGEST_TEXT], const char *text, const char *from,
+                             const char *to) {
+    const char *at = strstr(text, from);
+    if (at == NULL) {
+        give_up("the file that the tests change does not have that part");
+        return out;
+    }
+    (void)snprintf(out, LONGEST_TEXT, "%.*s%s%s", (int)(at - text), text, to, at + strlen(from));
+    return out;
+}
+
+const char *rooftops(void) {
+    static char text[LONGEST_TEXT];
+    return text_of(text, "rooftops_palette.ludo");
+}
+
+const char *rooftops_with(const char *from, const char *to) {
+    static char text[LONGEST_TEXT];
+    return text_with(text, rooftops(), from, to);
+}
+
+const char *cat(void) {
+    static char text[LONGEST_TEXT];
+    return text_of(text, "examples/animation/animations/cat.ludo");
+}
+
+const char *cat_with(const char *from, const char *to) {
+    static char text[LONGEST_TEXT];
+    return text_with(text, cat(), from, to);
 }
 
 /* ---- Engines that tell what the folder has at the end --------------------------------- */
@@ -69,10 +90,53 @@ const char *rooftops_with(const char *from, const char *to) {
 static const ludo_host *stub;
 static ludo_host ours;
 
+/* Whether `ludo check` takes this text as a file of the folder that is played. */
+static bool is_taken_as(const char *file, const char *text) {
+    char path[PATH];
+    subject program;
+    path_of(path, file);
+    FILE *it = fopen(path, "wb");
+    if (it == NULL) {
+        return false;
+    }
+    const bool wrote = fputs(text, it) >= 0;
+    if (fclose(it) != 0 || !wrote) {
+        return false;
+    }
+    const bool good = subject_open(&program, path) && program.checked != NULL;
+    subject_close(&program);
+    return good;
+}
+
+bool is_taken_by_ludo(const char *text) { return is_taken_as("palette.ludo", text); }
+
+static void keep_animation(const uint8_t *bytes, size_t length) {
+    static char taken[sizeof left_behind.animation]; /* so that one text is asked for once */
+    if (length >= sizeof taken) {
+        give_up("the tools wrote an animation file that is too long for the tests");
+        return;
+    }
+    memcpy(left_behind.animation, bytes, length);
+    left_behind.animation[length] = '\0';
+    if (strcmp(taken, left_behind.animation) != 0) {
+        if (!is_taken_as("written_animation.ludo", left_behind.animation)) {
+            (void)fputs(left_behind.animation, stderr);
+            give_up("ludo does not take the animation file that the tools wrote");
+        }
+        memcpy(taken, left_behind.animation, length + 1);
+    }
+}
+
 static ludo_file_status write_file(void *context, ludo_folder_id id, const uint8_t *path,
                                    size_t path_length, const uint8_t *bytes, size_t length) {
+    static const char folder[] = "animations/";
     left_behind.writes++;
-    return stub->write_file(context, id, path, path_length, bytes, length);
+    const ludo_file_status status = stub->write_file(context, id, path, path_length, bytes, length);
+    if (status == LUDO_FILE_OK && path_length > sizeof folder - 1 &&
+        memcmp(path, folder, sizeof folder - 1) == 0) {
+        keep_animation(bytes, length);
+    }
+    return status;
 }
 
 static ludo_file_status read_folder_file(void *context, ludo_folder_id id, const uint8_t *path,
@@ -160,11 +224,17 @@ static ludo_decode_status decode_image(void *context, ludo_image_id image, const
 
 enum { DRAWN = 4096, DRAWN_PIXELS = 1 << 18 };
 
+/* The made-up host's numbers: of the canvas, and of the first image that a program draws into. */
+enum { THE_CANVAS = 3 };
+static const unsigned THE_DRAWER = 0x40000000;
+
 typedef struct drawn {
+    ludo_target_id on; /* the canvas, or the image that is drawn into */
     ludo_vec2 position;
     ludo_vec2 size;
     ludo_color colour;      /* of a box */
     const uint32_t *pixels; /* of a sprite, or NULL */
+    ludo_target_id drawing; /* what the sprite shows, where the program drew that itself; or none */
     size_t width;
     size_t height;
 } drawn;
@@ -191,11 +261,12 @@ static void keep(drawn it) {
    before that. */
 static void fill_rect(void *context, ludo_target_id target, const ludo_rect_desc *desc) {
     const float whole = 1280;
-    if (desc->size.x >= whole) {
+    if (target == THE_CANVAS && desc->size.x >= whole) {
         forget_what_is_drawn();
         frame_now++;
     }
-    keep((drawn){.position = desc->position, .size = desc->size, .colour = desc->paint.color});
+    keep((drawn){
+        .on = target, .position = desc->position, .size = desc->size, .colour = desc->paint.color});
     stub->fill_rect(context, target, desc);
 }
 
@@ -208,11 +279,16 @@ static void fill_sprite(void *context, ludo_target_id target, const ludo_sprite_
     }
     if (stub->read_pixels(context, desc->image, pixels)) {
         drawn_pixel_count += count;
-        keep((drawn){.position = desc->position,
+        keep((drawn){.on = target,
+                     .position = desc->position,
                      .size = desc->size,
                      .pixels = pixels,
                      .width = (size_t)size.x,
                      .height = (size_t)size.y});
+    } else if (desc->image == THE_DRAWER) {
+        /* The made-up host's number of the image is that of the target too. */
+        keep((drawn){
+            .on = target, .position = desc->position, .size = desc->size, .drawing = desc->image});
     }
     stub->fill_sprite(context, target, desc);
 }
@@ -224,18 +300,22 @@ static uint32_t over(uint32_t below, uint32_t pixel, unsigned shift) {
     return ((a * (255 - alpha) + b * alpha + 127) / 255) << shift;
 }
 
-uint32_t pixel_at(float x, float y) {
+/* A target's own picture, with what is see-through as black. Each image is as large as the sprite
+   that shows it. */
+static uint32_t pixel_on(ludo_target_id target, float x, float y) {
     uint32_t shown = 0;
     for (size_t i = 0; i < drawn_count; i++) {
         const drawn *it = &drawn_now[i];
         const float across = (x + 0.5f - it->position.x) / it->size.x;
         const float down = (y + 0.5f - it->position.y) / it->size.y;
-        if (across < 0 || across >= 1 || down < 0 || down >= 1) {
+        if (it->on != target || across < 0 || across >= 1 || down < 0 || down >= 1) {
             continue;
         }
         uint32_t pixel = (uint32_t)it->colour.a << 24 | (uint32_t)it->colour.r << 16 |
                          (uint32_t)it->colour.g << 8 | it->colour.b;
-        if (it->pixels != NULL) {
+        if (it->drawing != LUDO_HANDLE_NONE) {
+            pixel = 0xff000000U | pixel_on(it->drawing, x - it->position.x, y - it->position.y);
+        } else if (it->pixels != NULL) {
             pixel = it->pixels[(size_t)(down * (float)it->height) * it->width +
                                (size_t)(across * (float)it->width)];
         }
@@ -243,6 +323,8 @@ uint32_t pixel_at(float x, float y) {
     }
     return shown;
 }
+
+uint32_t pixel_at(float x, float y) { return pixel_on(THE_CANVAS, x, y); }
 
 /* ---- Starting and stopping -------------------------------------------------------------- */
 
@@ -336,6 +418,20 @@ bool tab_plays(const held *script, size_t script_count, unsigned frames, const f
     return plays(&how);
 }
 
+bool cat_leaves(const held *script, size_t script_count, unsigned frames, const char *const *shows,
+                size_t show_count, const char *file, size_t writes) {
+    const file_change folder[] = {CAT, THE_ANIM_LIBRARY, SPRITES};
+    if (!tab_plays(script, script_count, frames, folder, COUNT(folder), shows, show_count)) {
+        return false;
+    }
+    if (strcmp(left_behind.animation, file) != 0 || left_behind.writes != writes) {
+        (void)fprintf(stderr, "after %u writes the file is\n%s", (unsigned)left_behind.writes,
+                      left_behind.animation);
+        return false;
+    }
+    return true;
+}
+
 bool never_does(const char *file, play how, const char *part) {
     char path[PATH];
     char why[1024] = "";
@@ -356,23 +452,6 @@ bool never_does(const char *file, play how, const char *part) {
     }
     subject_close(&program);
     return !does;
-}
-
-bool is_taken_by_ludo(const char *text) {
-    char path[PATH];
-    subject program;
-    path_of(path, "palette.ludo");
-    FILE *file = fopen(path, "wb");
-    if (file == NULL) {
-        return false;
-    }
-    const bool wrote = fputs(text, file) >= 0;
-    if (fclose(file) != 0 || !wrote) {
-        return false;
-    }
-    const bool good = subject_open(&program, path) && program.checked != NULL;
-    subject_close(&program);
-    return good;
 }
 
 /* ---- What is drawn ----------------------------------------------------------------- */
@@ -401,7 +480,7 @@ static void add_colour(char *line, uint32_t colour) {
 
 static char *begin_line(const char *call) {
     char *line = next_line();
-    (void)snprintf(line, LINE, "%s\ttarget=3", call);
+    (void)snprintf(line, LINE, "%s\ttarget=%d", call, THE_CANVAS);
     return line;
 }
 
@@ -448,6 +527,21 @@ const char *written(const char *text, float x, float y, float size, uint32_t col
     add(line, "anchor.x", 0);
     add(line, "anchor.y", 0);
     add_colour(line, colour);
+    return line;
+}
+
+const char *see_through(const char *what, unsigned alpha) {
+    char *line = next_line();
+    const char *const opaque = strstr(what, "paint.a=255");
+    (void)snprintf(line, LINE, "%.*spaint.a=%u", (int)(opaque - what), what, alpha);
+    return line;
+}
+
+const char *in_drawer(const char *what) {
+    char *line = next_line();
+    const char *const from = strstr(what, "target=");
+    const char *const to = strchr(from, '\t');
+    (void)snprintf(line, LINE, "%.*starget=%u%s", (int)(from - what), what, THE_DRAWER, to);
     return line;
 }
 

@@ -11,3 +11,4 @@ pub fn danger() -> $.Color        $.rgb8(0xe0, 0x6c, 0x6c) end
 pub fn accent() -> $.Color        $.rgb8(0x56, 0x9c, 0xd6) end
 pub fn on_accent() -> $.Color     $.rgb8(0x1e, 0x1e, 0x1e) end
 pub fn selection() -> $.Color     $.rgb8(0xe0, 0xc0, 0x60) end
+pub fn on_selection() -> $.Color  $.rgb8(0x1e, 0x1e, 0x1e) end

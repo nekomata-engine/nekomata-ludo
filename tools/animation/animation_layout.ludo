@@ -1,0 +1,164 @@
+-- Where the parts of the Animation tab are, on the canvas of 1280 by 720. The places are nekomata's, a little wider
+-- where ludo's letters are.
+--
+-- From the top: the files at the left of all else, and beside them the band, the ruler, the rows, and the drawer with
+-- the sheet and the text.
+
+use "../window/controls.ludo"
+
+pub const PANEL: controls.Box = { x = 20.0, y = 70.0, w = 1240.0, h = 630.0 }
+
+-- What the tab has open, and below it what is wrong with it.
+pub const INTRO: controls.Box = { x = 30.0, y = 99.0, w = 850.0, h = 16.0 }
+pub const NOT_SAVED: controls.Box = { x = 890.0, y = 99.0, w = 144.0, h = 16.0 }
+pub const WHY:   controls.Box = { x = 30.0, y = 119.0, w = 850.0, h = 8.0 }
+
+-- Below all of it: what the keys and the mouse do.
+pub const HINT:        controls.Box = { x = 30.0, y = 676.0, w = 1220.0, h = 8.0 }
+pub const HINT_BLOCKS: controls.Box = { x = 30.0, y = 688.0, w = 1220.0, h = 8.0 }
+
+-- ---------------------------------------------------------------------------
+-- The files, and below them the buttons for them.
+-- ---------------------------------------------------------------------------
+
+pub const FILES: usize = 18 -- as many are shown
+const FILE_H: f32 = 24.0
+
+pub const LIST:     controls.Box = { x = 30.0, y = 130.0, w = 190.0, h = 432.0 }
+pub const LEFT_OUT: controls.Box = { x = 30.0, y = 566.0, w = 190.0, h = 8.0 }
+
+pub const NEW_FILE:    controls.Box = { x = 30.0, y = 577.0, w = 190.0, h = 26.0 }
+pub const RENAME_FILE: controls.Box = { x = 30.0, y = 608.0, w = 190.0, h = 26.0 }
+pub const DELETE_FILE: controls.Box = { x = 30.0, y = 639.0, w = 190.0, h = 26.0 }
+
+-- Over the button that opens it, and wider, for a long name.
+pub const FILE_FIELD: controls.Box = { x = 30.0, y = 606.0, w = 350.0, h = 30.0 }
+
+-- The `i`th that is shown.
+pub fn file(i: usize) -> controls.Box
+  { x = LIST.x, y = LIST.y + i as f32 * FILE_H, w = LIST.w, h = FILE_H }
+end
+
+pub fn file_name(b: controls.Box) -> controls.Box
+  { x = b.x + 10.0, y = b.y + 4.0, w = b.w - 14.0, h = 16.0 }
+end
+
+-- ---------------------------------------------------------------------------
+-- The band: every animation as it plays, what changes a whole animation, and what makes them play.
+-- ---------------------------------------------------------------------------
+
+pub const AREA: controls.Box = { x = 235.0, y = 130.0, w = 1015.0, h = 538.0 } -- all that is beside the files
+
+pub const PREVIEWS: usize = 6
+const PREVIEW_W: f32 = 83.0
+
+pub fn preview(i: usize) -> controls.Box
+  { x = AREA.x + i as f32 * PREVIEW_W, y = AREA.y, w = 56.0, h = 56.0 }
+end
+
+-- Below it.
+pub fn preview_name(i: usize) -> controls.Box
+  { x = AREA.x + i as f32 * PREVIEW_W, y = AREA.y + 59.0, w = PREVIEW_W - 6.0, h = 8.0 }
+end
+
+pub fn preview_event(i: usize) -> controls.Box
+  { x = AREA.x + i as f32 * PREVIEW_W, y = AREA.y + 71.0, w = PREVIEW_W - 6.0, h = 8.0 }
+end
+
+-- What is done to the selected animation, and undo.
+pub const UNDO:     controls.Box = { x = 738.0, y = 130.0, w = 88.0, h = 26.0 }
+pub const REVERSE:  controls.Box = { x = 832.0, y = 130.0, w = 146.0, h = 26.0 }
+pub const RATE:     controls.Box = { x = 928.0, y = 167.0, w = 50.0, h = 16.0 } -- what the numbers beside it are
+pub const EVEN_OUT: controls.Box = { x = 738.0, y = 194.0, w = 240.0, h = 26.0 }
+
+pub const RATE_BUTTONS: [4]controls.Box = {
+  { x = 738.0, y = 162.0, w = 44.0, h = 26.0 },
+  { x = 784.0, y = 162.0, w = 44.0, h = 26.0 },
+  { x = 830.0, y = 162.0, w = 44.0, h = 26.0 },
+  { x = 876.0, y = 162.0, w = 44.0, h = 26.0 },
+}
+
+pub const PLAY:    controls.Box = { x = 988.0, y = 130.0, w = 110.0, h = 26.0 }
+pub const RESTART: controls.Box = { x = 1108.0, y = 130.0, w = 142.0, h = 26.0 }
+pub const TIME:    controls.Box = { x = 988.0, y = 203.0, w = 262.0, h = 8.0 } -- of the selected animation
+
+pub const SPEED_BUTTONS: [4]controls.Box = {
+  { x = 988.0, y = 162.0, w = 88.0, h = 26.0 },
+  { x = 1078.0, y = 162.0, w = 74.0, h = 26.0 },
+  { x = 1154.0, y = 162.0, w = 47.0, h = 26.0 },
+  { x = 1203.0, y = 162.0, w = 47.0, h = 26.0 },
+}
+
+-- ---------------------------------------------------------------------------
+-- The ruler and the rows. They have one time axis.
+-- ---------------------------------------------------------------------------
+
+pub const RULER: controls.Box = { x = 425.0, y = 222.0, w = 825.0, h = 18.0 }
+
+pub const ROWS: usize = 5 -- as many are shown
+const ROW_H: f32 = 44.0
+
+pub fn row(i: usize) -> controls.Box
+  { x = AREA.x, y = RULER.y + RULER.h + i as f32 * ROW_H, w = AREA.w, h = ROW_H - 2.0 }
+end
+
+-- Where the wheel is for the time axis.
+pub const TIME_AREA: controls.Box = { x = RULER.x, y = RULER.y, w = RULER.w, h = RULER.h + ROWS as f32 * ROW_H }
+
+const EVENT_FIELD_W: f32 = 200.0
+
+-- In a row: the animation's name, and below it how it plays, with the other buttons beside that.
+pub fn row_name(r: controls.Box) -> controls.Box
+  { x = r.x + 8.0, y = r.y + 4.0, w = RULER.x - r.x - 14.0, h = 16.0 }
+end
+
+pub fn row_mode(r: controls.Box) -> controls.Box
+  { x = r.x + 8.0, y = r.y + 24.0, w = 40.0, h = 14.0 }
+end
+
+pub const ROW_BUTTONS: usize = 3
+
+pub fn row_button(r: controls.Box, i: usize) -> controls.Box
+  { x = r.x + 51.0 + i as f32 * 33.0, y = r.y + 24.0, w = 30.0, h = 14.0 }
+end
+
+-- Over the name and the buttons while it is typed. What is said about it is at the right of the box, over the blocks.
+pub fn row_field(r: controls.Box) -> controls.Box
+  { x = r.x + 2.0, y = r.y + 2.0, w = RULER.x - r.x + 60.0, h = r.h - 4.0 }
+end
+
+pub fn beside_field(field: controls.Box) -> controls.Box
+  { x = field.x + field.w, y = field.y, w = AREA.x + AREA.w - field.x - field.w, h = field.h }
+end
+
+-- Over the block at `x` from the left of the rows' time, whose event it names.
+pub fn event_field(r: controls.Box, x: f32) -> controls.Box
+  left := x
+  left = RULER.w - EVENT_FIELD_W if left > RULER.w - EVENT_FIELD_W
+  left = 0.0 if left < 0.0
+  { x = RULER.x + left, y = r.y + 2.0, w = EVENT_FIELD_W, h = r.h - 4.0 }
+end
+
+-- In the row after the last one.
+pub fn add(r: controls.Box) -> controls.Box
+  { x = r.x + 6.0, y = r.y + 6.0, w = RULER.x - r.x - 12.0, h = 30.0 }
+end
+
+-- The blocks' part of a row.
+pub fn track(r: controls.Box) -> controls.Box
+  { x = RULER.x, y = r.y, w = RULER.w, h = r.h }
+end
+
+-- ---------------------------------------------------------------------------
+-- The drawer
+-- ---------------------------------------------------------------------------
+
+pub const SHEET: controls.Box = { x = 235.0, y = 470.0, w = 460.0, h = 198.0 }
+pub const TEXT:  controls.Box = { x = 705.0, y = 470.0, w = 545.0, h = 198.0 }
+
+pub const TEXT_LINES: usize = 19
+const LINE_H: f32 = 10.0
+
+pub fn text_line(i: usize) -> controls.Box
+  { x = TEXT.x + 6.0, y = TEXT.y + 5.0 + i as f32 * LINE_H, w = TEXT.w - 12.0, h = 8.0 }
+end

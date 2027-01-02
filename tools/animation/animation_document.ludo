@@ -1,0 +1,107 @@
+-- The open animation file's animations with what is selected, and their history. It takes commands, and knows nothing
+-- of files, of input or of drawing.
+--
+-- A command is a function that changes the document between `begin_change` and `finish_change`, as `set_mode` in
+-- animation_commands.ludo does. What is between the two is one step of undo, so a drag begins one itself, gives as
+-- many commands as it likes in as many frames, and finishes it when it ends.
+--
+-- The steps are in a value of their own. They are large, and ludo's interpreter copies all of a `persist` in each
+-- frame that marks it, as input marks what is open. tools/changes.ludo says when they follow.
+
+use "../changes.ludo"
+use "./animations.ludo"
+
+type Step = struct
+  animations:     animations.Animations = {}
+  selected:       usize = 0
+  selected_frame: ?usize = none
+end
+
+pub type Document = struct
+  animations:     animations.Animations = {} -- as it is shown, with the change that is under way
+  selected:       usize = 0 -- an animation's index, where there is one
+  selected_frame: ?usize = none -- the place of one of its animation frames, from 0
+  changes:        changes.Changes = {}
+  before:         Step = {} -- of the change that is under way, or was finished in this frame
+  can_undo:       bool = false -- the history has a step
+end
+
+-- What each finished change began with.
+pub type History = struct
+  kept:  changes.Kept = {}
+  steps: [changes.MOST_STEPS]Step = { [_] = {} }
+end
+
+-- Other animations, with no history. The one that was selected is so again, with its frame: by its name, or else
+-- the one in its place.
+pub fn open(d: !Document, a: animations.Animations, can_change: bool)
+  name     := d.animations.names[d.selected]
+  selected := d.selected
+  place    := d.selected_frame
+  d! = { animations = a, selected = selected, changes = { can_change = can_change } }
+  if i := animations.find(a, name.text.view()) then
+    d!.selected = i
+    d!.selected_frame = place
+  end
+  keep_selection(d!)
+end
+
+-- The nearest ones that there are.
+fn keep_selection(d: !Document)
+  d!.selected = 0 if d.animations.count == 0
+  d!.selected = d.animations.count - 1 if d.animations.count > 0 and d.selected >= d.animations.count
+  if place := d.selected_frame then
+    count := d.animations.animations[d.selected].count
+    d!.selected_frame = count - 1 if count > 0 and place >= count
+    d!.selected_frame = none if count == 0
+  end
+end
+
+-- The frame that was selected in another animation is so no longer.
+pub fn select(d: !Document, number: usize)
+  d!.selected_frame = none if number != d.selected
+  d!.selected = number
+end
+
+-- ---------------------------------------------------------------------------
+-- Changes
+-- ---------------------------------------------------------------------------
+
+-- False as `changes.begin` is.
+pub fn begin_change(d: !Document) -> bool
+  return false if not changes.begin(d!.changes)
+  d!.before = { animations = d.animations, selected = d.selected, selected_frame = d.selected_frame }
+  true
+end
+
+-- Makes all right that a command may leave: the selection, and events that no frame has any more.
+pub fn finish_change(d: !Document)
+  return if not d.changes.is_changing
+  animations.tidy_events(d!.animations)
+  keep_selection(d!)
+  changes.finish(d!.changes, animations.is_same(d.before.animations, d.animations))
+end
+
+-- Takes back the last step, if there is one. What was selected then is so again, which shows what was taken back.
+-- Not while a change is under way.
+pub fn undo(d: !Document)
+  return if d.changes.is_changing
+  _was_dropped := changes.undo(d!.changes)
+end
+
+pub fn needs_history(d: Document) -> bool
+  changes.needs_history(d.changes)
+end
+
+-- True where a step was taken back.
+pub fn keep(d: !Document, h: !History) -> bool
+  taken := changes.keep(d!.changes, h!.kept, h!.steps, d.before)
+  d!.can_undo = h.kept.count > 0
+  if step := taken then
+    d!.animations = step.animations
+    d!.selected = step.selected
+    d!.selected_frame = step.selected_frame
+    return true
+  end
+  false
+end

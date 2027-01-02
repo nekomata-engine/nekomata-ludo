@@ -1,0 +1,55 @@
+-- The name of the open file as it is typed. Below the list, over the buttons for the file.
+
+use "../editors.ludo"
+use "../names.ludo"
+use "../window/controls.ludo"
+use "../window/text_field.ludo"
+use "../window/theme.ludo"
+use "./animation_editor.ludo"
+use "./animation_file_actions.ludo"
+use "./animation_files.ludo"
+use "./animation_layout.ludo"
+use "./animation_name.ludo"
+
+-- With the whole name, or with nothing where the field has no room for it.
+pub fn open(e: !animation_editor.AnimationEditor)
+  path := e.file.path
+  name := animation_files.name_of(path.view())
+  if name.len > text_field.LONGEST_TEXT then
+    text_field.open(e!.file_actions.name, "", controls.LARGE)
+  else
+    text_field.open(e!.file_actions.name, name, controls.LARGE)
+  end
+end
+
+-- As for an animation's name: a letter that no name can have is refused, and a whole name that will not do stays with its
+-- reason. The field is open until the file has its new name.
+pub fn hear(open: !editors.Editors, w: !controls.Window)
+  return if not open.animation.file_actions.name.is_open
+  return if not text_field.hear_letters(open!.animation.file_actions.name, w!, animation_layout.FILE_FIELD,
+                                        names.why_no_beginning)
+  field := open.animation.file_actions.name
+  return if not field.is_entered and (field.why.len > 0 or field.text.len == 0)
+  path := open.animation.file.path
+  if reason := animation_files.why_no_new_name(open.animation.files, animation_files.name_of(path.view()),
+                                               field.text.view()) then
+    text_field.complain(open!.animation.file_actions.name, reason)
+  elseif field.is_entered then
+    open!.animation.file_actions.wish = animation_file_actions.Wish.rename
+  end
+end
+
+pub fn draw(e: animation_editor.AnimationEditor, screen: !Target)
+  return if not e.file_actions.name.is_open
+  b := animation_layout.FILE_FIELD
+  text_field.draw(e.file_actions.name, screen!, b)
+  beside := animation_layout.beside_field(b)
+  if e.file_actions.name.why.len > 0 then
+    animation_name.draw_beside(e.file_actions.name.why.view(), theme.danger(), beside, screen!)
+  else
+    animation_name.draw_beside("Enter: rename  Esc: cancel", theme.text_dim(), beside, screen!)
+  end
+  if e.file_actions.name.text.len == 0 then
+    controls.write(screen!, "file name", b.x + 12.0, b.y + 7.0, controls.LARGE, theme.text_muted())
+  end
+end

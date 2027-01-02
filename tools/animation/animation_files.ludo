@@ -1,0 +1,181 @@
+-- The list of the folder's animation files: those right in `animations/`. A click opens one, and so do Page Up and
+-- Page Down.
+
+use "../editors.ludo"
+use "../letters.ludo"
+use "../names.ludo"
+use "../open_file.ludo"
+use "../window/controls.ludo"
+use "../window/theme.ludo"
+use "./animation_editor.ludo"
+use "./animation_layout.ludo"
+
+pub const MOST:    usize = 64
+pub const LONGEST: usize = 100 -- of a name, in bytes
+
+pub const FOLDER: string = "animations/"
+pub const ENDING: string = ".ludo"
+
+pub type Files = struct
+  names:     [MOST]TextBuf[LONGEST] = { [_] = {} } -- without the folder and the ending, in the order of their bytes
+  count:     usize = 0
+  left_out:  usize = 0 -- so many more have no room here, or a name that is too long
+  is_listed: bool = false -- the folder was looked at
+  at:        usize = 0 -- the place of the file that is open, or where it was before it was gone
+  first:     usize = 0 -- that is shown
+end
+
+-- A folder that cannot be listed leaves all as it was, until the next time. `open` is the path of the open file.
+pub fn look(f: !Files, folder: $.storage.Folder, open: []u8)
+  files := $.storage.list_files(folder) rescue return
+  f!.count = 0
+  f!.left_out = 0
+  f!.is_listed = true
+  for i in 0..<files do
+    path := $.storage.listed_file(folder, i)
+    continue if not is_animation_file(path)
+    if f.count == MOST or path.len - FOLDER.len - ENDING.len > LONGEST then
+      f!.left_out += 1
+      continue
+    end
+    f!.names[f.count].clear()
+    f!.names[f.count].append(path[FOLDER.len..<path.len - ENDING.len])
+    f!.at = f.count if letters.is_same(path, open)
+    f!.count += 1
+  end
+  f!.first = last_first(f) if f.first > last_first(f)
+end
+
+fn is_animation_file(path: []u8) -> bool
+  return false if path.len <= FOLDER.len + ENDING.len
+  return false if not letters.is_same(path[0..<FOLDER.len], FOLDER)
+  return false if not letters.is_same(path[path.len - ENDING.len..<path.len], ENDING)
+  for i in FOLDER.len..<path.len do
+    return false if path[i] == 0x2f -- it is in a folder of its own
+  end
+  true
+end
+
+pub fn path_of(f: Files, i: usize) -> TextBuf[LONGEST + FOLDER.len + ENDING.len]
+  path_named(f.names[i].view())
+end
+
+pub fn path_named(name: []u8) -> TextBuf[LONGEST + FOLDER.len + ENDING.len]
+  path: !TextBuf[LONGEST + FOLDER.len + ENDING.len] = {}
+  path!.append(FOLDER)
+  path!.append(name)
+  path!.append(ENDING)
+  path
+end
+
+-- The name of a file with this path, as the list has it.
+pub fn name_of(path: []u8) -> []u8
+  path[FOLDER.len..<path.len - ENDING.len]
+end
+
+-- Two names that differ only in their cases are one on Windows and on macOS.
+fn is_taken(f: Files, name: []u8, except: []u8) -> bool
+  for i in 0..<f.count do
+    other := f.names[i].view()
+    return true if letters.is_same_in_any_case(other, name) and not letters.is_same(other, except)
+  end
+  false
+end
+
+-- Why the file `old` can have no such name, or nothing. The game's code has a file by its name, so that is one of
+-- ludo's. It has the library `anim` beside it, to play what is in the file.
+pub fn why_no_new_name(f: Files, old: []u8, name: []u8) -> ?string
+  return none if letters.is_same(old, name)
+  if reason := names.why_no_name(name) then
+    return reason
+  end
+  return "the library anim has this name" if letters.is_same(name, "anim")
+  return "another file has this name" if is_taken(f, name, old)
+  return none
+end
+
+-- `anim_1`, or the first after it that no file has.
+pub fn free_name(f: Files) -> TextBuf[LONGEST]
+  name: !TextBuf[LONGEST] = {}
+  room: ![24]u8 = { [_] = 0 }
+  for number in 1..<MOST + 2 do
+    name!.clear()
+    name!.append(format(room!, "anim_{}", number))
+    break if not is_taken(f, name.view(), "")
+  end
+  name
+end
+
+-- The first one that is shown where the last one is too.
+fn last_first(f: Files) -> usize
+  return 0 if f.count <= animation_layout.FILES
+  f.count - animation_layout.FILES
+end
+
+pub fn bring_into_view(f: !Files, i: usize)
+  f!.first = i if i < f.first
+  f!.first = i + 1 - animation_layout.FILES if i >= f.first + animation_layout.FILES
+end
+
+-- ---------------------------------------------------------------------------
+-- The tab's calls
+-- ---------------------------------------------------------------------------
+
+pub fn hear(open: !editors.Editors, w: controls.Window)
+  count := open.animation.files.count
+  return if count == 0
+  for i in 0..<shown(open.animation.files) do
+    if controls.is_clicked(w, animation_layout.file(i)) then
+      want(open!, open.animation.files.first + i)
+      return
+    end
+  end
+  return if not controls.is_hovered(w, animation_layout.LIST)
+  open!.animation.files.first = controls.scrolled(open.animation.files.first, 1, last_first(open.animation.files))
+end
+
+-- The open file goes on as it is, with its undo.
+fn want(open: !editors.Editors, i: usize)
+  path := path_of(open.animation.files, i)
+  open!.animation.wanted = i if not open_file.is_at(open.animation.file, path.view())
+end
+
+-- Round the end.
+pub fn hear_shortcuts(open: !editors.Editors)
+  count := open.animation.files.count
+  return if count == 0
+  at := open.animation.files.at
+  if $.input.key_pressed($.input.Key.page_up) then
+    want(open!, (at + count - 1) % count)
+  elseif $.input.key_pressed($.input.Key.page_down) then
+    want(open!, (at + 1) % count)
+  end
+end
+
+fn shown(f: Files) -> usize
+  left := f.count - f.first
+  return animation_layout.FILES if left > animation_layout.FILES
+  left
+end
+
+pub fn draw(f: Files, w: controls.Window, screen: !Target)
+  controls.fill(screen!, animation_layout.LIST, theme.back())
+  for i in 0..<shown(f) do
+    b := animation_layout.file(i)
+    colour: $.Color = theme.text_dim()
+    if f.first + i == f.at then
+      controls.fill(screen!, b, theme.surface_high())
+      controls.fill(screen!, { x = b.x, y = b.y, w = 3.0, h = b.h }, theme.accent())
+      colour = theme.text()
+    elseif controls.is_hovered(w, b) then
+      controls.fill(screen!, b, theme.surface())
+    end
+    controls.write_large(screen!, f.names[f.first + i].view(), animation_layout.file_name(b), colour)
+  end
+  controls.outline(screen!, animation_layout.LIST, 1.0, theme.border())
+  if f.left_out > 0 then
+    room: ![40]u8 = { [_] = 0 }
+    controls.write_in(screen!, format(room!, "{} more not shown", f.left_out), animation_layout.LEFT_OUT,
+                      controls.SMALL, theme.danger())
+  end
+end

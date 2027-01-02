@@ -83,6 +83,15 @@ pub fn is_clicked(w: Window, b: Box) -> bool
   w.released and is_hovered(w, b)
 end
 
+-- The first line of a list that is shown after this frame's turns of the wheel, by so many lines for each notch. To
+-- be asked where the pointer is over it.
+pub fn scrolled(first: usize, lines: u32, last_first: usize) -> usize
+  to := first as f32 + $.input.scroll().y * lines as f32
+  return 0 if to < 0.0
+  return last_first if to > last_first as f32
+  to as usize
+end
+
 -- ---------------------------------------------------------------------------
 -- Boxes and words
 -- ---------------------------------------------------------------------------
@@ -100,6 +109,24 @@ end
 
 pub fn inset(b: Box, by: f32) -> Box
   { x = b.x + by, y = b.y + by, w = b.w - by * 2.0, h = b.h - by * 2.0 }
+end
+
+-- The part of a box that is in another one, or none.
+pub fn common(b: Box, other: Box) -> ?Box
+  left   := b.x
+  right  := b.x + b.w
+  top    := b.y
+  bottom := b.y + b.h
+  left = other.x if other.x > left
+  right = other.x + other.w if other.x + other.w < right
+  top = other.y if other.y > top
+  bottom = other.y + other.h if other.y + other.h < bottom
+  return none if right <= left or bottom <= top
+  return { x = left, y = top, w = right - left, h = bottom - top }
+end
+
+pub fn is_within(b: Box, other: Box) -> bool
+  b.x >= other.x and b.x + b.w <= other.x + other.w and b.y >= other.y and b.y + b.h <= other.y + other.h
 end
 
 pub fn write(screen: !Target, text: []u8, x: f32, y: f32, size: f32, colour: $.Color)
@@ -136,6 +163,15 @@ pub fn write_in(screen: !Target, text: []u8, b: Box, size: f32, colour: $.Color)
   write(screen!, fitting(text, b.w, size), b.x, b.y, size, colour)
 end
 
+-- The same in large letters, or in small ones where the text has no room in large ones. They share a middle.
+pub fn write_large(screen: !Target, text: []u8, b: Box, colour: $.Color)
+  if width(text, LARGE) <= b.w then
+    write(screen!, text, b.x, b.y, LARGE, colour)
+  else
+    write(screen!, fitting(text, b.w, SMALL), b.x, b.y + (LARGE - SMALL) / 2.0, SMALL, colour)
+  end
+end
+
 pub fn write_in_middle(screen: !Target, text: []u8, b: Box, size: f32, colour: $.Color)
   shown := fitting(text, b.w, size)
   x := b.x + (b.w - width(shown, size)) / 2.0
@@ -160,6 +196,8 @@ end
 pub type Button = struct
   is_on:  bool = false -- it stands for a choice, and that is the one in use
   is_off: bool = false -- it cannot be used now, which the input has to ask for itself
+  is_danger: bool = false -- it takes something away
+  size:   f32 = LARGE -- of its letters
 end
 
 pub fn draw_button(screen: !Target, w: Window, b: Box, text: []u8, button: Button)
@@ -169,11 +207,12 @@ pub fn draw_button(screen: !Target, w: Window, b: Box, text: []u8, button: Butto
   edge: $.Color = theme.border()
   edge = theme.accent() if down or not button.is_off and is_hovered(w, b)
   colour: $.Color = theme.text()
+  colour = theme.danger() if button.is_danger
   colour = theme.text_muted() if button.is_off
   colour = theme.on_accent() if down
   fill(screen!, b, ground)
   outline(screen!, b, 1.0, edge)
-  write_in_middle(screen!, text, b, LARGE, colour)
+  write_in_middle(screen!, text, b, button.size, colour)
 end
 
 const TABS_AT: f32 = 20.0 -- from the window's left and top

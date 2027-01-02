@@ -1,0 +1,126 @@
+-- An editor of no palette: of a letter in one of several files. test_tools_open_file.c plays this beside a copy
+-- of the tools and says what happens to the files, and to which, in each frame.
+
+use "./tools/letters.ludo"
+use "./tools/open_file.ludo"
+use "./tools/window/message.ludo"
+
+extern folder project
+
+type Editor = struct
+  file:          open_file.OpenFile = open_file.of("letters/a.ludo")
+  letter:        TextBuf[8] = {}
+  has_unfinished: bool = false
+end
+
+persist editor: !Editor = {}
+persist said:   !message.Message = {}
+persist frames: !u32 = 0
+
+-- A letter in capitals is not understood.
+fn look(e: !Editor, folder: $.storage.Folder, m: !message.Message) -> bool
+  return false unless bytes := open_file.look(folder, e!.file, e.has_unfinished, m!)
+  e!.letter.clear()
+  e!.letter.append(bytes)
+  e!.has_unfinished = false
+  open_file.understand(e!.file) if bytes.len > 0 and bytes[0] >= 0x61
+  true
+end
+
+fn has(e: Editor, letter: []u8) -> bool
+  letters.is_same(e.letter.view(), letter)
+end
+
+fn says(m: message.Message, text: []u8) -> bool
+  letters.is_same(m.text.view(), text)
+end
+
+frame(screen: !Target, scratch: !Scratch)
+  frames! = frames + 1
+  said! = {}
+  if frames == 1 then
+    $.assert(open_file.is_unread(editor.file), "the folder was not looked at")
+    $.assert(look(editor!, project, said!) and has(editor, "a") and says(said, ""),
+             "it is read, and nothing is said of it")
+    $.assert(open_file.may_write(editor.file), "it was understood")
+    $.assert(not look(editor!, project, said!), "nothing is new")
+  elseif frames == 2 then
+    open_file.write(editor!.file, project, "b")
+    $.assert(not editor.file.is_not_saved and not look(editor!, project, said!), "a write of its own is no news")
+  elseif frames == 3 then
+    editor!.has_unfinished = true
+    $.assert(look(editor!, project, said!) and has(editor, "c"), "what another program wrote is read")
+    $.assert(says(said, "letters/a.ludo was changed by another program and was read again. Your unfinished change is dropped."),
+             "which is said")
+  elseif frames == 4 then
+    -- To another file, as with a click in a list.
+    open_file.open(editor!.file, "letters/other.ludo")
+    $.assert(open_file.is_unread(editor.file), "it is as if nothing had been read")
+    $.assert(look(editor!, project, said!) and has(editor, "o") and says(said, ""),
+             "the other is read, and no program is blamed")
+    open_file.write(editor!.file, project, "p")
+  elseif frames == 5 then
+    $.assert(not look(editor!, project, said!), "a change to the first is not for this one")
+  elseif frames == 6 then
+    $.assert(look(editor!, project, said!) and has(editor, "X") and not open_file.may_write(editor.file),
+             "not understood")
+    open_file.say_why_not(editor.file, said!)
+    $.assert(says(said, "letters/other.ludo is read-only. Nothing can be changed here."), "so it is read-only")
+    open_file.write(editor!.file, project, "q")
+    $.assert(editor.file.is_not_saved, "and it is never written")
+  elseif frames == 7 then
+    $.assert(look(editor!, project, said!) and has(editor, "") and open_file.is_missing(editor.file), "it is gone")
+    $.assert(says(said, "letters/other.ludo was deleted by another program."), "which is said")
+  elseif frames == 8 then
+    open_file.open(editor!.file, "letters/a.ludo")
+    $.assert(look(editor!, project, said!) and has(editor, "d"), "the first has what it got meanwhile")
+  elseif frames == 9 then
+    $.assert(not look(editor!, project, said!) and has(editor, "d"), "what was read stays while it cannot be read")
+    $.assert(not open_file.may_write(editor.file), "but it is not written")
+    $.assert(says(said, "letters/a.ludo can no longer be read."), "which is said")
+  elseif frames == 10 then
+    $.assert(not look(editor!, project, said!) and open_file.may_write(editor.file), "it is as it was")
+    $.assert(says(said, "letters/a.ludo can be read again."), "which is said too")
+  elseif frames == 11 then
+    open_file.write(editor!.file, project, "e")
+    $.assert(editor.file.is_not_saved, "the write failed")
+  elseif frames == 12 then
+    open_file.write(editor!.file, project, "f")
+    $.assert(not editor.file.is_not_saved, "the next one has it all")
+  elseif frames == 13 then
+    open_file.open(editor!.file, "letters/a_name_that_is_far_too_long_for_a_message_of_the_tools_window.ludo")
+    _ = look(editor!, project, said!)
+    $.assert(open_file.is_missing(editor.file), "there is none")
+    editor!.has_unfinished = true
+    open_file.write(editor!.file, project, "n")
+    $.assert(open_file.may_write(editor.file) and not editor.file.is_not_saved, "a write makes it")
+  elseif frames == 14 then
+    $.assert(look(editor!, project, said!), "it was changed")
+    $.assert(says(said, "...for_a_message_of_the_tools_window.ludo was changed by another program and was read again. Your unfinished change is dropped."),
+             "a long name leaves the rest its room")
+  elseif frames == 15 then
+    open_file.open(editor!.file, "letters/a.ludo")
+    _ = look(editor!, project, said!)
+    $.assert(not open_file.rename(editor!.file, project, "letters/other.ludo"), "another file has this name")
+    $.assert(open_file.is_at(editor.file, "letters/a.ludo") and has(editor, "f"), "and all is as it was")
+    $.assert(open_file.rename(editor!.file, project, "letters/b.ludo"), "this name is free")
+    $.assert(not look(editor!, project, said!) and has(editor, "f"), "another name is no news")
+    open_file.write(editor!.file, project, "g")
+    $.assert(not editor.file.is_not_saved, "and it is written there from now on")
+  elseif frames == 16 then
+    $.assert(not open_file.is_there(project, "letters/a.ludo"), "the old name is gone")
+    $.assert(not open_file.make(project, "letters/b.ludo", "x"), "none is made over another")
+    $.assert(open_file.make(project, "letters/a.ludo", "h"), "but where there is none")
+    $.assert(not look(editor!, project, said!) and has(editor, "f"), "which is not the open one")
+    $.assert(open_file.delete(editor.file, project), "the open one goes")
+    $.assert(not open_file.is_there(project, "letters/b.ludo"), "and is no longer there")
+    $.assert(not open_file.delete(editor.file, project), "nothing is there to delete")
+  elseif frames == 17 then
+    open_file.open(editor!.file, "letters/a.ludo")
+    $.assert(look(editor!, project, said!) and has(editor, "h"), "the one that was made opens")
+    $.assert(not open_file.delete(editor.file, project) and not look(editor!, project, said!), "it cannot be deleted")
+    $.assert(not open_file.rename(editor!.file, project, "letters/c.ludo"), "nor renamed")
+    $.assert(not look(editor!, project, said!) and open_file.may_write(editor.file), "and goes on as it was")
+    $.print("each file had its own")
+  end
+end

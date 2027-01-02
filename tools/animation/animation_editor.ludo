@@ -1,0 +1,196 @@
+-- What the Animation tab has open: the folder's animation files, one of them, and how it is shown. tools/open_file.ludo
+-- looks at the file and writes it.
+--
+-- The fields that are open and the drags that are under way are kept here too, as all of them end when the file is read
+-- anew.
+--
+-- What its parts do with input, and how they look, is in the files of their own.
+
+use "../open_file.ludo"
+use "../scan.ludo"
+use "../window/message.ludo"
+use "./animation_actions.ludo"
+use "./animation_band.ludo"
+use "./animation_document.ludo"
+use "./animation_drag.ludo"
+use "./animation_event.ludo"
+use "./animation_file.ludo"
+use "./animation_file_actions.ludo"
+use "./animation_files.ludo"
+use "./animation_name.ludo"
+use "./animation_rows.ludo"
+use "./animation_text.ludo"
+use "./animations.ludo"
+use "./sheet_view.ludo"
+use "./timeline.ludo"
+
+const LIBRARY: string = "libs/anim/anim.ludo"
+
+pub type AnimationEditor = struct
+  files:       animation_files.Files = {}
+  file:        open_file.OpenFile = {} -- with no path while there is none
+  document:    animation_document.Document = {} -- with nothing in it, of a file that was not understood
+  why:         TextBuf[scan.LONGEST_REASON] = {} -- it was not
+  has_library: bool = false -- the game has anim, which the files need
+  wanted:      ?usize = none -- the input asks for this file of the list, for `animation_turn.finish`
+
+  band:        animation_band.Band = {}
+  timeline:    timeline.Timeline = {}
+  first_row:   usize = 0 -- that is shown
+  text:        animation_text.Text = {}
+  rate:        usize = animation_actions.FIRST_RATE -- that is chosen for evening out
+
+  -- What is under way.
+  naming:       animation_name.Naming = {}
+  event_naming: animation_event.EventNaming = {}
+  file_actions: animation_file_actions.FileActions = {}
+  drag:         animation_drag.Drag = {}
+  picking:      ?sheet_view.Cell = none -- the cell of the sheet where a drag across cells began
+end
+
+pub fn has_file(e: AnimationEditor) -> bool
+  e.file.path.len > 0
+end
+
+-- To be asked before a field opens, when it is entered, and before a change begins. Says why where the answer is no.
+pub fn may_change(e: AnimationEditor, m: !message.Message) -> bool
+  return true if e.document.changes.can_change
+  open_file.say_why_not(e.file, m!)
+  false
+end
+
+-- To be asked before animation frames are added. Says why where the answer is no.
+pub fn has_room(e: AnimationEditor, frames: usize, m: !message.Message) -> bool
+  return true if frames <= animations.MOST_FRAMES - e.document.animations.frame_count
+  room: ![message.LONGEST]u8 = { [_] = 0 }
+  message.say(m!, format(room!, "The tools have room for {} animation frames in a file.", animations.MOST_FRAMES))
+  false
+end
+
+-- Each text field of the tab belongs here.
+pub fn has_open_field(e: AnimationEditor) -> bool
+  e.naming.field.is_open or e.event_naming.field.is_open or e.file_actions.name.is_open
+end
+
+-- All that is under way belongs here: it is dropped where the file is another from now on.
+fn drop_what_is_under_way(e: !AnimationEditor)
+  e!.naming = {}
+  e!.event_naming = {}
+  e!.file_actions = {}
+  e!.drag = {}
+  e!.picking = none
+end
+
+-- Whether there is something that the file does not have. A drag is a change that the document has begun.
+pub fn has_unfinished(e: AnimationEditor) -> bool
+  has_open_field(e) or e.document.changes.is_changing or e.document.changes.is_unsaved or e.file.is_not_saved
+end
+
+-- Right now, and not only once a second.
+pub fn needs_look(e: AnimationEditor) -> bool
+  not e.files.is_listed or has_file(e) and open_file.is_unread(e.file)
+end
+
+-- Once a second while the tab is shown. The first file opens by itself. Where the open one is gone, the one that has
+-- its place in the list opens.
+pub fn look(e: !AnimationEditor, folder: $.storage.Folder, m: !message.Message)
+  e!.has_library = open_file.is_there(folder, LIBRARY)
+  path := e.file.path
+  animation_files.look(e!.files, folder, path.view())
+  if has_file(e) then
+    look_at_file(e!, folder, m!)
+    return if not open_file.is_missing(e.file)
+  end
+  count := e.files.count
+  if count == 0 then
+    close_file(e!)
+  elseif e.files.at < count then
+    open_file_at(e!, e.files.at)
+  else
+    open_file_at(e!, count - 1)
+  end
+  look_at_file(e!, folder, m!) if has_file(e)
+end
+
+-- Once a second, and before each write. Where the file is another than what is open, this starts afresh with it: what
+-- the author had not finished or not saved is dropped. What the preview and the views show goes on.
+pub fn look_at_file(e: !AnimationEditor, folder: $.storage.Folder, m: !message.Message)
+  was_unreadable := e.file.is_unreadable
+  if bytes := open_file.look(folder, e!.file, has_unfinished(e), m!) then
+    a: !animations.Animations = {}
+    e!.why.clear()
+    if not open_file.is_missing(e.file) then
+      if animation_file.read(bytes, a!, e!.why) then
+        open_file.understand(e!.file)
+      else
+        a = {}
+      end
+    end
+    animation_document.open(e!.document, a, e.file.state == open_file.State.ready)
+    drop_what_is_under_way(e!)
+    animation_rows.keep_in_view(e!)
+    animation_band.forget_events(e!.band)
+    e!.text.is_stale = true
+  elseif e.file.is_unreadable != was_unreadable then
+    -- A change that is under way can still be finished, and is then not saved.
+    e!.document.changes.can_change = open_file.may_write(e.file)
+  end
+end
+
+-- After all input. Writes the file when a change was finished since the last time, an undone one too. Before another
+-- file opens, it also tries again what the disk refused. Where that is refused again, the file stays open, as its changes
+-- are nowhere else.
+pub fn save(e: !AnimationEditor, folder: $.storage.Folder, m: !message.Message)
+  leaves := is_to_leave(e)
+  return if not e.document.changes.is_unsaved and not (leaves and e.file.is_not_saved)
+  look_at_file(e!, folder, m!)
+  e!.files.is_listed = false if open_file.is_missing(e.file) -- another file is to open at once
+  return if not e.document.changes.is_unsaved and not e.file.is_not_saved -- it was dropped
+  e!.document.changes.is_unsaved = false
+  bytes: !TextBuf[animation_file.LONGEST_FILE] = {}
+  animation_file.write(e.document.animations, bytes!)
+  open_file.write(e!.file, folder, bytes.view())
+  e!.text.is_stale = true
+  return if not leaves or not e.file.is_not_saved
+  e!.wanted = none
+  e!.file_actions.wish = none
+  open_file.say(m!, e.file, "could not be saved, so it stays open.")
+end
+
+-- The input asks for another file, or for a new one.
+fn is_to_leave(e: AnimationEditor) -> bool
+  return true if _i := e.wanted
+  return false unless wish := e.file_actions.wish
+  return wish == animation_file_actions.Wish.new_file
+end
+
+-- What is in it is for the look that follows in the same frame. The speed, and whether all stands still, stay. Input
+-- sets `wanted` instead, so that what is open is saved first.
+pub fn open_file_at(e: !AnimationEditor, i: usize)
+  path := animation_files.path_of(e.files, i)
+  e!.files.at = i
+  animation_files.bring_into_view(e!.files, i)
+  open_path(e!, path.view())
+end
+
+-- The same for one that the list does not have yet.
+pub fn open_path(e: !AnimationEditor, path: []u8)
+  open_file.open(e!.file, path)
+  start_afresh(e!)
+end
+
+-- The look that follows opens the one that has its place in the list.
+pub fn close_file(e: !AnimationEditor)
+  return if not has_file(e)
+  e!.file = {}
+  start_afresh(e!)
+end
+
+fn start_afresh(e: !AnimationEditor)
+  e!.document = {}
+  drop_what_is_under_way(e!)
+  e!.why.clear()
+  e!.first_row = 0
+  e!.text = {}
+  animation_band.restart(e!.band)
+end

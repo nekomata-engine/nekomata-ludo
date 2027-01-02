@@ -1,0 +1,164 @@
+-- How the sprite sheet is shown in its panel: how large, and where. And which of its cells is at a place. It knows
+-- nothing of input or of drawing. All places are in pixels from the panel's left top corner.
+
+use "precise"
+use "../window/controls.ludo"
+
+pub const STEP: f32 = 0.5 -- of the zoom, for a key and for a notch of the wheel
+
+const FIRST_ZOOM: f32 = 4.0
+const SMALLEST:   f32 = 0.5
+const LARGEST:    f32 = 20.0
+
+pub type View = struct
+  zoom:      f32 = FIRST_ZOOM -- pixels of the panel for one of the sheet
+  at:        $.vec2 = $.vec2(0.0, 0.0) -- where the sheet's left top corner is
+  is_placed: bool = false -- the sheet was put in the middle, which waits until there is one
+end
+
+-- The sheet as it is cut. What is left over at the right or at the bottom is no cell.
+pub type Grid = struct
+  size:    $.vec2 -- of the whole sheet, in its own pixels
+  cell:    f32 -- the side of a cell
+  columns: usize
+  rows:    usize
+end
+
+-- From 0, where the library counts its sprites from 1.
+pub type Cell = struct
+  column: usize
+  row:    usize
+end
+
+pub fn grid(size: $.vec2, cell: f32) -> Grid
+  { size = size, cell = cell, columns = (size.x / cell) as usize, rows = (size.y / cell) as usize }
+end
+
+pub fn cells(g: Grid) -> usize
+  g.columns * g.rows
+end
+
+pub fn has(g: Grid, c: Cell) -> bool
+  c.column < g.columns and c.row < g.rows
+end
+
+pub fn sprite_of(g: Grid, c: Cell) -> usize
+  c.row * g.columns + c.column + 1
+end
+
+-- None where the sheet does not have it.
+pub fn cell_of(g: Grid, sprite: usize) -> ?Cell
+  return none if sprite < 1 or sprite > cells(g)
+  return { column = (sprite - 1) % g.columns, row = (sprite - 1) / g.columns }
+end
+
+-- ---------------------------------------------------------------------------
+-- How it is shown
+-- ---------------------------------------------------------------------------
+
+-- As at the start, in the middle of a panel of this size.
+pub fn reset(v: !View, sheet: $.vec2, panel: $.vec2)
+  v!.zoom = FIRST_ZOOM
+  v!.at = (panel - sheet * FIRST_ZOOM) * 0.5
+  v!.is_placed = true
+end
+
+-- Larger by so much, or smaller. The sheet's pixel at `still` stays where it is.
+pub fn zoom_by(v: !View, more: f32, still: $.vec2)
+  zoom := precise.clamp((v.zoom + more) as f64, SMALLEST as f64, LARGEST as f64) as f32
+  v!.at = still - (still - v.at) * (zoom / v.zoom)
+  v!.zoom = zoom
+end
+
+-- ---------------------------------------------------------------------------
+-- Places
+-- ---------------------------------------------------------------------------
+
+-- Of the sheet as it is drawn: whole, for sharp pixels.
+pub fn corner(v: View) -> $.vec2
+  $.vec2(whole(v.at.x), whole(v.at.y))
+end
+
+fn whole(x: f32) -> f32
+  precise.floor(x as f64 + 0.5) as f32
+end
+
+-- Where the line at the left of a column is, or above a row, from the sheet's corner. There is one after the last.
+pub fn line_at(v: View, g: Grid, number: usize) -> f32
+  whole(number as f32 * g.cell * v.zoom)
+end
+
+-- The box of the cells from one to another, in any direction.
+pub fn box_of(v: View, g: Grid, from: Cell, to: Cell) -> controls.Box
+  at   := corner(v)
+  left := line_at(v, g, lower(from.column, to.column))
+  top  := line_at(v, g, lower(from.row, to.row))
+  { x = at.x + left, y = at.y + top, w = line_at(v, g, higher(from.column, to.column) + 1) - left,
+    h = line_at(v, g, higher(from.row, to.row) + 1) - top }
+end
+
+fn lower(a: usize, b: usize) -> usize
+  return a if a < b
+  b
+end
+
+fn higher(a: usize, b: usize) -> usize
+  return a if a > b
+  b
+end
+
+-- The cells from `first` to `last` in both ways. All that are seen in a panel of this size are among them. There must
+-- be a cell.
+pub type Seen = struct
+  first: Cell
+  last:  Cell
+end
+
+pub fn seen(v: View, g: Grid, panel: $.vec2) -> Seen
+  { first = nearest_cell(v, g, $.vec2(0.0, 0.0)), last = nearest_cell(v, g, panel) }
+end
+
+pub fn is_seen(s: Seen, c: Cell) -> bool
+  c.column >= s.first.column and c.column <= s.last.column and c.row >= s.first.row and c.row <= s.last.row
+end
+
+-- The one of so many at this place, which is counted in cells, or the nearest one. There must be one.
+fn nearest(place: f32, count: usize) -> usize
+  return 0 if place < 0.0
+  return count - 1 if place >= count as f32
+  place as usize
+end
+
+-- The cell at this place, or none beside the sheet.
+pub fn cell_at(v: View, g: Grid, place: $.vec2) -> ?Cell
+  at := (place - corner(v)) * (1.0 / (g.cell * v.zoom))
+  return none if at.x < 0.0 or at.y < 0.0
+  c: Cell = { column = at.x as usize, row = at.y as usize }
+  return none if not has(g, c)
+  return c
+end
+
+-- The same, or the nearest one. There must be one.
+pub fn nearest_cell(v: View, g: Grid, place: $.vec2) -> Cell
+  at := (place - corner(v)) * (1.0 / (g.cell * v.zoom))
+  { column = nearest(at.x, g.columns), row = nearest(at.y, g.rows) }
+end
+
+-- ---------------------------------------------------------------------------
+-- A drag across cells
+-- ---------------------------------------------------------------------------
+
+pub fn run_len(from: Cell, to: Cell) -> usize
+  columns := higher(from.column, to.column) - lower(from.column, to.column) + 1
+  columns * (higher(from.row, to.row) - lower(from.row, to.row) + 1)
+end
+
+-- The `i`th of the cells from one to another: row by row, each in the direction of the drag.
+pub fn in_run(from: Cell, to: Cell, i: usize) -> Cell
+  across := higher(from.column, to.column) - lower(from.column, to.column) + 1
+  column := from.column + i % across
+  column = from.column - i % across if to.column < from.column
+  row := from.row + i / across
+  row = from.row - i / across if to.row < from.row
+  return { column = column, row = row }
+end

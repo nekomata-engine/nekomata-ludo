@@ -187,7 +187,8 @@ static void check_a_large_sheet_takes_its_time(void) {
 /* One that comes while the first palette is shown, with a field open or not, wins over it, and so
    does one that comes just before the button's write. */
 static void check_a_file_that_appears_wins(void) {
-    const file_change folder[] = {THE_LIBRARY, THE_CAT, {30, "palette.ludo", rooftops(), 0, 0}};
+    const file_change folder[] = {
+        THE_LIBRARY, THE_CAT, {.frame = 30, .path = "palette.ludo", .text = rooftops()}};
     static const held typing[] = {WAIT(1), CLICK(960, 310), TYPE("f0a")};
     static const held making[] = {WAIT(30), MAKE};
     const char *const ten = written("10 colours in palette.ludo", 30, 99, 16, DIM);
@@ -254,7 +255,7 @@ static void check_a_change_that_was_not_saved_stays(void) {
     static const file_change folder[] = {THE_LIBRARY,
                                          THE_CAT,
                                          {.failing_writes = LUDO_FILE_FAILED},
-                                         {30, "new.png", PICTURE "x\n", 0, 0},
+                                         {.frame = 30, .path = "new.png", .text = PICTURE "x\n"},
                                          {.frame = 70}};
     static const held script[] = {WAIT(1), SET_FIRST("f0a050"), WAIT(65), ADD_FIRST};
     const char *const shows[] = {
@@ -274,7 +275,10 @@ static void check_a_change_that_was_not_saved_stays(void) {
    a second, and adding it is one step. */
 static void check_a_painted_colour_joins_in(void) {
     const file_change folder[] = {
-        ROOFTOPS, THE_LIBRARY, THE_CAT, {30, "art/sprites.png", PICTURE "bbxh\n", 0, 0}};
+        ROOFTOPS,
+        THE_LIBRARY,
+        THE_CAT,
+        {.frame = 30, .path = "art/sprites.png", .text = PICTURE "bbxh\n"}};
     static const held script[] = {WAIT(61), ADD_FIRST, WAIT(1), KEYS(undo)};
     const char *const shows[] = {
         in_frame(61, written("1 colour off the palette", 594, 504, 8, DIM)),
@@ -352,7 +356,8 @@ static void check_more_than_ten_have_pages(void) {
 
 /* The palette that is offered follows the art until the author has made it theirs. */
 static void check_the_offer_follows_the_art(void) {
-    static const file_change folder[] = {THE_LIBRARY, {30, "art/sprites.png", ROOFTOPS_CAT, 0, 0}};
+    static const file_change folder[] = {
+        THE_LIBRARY, {.frame = 30, .path = "art/sprites.png", .text = ROOFTOPS_CAT}};
     const char *const shows[] = {
         in_frame(60, written("black", 42, 246, 8, DIM)),
         in_frame(61, swatch(0, DARK_BLUE)),

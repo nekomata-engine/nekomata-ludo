@@ -1,0 +1,116 @@
+-- The history of a document that is no palette: a number. test_tools_open_file.c plays this beside a copy of
+-- the tools. What a palette's document does with the same part is in palette_document.ludo.
+
+use "./tools/changes.ludo"
+
+type Step = struct
+  number: u32 = 0
+end
+
+type Document = struct
+  number:  u32 = 0
+  changes: changes.Changes = {}
+  before:  Step = {}
+end
+
+type History = struct
+  kept:  changes.Kept = {}
+  steps: [changes.MOST_STEPS]Step = { [_] = {} }
+end
+
+fn open(d: !Document, h: !History, number: u32)
+  d! = { number = number, changes = { can_change = true } }
+  end_frame(d!, h!)
+end
+
+fn end_frame(d: !Document, h: !History)
+  return if not changes.needs_history(d.changes)
+  if step := changes.keep(d!.changes, h!.kept, h!.steps, d.before) then
+    d!.number = step.number
+  end
+end
+
+fn begin(d: !Document) -> bool
+  return false if not changes.begin(d!.changes)
+  d!.before.number = d.number
+  true
+end
+
+fn finish(d: !Document)
+  changes.finish(d!.changes, d.number == d.before.number)
+end
+
+fn set(d: !Document, h: !History, number: u32)
+  $.assert(begin(d!), "a change begins")
+  d!.number = number
+  finish(d!)
+  end_frame(d!, h!)
+end
+
+fn undo(d: !Document, h: !History)
+  d!.number = d.before.number if changes.undo(d!.changes)
+  end_frame(d!, h!)
+end
+
+fn a_step_is_taken_back(d: !Document, h: !History)
+  open(d!, h!, 1)
+  set(d!, h!, 2)
+  set(d!, h!, 3)
+  $.assert(d.changes.is_unsaved, "a finished change is to be saved")
+  undo(d!, h!)
+  $.assert(d.number == 2, "the last is taken back first")
+  undo(d!, h!)
+  $.assert(d.number == 1, "then the one before it")
+  d!.changes.is_unsaved = false
+  undo(d!, h!)
+  $.assert(d.number == 1 and not d.changes.is_unsaved, "then there is none, and nothing to save")
+end
+
+fn undo_drops_what_is_under_way(d: !Document, h: !History)
+  open(d!, h!, 1)
+  set(d!, h!, 2)
+  d!.changes.is_unsaved = false
+  $.assert(begin(d!) and not begin(d!), "one change at a time")
+  d!.number = 3
+  undo(d!, h!)
+  $.assert(d.number == 2 and not d.changes.is_changing and not d.changes.is_unsaved, "only that is gone")
+  undo(d!, h!)
+  $.assert(d.number == 1 and d.changes.is_unsaved, "and then the step before it")
+end
+
+fn no_change_is_no_step(d: !Document, h: !History)
+  open(d!, h!, 1)
+  set(d!, h!, 1)
+  $.assert(not d.changes.is_unsaved and not changes.needs_history(d.changes), "there is nothing to keep")
+end
+
+-- As when an author goes to another file.
+fn another_document_has_no_history(d: !Document, h: !History)
+  open(d!, h!, 1)
+  set(d!, h!, 2)
+  open(d!, h!, 7)
+  undo(d!, h!)
+  $.assert(d.number == 7, "the steps of the other are not for this one")
+end
+
+fn the_oldest_steps_are_forgotten(d: !Document, h: !History)
+  open(d!, h!, 0)
+  for number in 1 as u32..<71 do
+    set(d!, h!, number)
+  end
+  for _ in 0 as u32..<100 do
+    undo(d!, h!)
+  end
+  $.assert(d.number == 6, "the last 64 are kept")
+end
+
+persist document: !Document = {}
+persist history:  !History = {}
+
+a_step_is_taken_back(document!, history!)
+undo_drops_what_is_under_way(document!, history!)
+no_change_is_no_step(document!, history!)
+another_document_has_no_history(document!, history!)
+the_oldest_steps_are_forgotten(document!, history!)
+
+$.print("a number's history is as it should be")

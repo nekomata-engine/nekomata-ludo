@@ -3,8 +3,9 @@
 
    - a script of hands, one after the other: POINT, CLICK, KEYS, TYPE, WAIT,
      DRAG, WHEEL;
-   - what the folder has: file_change, with ROOFTOPS and THE_LIBRARY;
+   - what the folder has: file_change, with ROOFTOPS and THE_LIBRARY, or CAT and THE_ANIM_LIBRARY;
    - what is drawn: filled, outlined, line_drawn, written, and in_frame for when;
+   - what the Animation tab shows: INTRO, OPEN_IS and LISTED, and CAT_PLAYS for a play of the cat;
    - what a place on the canvas shows at the end, sprites too: pixel_at;
    - what the folder has at the end: left_behind. */
 #ifndef NEKOMATA_TOOLS_PLAY_H
@@ -123,6 +124,10 @@ extern const ludo_key undo[2];
 /* Eight frames. The sixth has Enter. */
 #define SET_DARK_BLUE(words) SELECT_DARK_BLUE, OPEN_HEX, TYPE(words), KEYS(enter), WAIT(1)
 
+/* The second tab. It shows in the second of its two frames, which is the first in which the
+   animations play. */
+#define OPEN_ANIMATION CLICK(200, 40)
+
 /* ---- The folder ----------------------------------------------------------------------- */
 
 /* The palette.ludo of ludo's example Rooftops, as it is there. */
@@ -137,7 +142,16 @@ const char *rooftops_with(const char *from, const char *to);
 /* Rooftops' palette.ludo with another dark blue, as another program saves it. */
 #define EDITED rooftops_with("colour = 0x1d2b53", "colour = 0x00aa55")
 
+/* The animation file of the cat in examples/animation: idle, walk and bonk. */
+const char *cat(void);
+const char *cat_with(const char *from, const char *to);
+
+#define CAT {.path = "animations/cat.ludo", .text = cat()}
+#define THE_ANIM_LIBRARY {.path = "libs/anim/anim.ludo", .text = "library anim\n"}
+
 #define PNG(name, rows) {.path = (name), .text = (rows)}
+/* For the cat's animations, which show the first two. */
+#define SPRITES PNG("sprites.png", FOUR_SPRITES)
 
 /* The text of a file that the tools take for a PNG: PICTURE and then a line for each row of pixels,
    with a letter for each pixel. Any other text is a damaged PNG.
@@ -174,11 +188,17 @@ const char *rooftops_with(const char *from, const char *to);
             "bhhhbhhhhb......bhhhbhhhhb......\n"                                                   \
             ".bbbbbbbb........bbbbbbbb.......\n"
 
+/* Four cells of 16 by 16, each of one colour: dark blue, peach, red and pink. */
+#define FOUR_ROW "bbbbbbbbbbbbbbbbhhhhhhhhhhhhhhhhrrrrrrrrrrrrrrrrpppppppppppppppp\n"
+#define FOUR_ROWS FOUR_ROW FOUR_ROW FOUR_ROW FOUR_ROW
+#define FOUR_SPRITES PICTURE FOUR_ROWS FOUR_ROWS FOUR_ROWS FOUR_ROWS
+
 /* Of the play before, in each of its two runs the same. */
 typedef struct left {
     bool has_palette;
-    char palette[65536]; /* palette.ludo as it is at the end */
-    size_t writes;       /* how often the tools wrote a file, or tried to */
+    char palette[65536];   /* palette.ludo as it is at the end */
+    size_t writes;         /* how often the tools wrote a file, or tried to */
+    char animation[65536]; /* the animation file that was written last, whichever it was, or "" */
 } left;
 extern left left_behind;
 
@@ -200,6 +220,13 @@ bool plays(const play *how);
 bool tab_plays(const held *script, size_t script_count, unsigned frames, const file_change *folder,
                size_t files, const char *const *shows, size_t show_count);
 
+/* Plays over the cat with its library and SPRITES, and the animation file is this at the end, after
+   so many writes. */
+bool cat_leaves(const held *script, size_t script_count, unsigned frames, const char *const *shows,
+                size_t show_count, const char *file, size_t writes);
+#define CAT_PLAYS(script, frames, shows, file, writes)                                             \
+    LUDO_CHECK(cat_leaves(script, COUNT(script), frames, shows, COUNT(shows), file, writes))
+
 /* The same for a program of tests/, by its file's name. */
 bool plays_file(const char *file, const play *how);
 
@@ -209,6 +236,9 @@ bool never_does(const char *file, play how, const char *part);
 /* Whether `ludo check` takes this text as the palette.ludo of a game that has the library. It
    prints what is wrong. */
 bool is_taken_by_ludo(const char *text);
+
+/* `ludo check` takes each animation file that a play writes, in a game that has the library. It is
+   asked as the file is written, and the program ends where it does not. */
 
 /* ---- What is drawn ----------------------------------------------------------------- */
 
@@ -221,18 +251,34 @@ const char *line_drawn(float ax, float ay, float bx, float by, float thickness, 
 /* By the top left corner of its first letter. */
 const char *written(const char *text, float x, float y, float size, uint32_t colour);
 
+/* One of these, but so much of it shows, of 255. */
+const char *see_through(const char *what, unsigned alpha);
+
+/* Any of these in the picture of the sprite sheet, whose left top corner is (0, 0). */
+const char *in_drawer(const char *what);
+
 /* Any of these, or another beginning of a line, in one frame only; the first is 1. */
 const char *in_frame(unsigned frame, const char *what);
 
 /* Rooftops' second swatch. */
 #define DARK_BLUE_IS(colour) filled(175, 136, 122, 150, (colour))
 
+/* In the Animation tab: the line at its top, and what else can be there. */
+#define INTRO(words) written(words, 30, 99, 16, DIM)
+#define NOT_SAVED written("not saved", 890, 99, 16, DANGER)
+/* The names in its list of files, from 0. */
+#define OPEN_IS(name, i) written(name, 40, 134 + 24 * (float)(i), 16, TEXT)
+#define LISTED(name, i) written(name, 40, 134 + 24 * (float)(i), 16, DIM)
+/* Its button, which is TEXT where there is something to undo, and MUTED where not. */
+#define UNDO_IS(colour) written("Undo", 750, 135, 16, colour)
+
 /* A message's first line and its second. */
 #define SAID(words) written(words, 850, 654, 8, TEXT)
 #define SAID_BELOW(words) written(words, 850, 666, 8, TEXT)
 
 /* What the last frame of the play before has at this pixel, as 0xrrggbb: of boxes that are filled
-   and of the sprites of images that the tools made. Lines and letters are not in it. */
+   and of the sprites of images that the tools made or drew into. Lines and letters are not in it.
+ */
 uint32_t pixel_at(float x, float y);
 
 #endif
