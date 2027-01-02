@@ -214,7 +214,8 @@ static void check_undo_ends_a_held_keys_run(void) {
 
 /* As a drag's: an edit that is seen in the middle of a run drops it, and says so. */
 static void check_an_edit_from_outside_drops_a_run(void) {
-    const file_change folder[] = {ROOFTOPS, THE_LIBRARY, {58, "palette.ludo", EDITED, 0, 0}};
+    const file_change folder[] = {
+        ROOFTOPS, THE_LIBRARY, {.frame = 58, .path = "palette.ludo", .text = EDITED}};
     static const held wheel[] = {SELECT_DARK_BLUE, WAIT(56), ON(WHEEL, LIGHT, 5),
                                  ON(WHEEL, LIGHT, 5), WAIT(60)};
     static const held key[] = {

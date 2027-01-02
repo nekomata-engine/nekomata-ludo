@@ -108,7 +108,7 @@ static void check_an_edit_while_a_file_cannot_be_read_wins(void) {
                                   {.failing_writes = LUDO_FILE_FAILED},
                                   {.frame = 30, .failing = LUDO_FILE_FAILED},
                                   {.frame = 90},
-                                  {90, "palette.ludo", EDITED, 0, 0}};
+                                  {.frame = 90, .path = "palette.ludo", .text = EDITED}};
     static const held script[] = {SET_DARK_BLUE("f0a050"), WAIT(112), KEYS(undo), WAIT(1)};
     const char *const shows[] = {
         in_frame(61, DARK_BLUE_IS(ORANGE)), in_frame(121, DARK_BLUE_IS(GREEN)),
@@ -122,7 +122,8 @@ static void check_an_edit_while_a_file_cannot_be_read_wins(void) {
 /* A file whose version is told and whose bytes cannot be read, as after another user took it: what
    was read before stays. */
 static void check_a_changed_file_that_nobody_may_read(void) {
-    const file_change folder[] = {ROOFTOPS, THE_LIBRARY, {2, "palette.ludo", EDITED, 0, 0}};
+    const file_change folder[] = {
+        ROOFTOPS, THE_LIBRARY, {.frame = 2, .path = "palette.ludo", .text = EDITED}};
     const char *const shows[] = {in_frame(61, READ_ONLY), in_frame(61, DARK_BLUE_IS(DARK_BLUE))};
     reads_fail_from = 2;
     LUDO_CHECK(tab_plays(NULL, 0, 61, folder, COUNT(folder), shows, COUNT(shows)));
