@@ -1,0 +1,181 @@
+-- Plays animations: `use "anim"`, and keep a player for each character.
+--
+--     use "anim"
+--     use "./animations/cat.ludo"
+--
+--     persist player: !anim.Player = {}
+--
+--     -- in each frame that the game plays
+--     player!.play(cat.ANIMATIONS, cat.WALK) -- it starts once, and goes on
+--     player!.update(cat.ANIMATIONS, cat.FRAMES, dt)
+--     if player.happened(cat.STEP_EVENT) then footstep() end
+--
+--     -- and where it draws
+--     if number := player.sprite(cat.ANIMATIONS, cat.FRAMES) then
+--       -- a sprite of the sheet, from 1
+--     end
+--
+-- The time comes from the game, so that an animation stands still with a pause.
+--
+-- To get it, copy this folder into the `libs` folder beside your game's own file. It is ordinary
+-- ludo with nothing to build, and uses no other library. It comes from
+-- github.com/nekomata-engine/nekomata-ludo, and its names are those of github.com/nekomata-engine/nekomata.
+--
+-- Version 0.1.0.
+--
+-- This file declares all that a game may name, with what each does. The other files do the work.
+
+library anim
+
+use "./playback.ludo"
+use "./player.ludo"
+
+-- ---- The animation file ---------------------------------------------------------------------
+
+-- The animations of one character or object are in a file of their own, such as `animations/cat.ludo`:
+--
+--     use "anim"
+--
+--     pub const WALK: usize = 0
+--     pub const BONK: usize = 1
+--
+--     pub const STEP_EVENT: string = "step"
+--
+--     pub const ANIMATIONS: [2]anim.Animation = {
+--       { name = "walk", first = 0, count = 2 },
+--       { name = "bonk", mode = anim.Mode.once, first = 2, count = 1 },
+--     }
+--
+--     pub const FRAMES: [3]anim.AnimationFrame = {
+--       { sprite = 3, ms = 125, event = "step" },
+--       { sprite = 4, ms = 125 },
+--       { sprite = 7, ms = 300 },
+--     }
+--
+-- The constants make a misspelled animation or event an error before the game runs. Each animation has a
+-- name of its own, as a player knows it by that: a game that runs while the file is saved goes on with the
+-- animation that it plays, wherever that is now. The calls below take both lists, or the one they need.
+-- Where the two do not fit each other, they stop the game.
+
+pub type Mode = enum
+  loop -- it starts over
+  once -- it stays on its last frame
+end
+
+pub type Animation = struct
+  name:  string
+  mode:  Mode = Mode.loop
+  first: usize -- the place of its first frame in FRAMES, from 0
+  count: usize -- how many it has, one after the other
+end
+
+-- A sprite, shown for a time.
+pub type AnimationFrame = struct
+  sprite: usize -- its number in the sheet, from 1
+  ms:     u32 -- 1 or more
+  event:  ?string = none -- what happens as it starts
+end
+
+-- ---- The player -----------------------------------------------------------------------------
+
+-- Plays one animation at a time and keeps its time. It is a plain value, so a reload keeps it too.
+pub type Player = struct
+  name:         ?string = none -- of its animation, or none before the first `play`
+  t:            f64 = 0.0 -- seconds since that started
+  speed:        f64 = 1.0 -- how fast its time passes: 2 is twice as fast, and 0 stands still
+  passed:       [MOST_EVENTS]Passed = { [_] = { event = "", times = 0 } } -- by the last update
+  passed_count: usize = 0
+end
+
+pub type Passed = struct
+  event: string
+  times: usize
+end
+
+pub const MOST_EVENTS: usize = 16 -- different ones in one update
+
+-- Starts this animation, or does nothing if it is the one that plays, so a game can say it in every frame.
+pub fn play(p: !Player, animations: []Animation, number: usize)
+  player.play(p!, animations, number)
+end
+
+-- Starts it in any case.
+pub fn restart(p: !Player, animations: []Animation, number: usize)
+  player.restart(p!, animations, number)
+end
+
+-- Lets `dt` seconds pass, times its speed. The first one after a start passes the first frame's event.
+pub fn update(p: !Player, animations: []Animation, frames: []AnimationFrame, dt: f64)
+  player.update(p!, animations, frames, dt)
+end
+
+-- The sprite to draw, or none before the first `play` and for an animation with no frames.
+pub fn sprite(p: Player, animations: []Animation, frames: []AnimationFrame) -> ?usize
+  player.sprite(p, animations, frames)
+end
+
+-- Whether the last update passed this event. No event of an animation is told once another one started.
+pub fn happened(p: Player, event: string) -> bool
+  player.times(p, event) > 0
+end
+
+-- How many times it did: more than once when two frames with it started, or one in two rounds.
+pub fn times(p: Player, event: string) -> usize
+  player.times(p, event)
+end
+
+-- Whether a `once` animation has ended. A loop never does. With a number, it is false unless that is the
+-- animation that the player has. None is for whichever it has.
+pub fn done(p: Player, animations: []Animation, frames: []AnimationFrame, number: ?usize) -> bool
+  player.done(p, animations, frames, number)
+end
+
+-- Whether one plays that has not ended, for a number or none as in `done`. So a bonk ends before the cat
+-- walks:
+--
+--     if not player.playing(cat.ANIMATIONS, cat.FRAMES, cat.BONK) then
+--       player!.play(cat.ANIMATIONS, cat.WALK)
+--     end
+pub fn playing(p: Player, animations: []Animation, frames: []AnimationFrame, number: ?usize) -> bool
+  player.playing(p, animations, frames, number)
+end
+
+-- ---- With no player -------------------------------------------------------------------------
+--
+-- These keep nothing and take the time, in seconds. So a hundred torches share one animation, each a little
+-- later than the one before. A loop works for a time below zero too. A player uses the same.
+
+pub const MOST_ROUNDS: u64 = 10000 -- of a loop, for one question about its events
+
+-- The sprite at a time, or none for an animation with no frames.
+pub fn sprite_at(animations: []Animation, frames: []AnimationFrame, number: usize, t: f64) -> ?usize
+  return none unless place := playback.frame_at(animations, frames, number, t, "sprite_at")
+  frames[place].sprite
+end
+
+-- How many times an event happens from `t0` up to `t1`, which itself is left out. It is the start of a frame
+-- that counts.
+pub fn events_between(
+  animations: []Animation, frames: []AnimationFrame, number: usize, event: string, t0: f64, t1: f64
+) -> usize
+  playback.events_between(animations, frames, number, event, t0, t1)
+end
+
+-- The next three are for an editor, which shows an animation as it plays.
+
+-- The place in FRAMES of the frame that is shown.
+pub fn frame_at(animations: []Animation, frames: []AnimationFrame, number: usize, t: f64) -> ?usize
+  playback.frame_at(animations, frames, number, t, "frame_at")
+end
+
+-- How many times the frame at this place in FRAMES starts, as `events_between` counts.
+pub fn starts_between(
+  animations: []Animation, frames: []AnimationFrame, number: usize, place: usize, t0: f64, t1: f64
+) -> usize
+  playback.starts_between(animations, frames, number, place, t0, t1)
+end
+
+-- How far into its round it is, in ms. A `once` stays at its end.
+pub fn round_ms(animations: []Animation, frames: []AnimationFrame, number: usize, t: f64) -> ?f64
+  playback.round_ms(animations, frames, number, t, "round_ms")
+end

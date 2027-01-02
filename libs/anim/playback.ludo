@@ -1,0 +1,193 @@
+-- Which frame an animation shows at a time, and how often its frames start between two times. It keeps
+-- nothing. `caller` is the function of the library that a message names.
+
+use "./anim.ludo"
+
+-- From here up, an `f64` has no room for a fraction.
+const WHOLE: f64 = 4503599627370496.0
+
+fn floor(value: f64) -> f64
+  return value unless value < WHOLE and value > -WHOLE
+  whole := value as i64 as f64
+  return whole - 1.0 if whole > value
+  whole
+end
+
+pub fn expect_finite(t: f64, caller: string)
+  return if t - t == 0.0
+  room: ![128]u8 = { [_] = 0 }
+  $.panic(format(room!, "anim.{}: the time is {}, which is no finite number", caller, t))
+end
+
+pub fn expect_number(animations: []anim.Animation, number: usize, caller: string)
+  return if number < animations.len
+  room: ![128]u8 = { [_] = 0 }
+  $.panic(format(room!, "anim.{}: there is no animation {}, as there are {} from 0", caller, number,
+    animations.len))
+end
+
+-- The animation of this number, once it is sure that its frames can be played.
+pub fn animation(
+  animations: []anim.Animation, frames: []anim.AnimationFrame, number: usize, caller: string
+) -> anim.Animation
+  expect_number(animations, number, caller)
+  a := animations[number]
+  if a.count > frames.len or a.first > frames.len - a.count then
+    room: ![256]u8 = { [_] = 0 }
+    $.panic(format(room!, "anim.{}: \"{}\" has {} frames from {}, and the list has only {}", caller, a.name,
+      a.count, a.first, frames.len))
+  end
+  for i in a.first..<a.first + a.count do
+    if frames[i].ms == 0 then
+      room: ![256]u8 = { [_] = 0 }
+      $.panic(format(room!, "anim.{}: frame {} of \"{}\" lasts no time", caller, i - a.first, a.name))
+    end
+  end
+  a
+end
+
+-- One round of it.
+pub fn length_ms(a: anim.Animation, frames: []anim.AnimationFrame) -> u64
+  total: u64 = 0
+  for i in a.first..<a.first + a.count do
+    total += frames[i].ms as u64
+  end
+  total
+end
+
+fn wrapped(value: f64, length: f64) -> f64
+  rest := value % length
+  return rest + length if rest < 0.0
+  rest
+end
+
+-- The place in `frames`, or none for an animation with no frames.
+pub fn frame_at(
+  animations: []anim.Animation, frames: []anim.AnimationFrame, number: usize, t: f64, caller: string
+) -> ?usize
+  a := animation(animations, frames, number, caller)
+  expect_finite(t, caller)
+  return none if a.count == 0
+  last := a.first + a.count - 1
+  length := length_ms(a, frames) as f64 / 1000.0
+  at: f64 = t
+  if a.mode == anim.Mode.loop then
+    at = wrapped(t, length)
+  end
+  end_ms: u64 = 0
+  for i in a.first..<last do
+    end_ms += frames[i].ms as u64
+    return i if end_ms as f64 / 1000.0 > at
+  end
+  last
+end
+
+-- How far into its round it is: from 0 to its length, which a once alone reaches.
+pub fn round_ms(
+  animations: []anim.Animation, frames: []anim.AnimationFrame, number: usize, t: f64, caller: string
+) -> ?f64
+  a := animation(animations, frames, number, caller)
+  expect_finite(t, caller)
+  return none if a.count == 0
+  length := length_ms(a, frames) as f64
+  at := t * 1000.0
+  return wrapped(at, length) if a.mode == anim.Mode.loop
+  return 0.0 if at < 0.0
+  return length if at > length
+  at
+end
+
+-- No string has an `==` yet.
+pub fn is_same(a: string, b: string) -> bool
+  return false if a.len != b.len
+  for i in 0..<a.len do
+    return false if a[i] != b[i]
+  end
+  true
+end
+
+fn has_events(a: anim.Animation, frames: []anim.AnimationFrame) -> bool
+  for i in a.first..<a.first + a.count do
+    if name := frames[i].event then
+      return true
+    end
+  end
+  false
+end
+
+-- A time of an animation, in which its frames start.
+pub type Span = struct
+  t0:    f64
+  t1:    f64
+  first: f64 = 0.0 -- the round to look at first
+  more:  u64 = 0 -- rounds after it
+  round: u64 = 0 -- how long one is, in ms
+end
+
+-- None when no frame can start in it. Of a loop it has only so many rounds.
+pub fn span(a: anim.Animation, frames: []anim.AnimationFrame, t0: f64, t1: f64, caller: string) -> ?Span
+  return none if t1 <= t0 or a.count == 0
+  round := length_ms(a, frames)
+  return { t0 = t0, t1 = t1, round = round } if a.mode == anim.Mode.once
+  length := round as f64 / 1000.0
+  if (t1 - t0) / length > anim.MOST_ROUNDS as f64 then
+    room: ![256]u8 = { [_] = 0 }
+    $.panic(format(room!, "anim.{}: the time has more than {} rounds of \"{}\"", caller, anim.MOST_ROUNDS,
+      a.name))
+  end
+  -- One round more at each side makes up for the rounding. `starts` has the last word.
+  first := floor(t0 / length) - 1.0
+  return { t0 = t0, t1 = t1, first = first, more = (floor(t1 / length) + 1.0 - first) as u64, round = round }
+end
+
+-- How often a frame starts in it that comes so late in its round.
+pub fn starts(s: Span, late_ms: u64) -> usize
+  count: usize = 0
+  for i in 0..<s.more + 1 do
+    start := ((s.first + i as f64) * s.round as f64 + late_ms as f64) / 1000.0
+    count += 1 if start >= s.t0 and start < s.t1
+  end
+  count
+end
+
+-- The time in which events are looked for: none too when there are none to find.
+pub fn event_span(a: anim.Animation, frames: []anim.AnimationFrame, t0: f64, t1: f64, caller: string) -> ?Span
+  expect_finite(t0, caller)
+  expect_finite(t1, caller)
+  return none if not has_events(a, frames)
+  return span(a, frames, t0, t1, caller)
+end
+
+pub fn events_between(
+  animations: []anim.Animation, frames: []anim.AnimationFrame, number: usize, event: string, t0: f64, t1: f64
+) -> usize
+  a := animation(animations, frames, number, "events_between")
+  return 0 unless s := event_span(a, frames, t0, t1, "events_between")
+  times: usize = 0
+  late_ms: u64 = 0
+  for i in a.first..<a.first + a.count do
+    if name := frames[i].event then
+      times += starts(s, late_ms) if is_same(name, event)
+    end
+    late_ms += frames[i].ms as u64
+  end
+  times
+end
+
+pub fn starts_between(
+  animations: []anim.Animation, frames: []anim.AnimationFrame, number: usize, place: usize, t0: f64, t1: f64
+) -> usize
+  a := animation(animations, frames, number, "starts_between")
+  expect_finite(t0, "starts_between")
+  expect_finite(t1, "starts_between")
+  if place < a.first or place - a.first >= a.count then
+    room: ![256]u8 = { [_] = 0 }
+    $.panic(format(room!, "anim.starts_between: \"{}\" has no frame at {}", a.name, place))
+  end
+  return 0 unless s := span(a, frames, t0, t1, "starts_between")
+  late_ms: u64 = 0
+  for i in a.first..<place do
+    late_ms += frames[i].ms as u64
+  end
+  starts(s, late_ms)
+end

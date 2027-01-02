@@ -1,0 +1,383 @@
+-- The `anim` library, called as a game calls it: the cases of nekomata's own tests. test_library.c plays
+-- this file beside a copy of libs/, so an assert that fails fails `make check`.
+
+use "anim"
+use "./animations/walker.ludo"
+
+-- ---------------------------------------------------------------------------
+-- With no player: the sprite at a time
+-- ---------------------------------------------------------------------------
+
+fn shows(number: usize, t: f64, sprite: usize, what: string)
+  shown := anim.sprite_at(walker.ANIMATIONS, walker.FRAMES, number, t) or 0
+  room: ![128]u8 = { [_] = 0 }
+  $.assert(shown == sprite, format(room!, "{}: sprite {}, and not {}", what, shown, sprite))
+end
+
+fn a_time_has_its_sprite()
+  shows(walker.WALK, 0.0, 10, "the start")
+  shows(walker.WALK, 0.1, 10, "inside the first")
+  shows(walker.WALK, 0.125, 11, "the second starts at its time")
+  shows(walker.WALK, 0.374, 11, "the end of the long one")
+  shows(walker.WALK, 0.375, 12, "the third")
+end
+a_time_has_its_sprite()
+
+fn a_loop_starts_over()
+  shows(walker.WALK, 0.5, 10, "exactly one round")
+  shows(walker.WALK, 0.499, 12, "just before it")
+  shows(walker.WALK, 0.625, 11, "the second round")
+  shows(walker.WALK, 2.875, 12, "the sixth round")
+end
+a_loop_starts_over()
+
+fn a_loop_works_below_zero()
+  shows(walker.WALK, -0.0625, 12, "just before zero")
+  shows(walker.WALK, -0.125, 12, "where the last one starts")
+  shows(walker.WALK, -0.25, 11, "inside the long one")
+  shows(walker.WALK, -0.5, 10, "one whole round back")
+  shows(walker.WALK, -0.000000000001, 12, "a hair below zero")
+end
+a_loop_works_below_zero()
+
+fn a_loop_goes_on_for_ever()
+  shows(walker.WALK, 1000000.0, 10, "a million seconds")
+  shows(walker.WALK, 1000000.125, 11, "and a little")
+  shows(walker.WALK, 1152921504606846976.0, 10, "where there are no fractions")
+end
+a_loop_goes_on_for_ever()
+
+fn a_once_stays_on_its_last_frame()
+  shows(walker.WALK_ONCE, 0.375, 12, "the last one")
+  shows(walker.WALK_ONCE, 0.5, 12, "at its end")
+  shows(walker.WALK_ONCE, 7.0, 12, "long after")
+  shows(walker.WALK_ONCE, 1e300, 12, "far after")
+  shows(walker.WALK_ONCE, -1.0, 10, "before its start")
+end
+a_once_stays_on_its_last_frame()
+
+fn with_no_frames_there_is_no_sprite()
+  shows(walker.EMPTY, 0.0, 0, "a loop")
+  shows(walker.EMPTY, -3.0, 0, "a loop before zero")
+  shows(walker.EMPTY_ONCE, 0.0, 0, "a once")
+  shows(walker.EMPTY_ONCE, -3.0, 0, "a once before zero")
+end
+with_no_frames_there_is_no_sprite()
+
+-- ---------------------------------------------------------------------------
+-- With no player: the events between two times
+-- ---------------------------------------------------------------------------
+
+fn told(number: usize, event: string, t0: f64, t1: f64, times: usize, what: string)
+  count := anim.events_between(walker.ANIMATIONS, walker.FRAMES, number, event, t0, t1)
+  room: ![128]u8 = { [_] = 0 }
+  $.assert(count == times, format(room!, "{}: {} times, and not {}", what, count, times))
+end
+
+fn steps_and_lands(number: usize, t0: f64, t1: f64, steps: usize, lands: usize, what: string)
+  told(number, walker.STEP_EVENT, t0, t1, steps, what)
+  told(number, walker.LAND_EVENT, t0, t1, lands, what)
+end
+
+fn an_event_is_told_when_its_frame_starts()
+  steps_and_lands(walker.WALK, 0.0, 0.1, 1, 0, "the first frame starts with the time")
+  steps_and_lands(walker.WALK, 0.375, 0.4, 0, 1, "and the third")
+  steps_and_lands(walker.WALK, 0.3, 0.375, 0, 0, "the end is not in the time")
+  steps_and_lands(walker.WALK, 0.01, 0.3, 0, 0, "no frame starts")
+end
+an_event_is_told_when_its_frame_starts()
+
+fn an_event_is_told_once_from_one_time_to_the_next()
+  steps: usize = 0
+  lands: usize = 0
+  for i in 0..<64 as u32 do
+    t := i as f64 / 32.0
+    steps += anim.events_between(walker.ANIMATIONS, walker.FRAMES, walker.WALK, "step", t, t + 1.0 / 32.0)
+    lands += anim.events_between(walker.ANIMATIONS, walker.FRAMES, walker.WALK, "land", t, t + 1.0 / 32.0)
+  end
+  $.assert(steps == 4 and lands == 4, "two seconds of half a second")
+end
+an_event_is_told_once_from_one_time_to_the_next()
+
+fn every_round_is_told()
+  steps_and_lands(walker.WALK, 0.2, 1.4, 2, 3, "2.4 rounds")
+  steps_and_lands(walker.WALK, -0.5, 0.0, 1, 1, "a round before zero")
+  steps_and_lands(walker.WALK, 1000000.0, 1000000.5, 1, 1, "a round after a million seconds")
+  steps_and_lands(walker.WALK, 0.0, 5000.0, 10000, 10000, "as many rounds as there may be")
+  told(walker.TAP, walker.TAP_EVENT, 0.0, 0.04, 4, "two frames with one event")
+end
+every_round_is_told()
+
+fn a_short_frame_is_told()
+  told(walker.BLINK, walker.FLASH_EVENT, 0.29, 0.31, 1, "1 ms in 20 ms")
+  told(walker.BLINK, walker.FLASH_EVENT, 0.31, 0.71, 1, "and in the next round")
+end
+a_short_frame_is_told()
+
+fn a_once_tells_its_one_round()
+  steps_and_lands(walker.WALK_ONCE, 0.0, 10.0, 1, 1, "a long time")
+  steps_and_lands(walker.WALK_ONCE, 0.5, 10.0, 0, 0, "after its end")
+  steps_and_lands(walker.WALK_ONCE, -10.0, 0.0, 0, 0, "before its start")
+  steps_and_lands(walker.WALK_ONCE, 0.0, 1e12, 1, 1, "any time")
+end
+a_once_tells_its_one_round()
+
+fn no_time_tells_nothing()
+  steps_and_lands(walker.WALK, 0.0, 0.0, 0, 0, "no time")
+  steps_and_lands(walker.WALK, 0.375, 0.375, 0, 0, "no time where a frame starts")
+  steps_and_lands(walker.WALK, 1.0, 0.0, 0, 0, "backwards")
+  steps_and_lands(walker.EMPTY, 0.0, 10.0, 0, 0, "no frames")
+  steps_and_lands(walker.EMPTY_ONCE, 0.0, 10.0, 0, 0, "no frames once")
+  steps_and_lands(walker.QUIET, 0.0, 1e9, 0, 0, "no events")
+  steps_and_lands(walker.QUIET, -1e15, 1e15, 0, 0, "no events for ever")
+end
+no_time_tells_nothing()
+
+-- ---------------------------------------------------------------------------
+-- With no player: what an editor asks
+-- ---------------------------------------------------------------------------
+
+fn an_editor_sees_each_frame()
+  a := walker.ANIMATIONS
+  f := walker.FRAMES
+  $.assert((anim.frame_at(a, f, walker.WALK_ONCE, 0.2) or 99) == 11, "its place in the list of frames")
+  $.assert((anim.frame_at(a, f, walker.EMPTY, 0.2) or 99) == 99, "none")
+  $.assert(anim.starts_between(a, f, walker.WALK_ONCE, 11, 0.0, 9.0) == 1, "one without an event")
+  $.assert(anim.starts_between(a, f, walker.WALK, 2, 0.2, 1.4) == 3, "each round")
+  $.assert(anim.starts_between(a, f, walker.WALK, 2, 1.4, 0.2) == 0, "backwards")
+  $.assert((anim.round_ms(a, f, walker.WALK, 1.3) or -1.0) as u32 == 300, "in its third round")
+  $.assert((anim.round_ms(a, f, walker.WALK, -0.125) or -1.0) == 375.0, "before zero")
+  $.assert((anim.round_ms(a, f, walker.WALK_ONCE, 9.0) or -1.0) == 500.0, "a once stops at its end")
+  $.assert((anim.round_ms(a, f, walker.WALK_ONCE, -9.0) or -1.0) == 0.0, "and at its start")
+  $.assert((anim.round_ms(a, f, walker.EMPTY, 9.0) or -1.0) == -1.0, "no frames")
+end
+an_editor_sees_each_frame()
+
+-- ---------------------------------------------------------------------------
+-- The player
+-- ---------------------------------------------------------------------------
+
+fn play(p: !anim.Player, number: usize)
+  p!.play(walker.ANIMATIONS, number)
+end
+
+fn restart(p: !anim.Player, number: usize)
+  p!.restart(walker.ANIMATIONS, number)
+end
+
+fn go_on(p: !anim.Player, dt: f64)
+  p!.update(walker.ANIMATIONS, walker.FRAMES, dt)
+end
+
+fn player_shows(p: anim.Player, sprite: usize, what: string)
+  $.assert((p.sprite(walker.ANIMATIONS, walker.FRAMES) or 0) == sprite, what)
+end
+
+-- Of this animation, or of any for none.
+fn is_done(p: anim.Player, number: ?usize) -> bool
+  p.done(walker.ANIMATIONS, walker.FRAMES, number)
+end
+
+fn is_playing(p: anim.Player, number: ?usize) -> bool
+  p.playing(walker.ANIMATIONS, walker.FRAMES, number)
+end
+
+fn a_player_keeps_the_time()
+  p: !anim.Player = {}
+  play(p!, walker.WALK)
+  player_shows(p, 10, "it starts on the first frame")
+  go_on(p!, 0.2)
+  player_shows(p, 11, "after 0.2 s")
+  go_on(p!, 0.2)
+  player_shows(p, 12, "after 0.4 s")
+  go_on(p!, 0.2)
+  player_shows(p, 10, "after 0.6 s, in the second round")
+  $.assert(p.t > 0.599 and p.t < 0.601, "the seconds since it started")
+end
+a_player_keeps_the_time()
+
+fn playing_the_same_again_changes_nothing()
+  p: !anim.Player = {}
+  play(p!, walker.WALK)
+  go_on(p!, 0.2)
+  $.assert(p.happened(walker.STEP_EVENT), "the first update tells of the first frame")
+  play(p!, walker.WALK)
+  player_shows(p, 11, "still after 0.2 s")
+  $.assert(p.happened(walker.STEP_EVENT), "what happened stays told")
+  go_on(p!, 0.2)
+  $.assert(p.happened(walker.LAND_EVENT) and not p.happened(walker.STEP_EVENT), "and it goes on")
+end
+playing_the_same_again_changes_nothing()
+
+fn a_restart_starts_over()
+  p: !anim.Player = {}
+  play(p!, walker.WALK)
+  go_on(p!, 0.2)
+  restart(p!, walker.WALK)
+  player_shows(p, 10, "on the first frame")
+  $.assert(not p.happened(walker.STEP_EVENT), "nothing happened since")
+  go_on(p!, 0.01)
+  $.assert(p.happened(walker.STEP_EVENT), "its first event again")
+end
+a_restart_starts_over()
+
+fn another_animation_tells_nothing_of_the_old_one()
+  p: !anim.Player = {}
+  play(p!, walker.WALK)
+  go_on(p!, 0.3)
+  play(p!, walker.HIT)
+  $.assert(not p.happened(walker.STEP_EVENT), "not before the update")
+  go_on(p!, 0.08)
+  $.assert(p.happened(walker.SWING_EVENT) and p.happened(walker.HIT_EVENT), "the new one's")
+  $.assert(not p.happened(walker.STEP_EVENT) and not p.happened(walker.LAND_EVENT), "and no other")
+end
+another_animation_tells_nothing_of_the_old_one()
+
+fn small_steps_tell_each_event_once()
+  p: !anim.Player = {}
+  steps: usize = 0
+  lands: usize = 0
+  play(p!, walker.WALK)
+  for i in 0 as u32..<59 do
+    go_on(p!, 1.0 / 60.0)
+    steps += p.times(walker.STEP_EVENT)
+    lands += p.times(walker.LAND_EVENT)
+  end
+  $.assert(steps == 2 and lands == 2, "just under a second")
+end
+small_steps_tell_each_event_once()
+
+fn an_event_that_is_passed_twice_counts_twice()
+  p: !anim.Player = {}
+  play(p!, walker.TAP)
+  go_on(p!, 0.02)
+  $.assert(p.times(walker.TAP_EVENT) == 2, "two frames with one event")
+  play(p!, walker.WALK)
+  go_on(p!, 1.0)
+  $.assert(p.times(walker.STEP_EVENT) == 2 and p.times(walker.LAND_EVENT) == 2, "two rounds")
+  $.assert(p.times(walker.TAP_EVENT) == 0, "and none of the old one")
+  go_on(p!, 0.0)
+  $.assert(p.times(walker.STEP_EVENT) == 0, "nor after an update of no time")
+end
+an_event_that_is_passed_twice_counts_twice()
+
+fn the_speed_says_how_fast_time_passes()
+  p: !anim.Player = {}
+  $.assert(p.speed == 1.0, "1 at first")
+  play(p!, walker.WALK)
+  p!.speed = 0.5
+  go_on(p!, 0.4)
+  player_shows(p, 11, "half as fast: after 0.2 s")
+  p!.speed = 0.0
+  go_on(p!, 10.0)
+  $.assert(not p.happened(walker.STEP_EVENT) and not p.happened(walker.LAND_EVENT), "0 stands still")
+  player_shows(p, 11, "after 0.2 s still")
+  p!.speed = 2.0
+  go_on(p!, 0.1)
+  player_shows(p, 12, "twice as fast: after 0.4 s")
+end
+the_speed_says_how_fast_time_passes()
+
+fn a_once_is_done_at_its_end()
+  p: !anim.Player = {}
+  $.assert(not is_done(p, none) and not is_done(p, walker.HIT), "nothing plays")
+  play(p!, walker.HIT)
+  $.assert(not is_done(p, none) and not is_done(p, walker.HIT), "at its start")
+  go_on(p!, 0.099)
+  $.assert(not is_done(p, none), "just before its end")
+  go_on(p!, 0.001)
+  $.assert(is_done(p, none) and is_done(p, walker.HIT), "at its end")
+  go_on(p!, 5.0)
+  $.assert(is_done(p, none) and is_done(p, walker.HIT), "long after")
+  $.assert(not is_done(p, walker.IDLE), "it is no other")
+  player_shows(p, 21, "it stays on its last frame")
+  restart(p!, walker.HIT)
+  $.assert(not is_done(p, none), "started again")
+  play(p!, walker.WALK)
+  $.assert(not is_done(p, walker.HIT), "it plays no more")
+  go_on(p!, 100.0)
+  $.assert(not is_done(p, none) and not is_done(p, walker.WALK), "a loop is never done")
+  play(p!, walker.EMPTY_ONCE)
+  $.assert(is_done(p, none), "with no frames it is done at once")
+end
+a_once_is_done_at_its_end()
+
+fn an_animation_plays_until_its_end()
+  p: !anim.Player = {}
+  $.assert(not is_playing(p, none) and not is_playing(p, walker.HIT), "nothing plays")
+  play(p!, walker.HIT)
+  $.assert(is_playing(p, none) and is_playing(p, walker.HIT), "at its start")
+  $.assert(not is_playing(p, walker.IDLE), "it is no other")
+  p!.speed = 0.0
+  go_on(p!, 10.0)
+  $.assert(is_playing(p, walker.HIT), "it stands still")
+  p!.speed = 1.0
+  go_on(p!, 0.099)
+  $.assert(is_playing(p, walker.HIT), "just before its end")
+  go_on(p!, 0.001)
+  $.assert(not is_playing(p, none) and not is_playing(p, walker.HIT), "at its end")
+  go_on(p!, 5.0)
+  $.assert(not is_playing(p, walker.HIT), "long after")
+  restart(p!, walker.HIT)
+  $.assert(is_playing(p, walker.HIT), "started again")
+  play(p!, walker.WALK)
+  go_on(p!, 100.0)
+  $.assert(is_playing(p, none) and is_playing(p, walker.WALK), "a loop plays on")
+  $.assert(not is_playing(p, walker.HIT), "the old one does not")
+end
+an_animation_plays_until_its_end()
+
+fn nothing_plays_before_the_first_play()
+  p: !anim.Player = {}
+  player_shows(p, 0, "no sprite")
+  go_on(p!, 1.0)
+  $.assert(not p.happened(walker.STEP_EVENT) and p.t == 0.0, "nothing happens")
+  $.assert((p.name or "").len == 0, "no name")
+  play(p!, walker.WALK)
+  $.assert((p.name or "").len == 4, "and then its name")
+end
+nothing_plays_before_the_first_play()
+
+-- ---------------------------------------------------------------------------
+-- The player, and a file that changed
+-- ---------------------------------------------------------------------------
+
+-- "walk" is between two others now, its second frame is longer, and "hit" is gone.
+const CHANGED: [3]anim.Animation = {
+  { name = "jump", mode = anim.Mode.once, first = 0, count = 1 },
+  { name = "walk", first = 1, count = 2 },
+  { name = "idle", first = 3, count = 1 },
+}
+const CHANGED_FRAMES: [4]anim.AnimationFrame = {
+  { sprite = 30, ms = 10, event = "hop" },
+  { sprite = 31, ms = 125, event = "step" },
+  { sprite = 32, ms = 1000, event = "drag" },
+  { sprite = 33, ms = 10 },
+}
+
+fn a_player_goes_on_when_the_file_changed()
+  p: !anim.Player = {}
+  play(p!, walker.WALK)
+  go_on(p!, 0.1)
+  $.assert(p.playing(CHANGED, CHANGED_FRAMES, 1) and not p.playing(CHANGED, CHANGED_FRAMES, 0), "asked first")
+  p!.play(CHANGED, 1)
+  $.assert((p.sprite(CHANGED, CHANGED_FRAMES) or 0) == 31, "its new sprite")
+  $.assert(p.t == 0.1, "at the same time")
+  p!.update(CHANGED, CHANGED_FRAMES, 0.1)
+  $.assert(p.happened("drag") and not p.happened("hop"), "and its new events")
+  p!.play(CHANGED, 0)
+  $.assert(p.t == 0.0, "another one starts")
+end
+a_player_goes_on_when_the_file_changed()
+
+-- Its own animation is gone: it can play another.
+fn a_player_can_leave_an_animation_that_is_gone()
+  p: !anim.Player = {}
+  play(p!, walker.HIT)
+  $.assert(not p.playing(CHANGED, CHANGED_FRAMES, 1), "it plays no other")
+  p!.play(CHANGED, 1)
+  $.assert((p.sprite(CHANGED, CHANGED_FRAMES) or 0) == 31, "the other one plays")
+end
+a_player_can_leave_an_animation_that_is_gone()
+
+$.print("anim keeps its promises")

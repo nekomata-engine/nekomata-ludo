@@ -1,0 +1,153 @@
+-- A cat that idles, walks and bonks, from the animation file `animations/cat.ludo`. Change a time in it and
+-- save while the game runs, and the cat goes on with what it was doing.
+--
+-- Play it with `ludo animation.ludo`. A and D walk, J bonks, and W and S change how fast the cat is. On a
+-- gamepad it is the stick or the d-pad, and A.
+--
+-- Steps and bonks are animation events, and each puffs dust. It is a port of `examples/animation` of
+-- github.com/nekomata-engine/nekomata, and its sprites are from there (LICENSE-MIT or LICENSE-APACHE, as
+-- you prefer).
+
+use "anim"
+use "nekomata"
+use "./animations/cat.ludo"
+
+extern image sprites = "sprites.png"
+
+const DT:         f64 = 1.0 / 60.0 -- a frame
+const WIDTH:      f64 = 320.0
+const HEIGHT:     f64 = 180.0
+const CELL:       f64 = 16.0
+const WALK_SPEED: f64 = 40.0 -- pixels a second, at speed 1
+const PUFF_TIME:  f64 = 0.3 -- seconds
+const PUFFS:      usize = 16
+
+type Puff = struct
+  x:    f64 = 0.0
+  y:    f64 = 0.0
+  left: f64 = 0.0 -- seconds
+end
+
+type Game = struct
+  player:     anim.Player = {}
+  x:          f64 = 72.0 -- the cat's top left
+  y:          f64 = 60.0
+  faces_left: bool = false
+  puffs:      [PUFFS]Puff = { [_] = {} }
+  next_puff:  usize = 0
+end
+
+-- What the player asks of the cat.
+type Asked = struct
+  way:    f64 = 0.0 -- -1 is left
+  bonks:  bool = false
+  faster: bool = false
+  slower: bool = false
+end
+
+fn read(players: nekomata.Players) -> Asked
+  pressed := nekomata.just_pressed(players.pads)
+  left  := $.input.key_down($.input.Key.a)
+  right := $.input.key_down($.input.Key.d)
+  for pad in players.pads do
+    left = left or pad.held.left
+    right = right or pad.held.right
+  end
+  asked: !Asked = {
+    bonks  = pressed.a or $.input.key_pressed($.input.Key.j),
+    faster = pressed.up or $.input.key_pressed($.input.Key.w),
+    slower = pressed.down or $.input.key_pressed($.input.Key.s),
+  }
+  asked!.way = asked.way - 1.0 if left
+  asked!.way = asked.way + 1.0 if right
+  asked
+end
+
+fn puff(g: !Game, x: f64, y: f64)
+  g!.puffs[g.next_puff] = { x = x, y = y, left = PUFF_TIME }
+  g!.next_puff = (g.next_puff + 1) % PUFFS
+end
+
+fn clamp(value: f64, low: f64, high: f64) -> f64
+  return low if value < low
+  return high if value > high
+  value
+end
+
+fn update(g: !Game, asked: Asked)
+  g!.player.speed = clamp(g.player.speed * 2.0, 0.25, 4.0) if asked.faster
+  g!.player.speed = clamp(g.player.speed / 2.0, 0.25, 4.0) if asked.slower
+
+  -- A bonk plays to its end before the cat walks or idles again.
+  if asked.bonks then
+    g!.player.restart(cat.ANIMATIONS, cat.BONK)
+  elseif not g.player.playing(cat.ANIMATIONS, cat.FRAMES, cat.BONK) then
+    if asked.way != 0.0 then
+      g!.player.play(cat.ANIMATIONS, cat.WALK)
+    else
+      g!.player.play(cat.ANIMATIONS, cat.IDLE)
+    end
+  end
+
+  if g.player.playing(cat.ANIMATIONS, cat.FRAMES, cat.WALK) then
+    g!.x = clamp(g.x + asked.way * WALK_SPEED * g.player.speed * DT, 0.0, WIDTH - CELL)
+    g!.faces_left = asked.way < 0.0
+  end
+
+  g!.player.update(cat.ANIMATIONS, cat.FRAMES, DT)
+  for i in 0..<g.player.times(cat.STEP_EVENT) do
+    puff(g!, g.x + CELL / 2.0, g.y + CELL)
+  end
+  for i in 0..<g.player.times(cat.BONK_EVENT) do
+    puff(g!, g.x, g.y)
+    puff(g!, g.x + CELL, g.y)
+  end
+
+  for i in 0..<PUFFS do
+    g!.puffs[i].left = g.puffs[i].left - DT
+  end
+end
+
+fn draw(page: !Target, g: Game)
+  page!.fill_rect({
+    position = $.vec2(0.0, 0.0), size = $.vec2(WIDTH as f32, HEIGHT as f32), paint = $.rgb8(29, 43, 83),
+  })
+  for p in g.puffs do
+    if p.left > 0.0 then
+      r := 1.0 + (PUFF_TIME - p.left) * 10.0
+      page!.stroke_ellipse({
+        position = $.vec2((p.x - r) as f32, (p.y - r) as f32), size = $.vec2(2.0, 2.0) * r as f32,
+        thickness = 1.0, paint = $.rgb8(194, 195, 199),
+      })
+    end
+  end
+  if number := g.player.sprite(cat.ANIMATIONS, cat.FRAMES) then
+    sheet: nekomata.Sheet = { image = sprites, cell = $.vec2(CELL as f32, CELL as f32) }
+    page!.fill_sprite({
+      image           = sheet.sprite(number),
+      position        = $.vec2((g.x + CELL / 2.0) as f32, (g.y + CELL / 2.0) as f32),
+      size            = sheet.cell,
+      flip_horizontal = g.faces_left,
+    })
+  end
+  room: ![64]u8 = { [_] = 0 }
+  page!.fill_text({
+    text = format(room!, "{} x{}", g.player.name or "", g.player.speed), font = $.graphics.default_font,
+    font_size = 6.0, position = $.vec2(4.0, 6.0), anchor = $.vec2(0.0, 0.0), paint = $.rgb8(255, 241, 232),
+  })
+end
+
+$.graphics.set_canvas($.graphics.Style.crisp)
+$.input.set_keyboard_player(none) -- its keys are read by name, beside the gamepads
+
+persist engine: !nekomata.Engine = nekomata.start({ size = $.vec2(WIDTH as f32, HEIGHT as f32) })
+persist game:   !Game = {}
+
+frame(screen: !Target, scratch: !Scratch)
+  engine!.players.read_players({ 0, 1 })
+  told := engine!.update(nekomata.ask_menu(engine.players))
+  update(game!, read(engine.players)) if told.plays
+  page: !Target = nekomata.begin(engine, screen!, $.vec2(0.0, 0.0))
+  draw(page!, game)
+  nekomata.finish(engine, screen!)
+end

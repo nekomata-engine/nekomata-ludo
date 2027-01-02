@@ -5,6 +5,10 @@ ludo at the same time.
 
 - `libs/nekomata/`: the library. `nekomata.ludo` declares all that a game may name; the other files hold the
   longer parts. A game copies this folder, so it uses nothing outside it.
+- `libs/anim/`: the library that plays animations, which uses no other. `anim.ludo` declares all that a game
+  may name, `playback.ludo` has the functions that take the time, and `player.ludo` the player on top of them.
+- `examples/animation/`: a game that shows `anim`. Its `libs/` has copies: `make copies` after a change to a
+  library.
 - `libs/precise/`: ludo's own library for maths, which the tools use. It is a copy: change it in ludo.
 - `tools.ludo` and `tools/`: the tools window, a program of its own. `tools/window/` has its colours and its
   controls, and knows nothing of palettes. `tools/palette/` has the Palette tab: `palette.ludo` is a palette in
@@ -18,10 +22,10 @@ ludo at the same time.
   colours. `tools/editors.ludo` is the one value with what every tab has open. The scripts in `tools/` are the
   repository's: `check-window.py` plays the tools and a game in two real windows, for `make window-check`.
 - `docs/palette-tab.md`: the manual of the Palette tab, for authors.
-- `tests/`: `nekomata.ludo` is the library's own test program. `test_library.c` plays it and each mistake
-  that stops with a message, and `test_reload.c` saves files while a game runs. `test_tools.c` plays the
-  tools with scripted hands over a folder in memory, in the words of `tools_play.h`. Each `test_tools_*.c`
-  beside it is built and run without a line in a makefile. All use ludo's test host.
+- `tests/`: `nekomata.ludo` and `anim.ludo` are the libraries' own test programs. `test_library.c` plays them,
+  the example and each mistake that stops with a message, and `test_reload.c` saves files while a game runs.
+  `test_tools.c` plays the tools with scripted hands over a folder in memory, in the words of `tools_play.h`.
+  Each `test_tools_*.c` beside it is built and run without a line in a makefile. All use ludo's test host.
 - `LUDO_COMMIT`: the commit of ludo that the tests are built from.
 
 ## Before you…
@@ -33,13 +37,13 @@ ludo at the same time.
   `docs/spec/` for what a call does
 - **write C in `tests/`** → `.deps/ludo/docs/agents/c-standard.md`
 - **name something** → `GLOSSARY.md` here, then ludo's
-- **add to the library** → ludo's own syntax or a `$.` call comes first: no wrapper that only renames one.
+- **add to a library** → ludo's own syntax or a `$.` call comes first: no wrapper that only renames one.
   A function gets in when a real game needs it. A call that can only be a mistake stops with a message that
   names the function, and has a row in `test_library.c`
 - **add to the tools** → a control knows nothing of what it stands for. Input changes what is open, drawing
   changes nothing. A change to a palette is a command in `palette_document.ludo`. Each feature has a file of its own
   where it can, as `palette_hex.ludo` has, and a play in `tests/`. What an author sees of it goes in `docs/palette-tab.md`
-- **change the library** → raise its version line if that version has a tag. Never edit a game's copy
+- **change a library** → raise its version line if that version has a tag. Never edit a game's copy
 - **look for a ticket** → they are in this repository; the palette editor is nekomata-engine/nekomata-ludo#2.
   Its spec, and tickets for the language, are in `ludo-lang/ludo`. Write issue numbers in full, as the
   history here does

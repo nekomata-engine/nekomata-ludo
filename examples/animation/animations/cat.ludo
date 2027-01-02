@@ -1,0 +1,24 @@
+use "anim"
+
+pub const IDLE: usize = 0
+pub const WALK: usize = 1
+pub const BONK: usize = 2
+
+pub const STEP_EVENT: string = "step"
+pub const BONK_EVENT: string = "bonk"
+
+pub const ANIMATIONS: [3]anim.Animation = {
+  { name = "idle", first = 0, count = 2 },
+  { name = "walk", first = 2, count = 2 },
+  { name = "bonk", mode = anim.Mode.once, first = 4, count = 3 },
+}
+
+pub const FRAMES: [7]anim.AnimationFrame = {
+  { sprite = 1, ms = 1200 },
+  { sprite = 2, ms = 150 },
+  { sprite = 1, ms = 150, event = "step" },
+  { sprite = 2, ms = 150 },
+  { sprite = 2, ms = 80, event = "bonk" },
+  { sprite = 1, ms = 80 },
+  { sprite = 2, ms = 400 },
+}
