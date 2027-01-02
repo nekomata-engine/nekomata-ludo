@@ -2,8 +2,8 @@
 
 The **tools window** works on the files of one game. Its tab *Animation* shows the game's **animation files**: those
 right in `animations/`, each with the animations of one character or object. It plays them as the game does, by the
-same functions of the library `anim`. You add, rename, copy and delete animations in it, and each change is saved at
-once, so that the running game takes it on.
+same functions of the library `anim`. You make animations from the cells of your sprite sheet, and each
+change is saved at once, so that the running game takes it on.
 
 - [Start](#start)
 - [Mouse and keys](#mouse-and-keys)
@@ -12,7 +12,7 @@ once, so that the running game takes it on.
 - [Changing an animation](#changing-an-animation)
 - [Names](#names)
 - [Saving and undo](#saving-and-undo)
-- [The sprites](#the-sprites)
+- [The sprite sheet](#the-sprite-sheet)
 - [Your text editor at the same time](#your-text-editor-at-the-same-time)
 - [A file that is read-only](#a-file-that-is-read-only)
 
@@ -25,6 +25,7 @@ ludo tool tools.ludo my_game/
 1. Click the tab *Animation*. The first file is open. Click another at the left to open it.
 2. Each animation of the file plays at the top, with its name.
 3. Click a row, or press Up and Down, to select an animation.
+4. Click cells of the sprite sheet at the bottom. Each adds an animation frame.
 
 [`examples/animation`](../examples/animation/animation.ludo) in this repository has a cat to try it with. The form of
 a file is in [`anim.ludo`](../libs/anim/anim.ludo). The game needs the library `anim` in `libs/`. Without it the tab
@@ -41,9 +42,18 @@ works, and says in red that the files will not compile.
 | Click `loop` or `once` in a row | Switches between the two |
 | Click `ren`, `dup` or `del` in a row | Renames, duplicates or deletes the animation |
 | Control+Z, or *Undo* | Takes back the last change |
+| Click a cell of the sheet | Adds it as an animation frame after the selected block, or at the end |
+| Drag across cells of the sheet | Adds them all, in the order of the drag |
 | P | Play and pause |
 | Home | Starts all animations again |
 | Wheel over the text | Scrolls it |
+| Wheel over the sheet | Zooms it, and keeps the pixel under the mouse in place |
+| Q and E | Zoom the sheet out and in, from 0.5 to 20 times |
+| W, A, S and D | Move over the sheet |
+| Drag on the sheet with the middle button, or with Space held | Moves the sheet |
+| 0 | Shows the sheet as at the start |
+| R | Shows or hides the grid and the numbers |
+| B | Changes what is behind the sheet: grey, black or white |
 
 ## What plays
 
@@ -97,11 +107,25 @@ anew when you open another file or when another program changes this one.
 When a file cannot be written, *not saved* shows in red at the top. The next change writes the whole file, and so that
 one too.
 
-## The sprites
+## The sprite sheet
 
-They are those of the game's `sprites.png`, in the colours that the [Palette tab](palette-tab.md) has open, also where
-they are not saved. A cell is as large as the one chosen there, below the preview. A sprite that the sheet does not
-have is left empty.
+At the bottom left is the game's `sprites.png`, cut into cells that are numbered from 1, as your game counts its
+sprites. It has the colours that the [Palette tab](palette-tab.md) has open, also where they are not saved.
+
+- **A click on a cell** adds it to the selected animation: after the selected block, or at the end where none is
+  selected. The new block is selected then, so the next click goes after it.
+- **A drag across cells** adds all of them: row by row, in the direction of the drag. From right to left they come in
+  that order. It is one step of undo. You can let go outside the sheet.
+- A new block lasts as long as the last one of its row, or 100 ms in an empty row.
+- The cells of the selected animation have a yellow edge and their places in it: `1,3` is shown first and third.
+- The cells' own numbers are hidden while a cell is too small for them.
+
+**How large a cell is** you choose in the Palette tab, below the preview. Both tabs have the same size, and it is
+remembered for the next time.
+
+When your paint program saves another `sprites.png`, it shows within a second, at the same zoom and place. It can have
+fewer cells than an animation uses. The sheet then says in red which sprite is missing, its block has no picture, and
+the file stays as it is. Press 0 where you see no sheet.
 
 ## Your text editor at the same time
 

@@ -224,11 +224,17 @@ static ludo_decode_status decode_image(void *context, ludo_image_id image, const
 
 enum { DRAWN = 4096, DRAWN_PIXELS = 1 << 18 };
 
+/* The made-up host's numbers: of the canvas, and of the first image that a program draws into. */
+enum { THE_CANVAS = 3 };
+static const unsigned THE_DRAWER = 0x40000000;
+
 typedef struct drawn {
+    ludo_target_id on; /* the canvas, or the image that is drawn into */
     ludo_vec2 position;
     ludo_vec2 size;
     ludo_color colour;      /* of a box */
     const uint32_t *pixels; /* of a sprite, or NULL */
+    ludo_target_id drawing; /* what the sprite shows, where the program drew that itself; or none */
     size_t width;
     size_t height;
 } drawn;
@@ -255,11 +261,12 @@ static void keep(drawn it) {
    before that. */
 static void fill_rect(void *context, ludo_target_id target, const ludo_rect_desc *desc) {
     const float whole = 1280;
-    if (desc->size.x >= whole) {
+    if (target == THE_CANVAS && desc->size.x >= whole) {
         forget_what_is_drawn();
         frame_now++;
     }
-    keep((drawn){.position = desc->position, .size = desc->size, .colour = desc->paint.color});
+    keep((drawn){
+        .on = target, .position = desc->position, .size = desc->size, .colour = desc->paint.color});
     stub->fill_rect(context, target, desc);
 }
 
@@ -272,11 +279,16 @@ static void fill_sprite(void *context, ludo_target_id target, const ludo_sprite_
     }
     if (stub->read_pixels(context, desc->image, pixels)) {
         drawn_pixel_count += count;
-        keep((drawn){.position = desc->position,
+        keep((drawn){.on = target,
+                     .position = desc->position,
                      .size = desc->size,
                      .pixels = pixels,
                      .width = (size_t)size.x,
                      .height = (size_t)size.y});
+    } else if (desc->image == THE_DRAWER) {
+        /* The made-up host's number of the image is that of the target too. */
+        keep((drawn){
+            .on = target, .position = desc->position, .size = desc->size, .drawing = desc->image});
     }
     stub->fill_sprite(context, target, desc);
 }
@@ -288,18 +300,22 @@ static uint32_t over(uint32_t below, uint32_t pixel, unsigned shift) {
     return ((a * (255 - alpha) + b * alpha + 127) / 255) << shift;
 }
 
-uint32_t pixel_at(float x, float y) {
+/* A target's own picture, with what is see-through as black. Each image is as large as the sprite
+   that shows it. */
+static uint32_t pixel_on(ludo_target_id target, float x, float y) {
     uint32_t shown = 0;
     for (size_t i = 0; i < drawn_count; i++) {
         const drawn *it = &drawn_now[i];
         const float across = (x + 0.5f - it->position.x) / it->size.x;
         const float down = (y + 0.5f - it->position.y) / it->size.y;
-        if (across < 0 || across >= 1 || down < 0 || down >= 1) {
+        if (it->on != target || across < 0 || across >= 1 || down < 0 || down >= 1) {
             continue;
         }
         uint32_t pixel = (uint32_t)it->colour.a << 24 | (uint32_t)it->colour.r << 16 |
                          (uint32_t)it->colour.g << 8 | it->colour.b;
-        if (it->pixels != NULL) {
+        if (it->drawing != LUDO_HANDLE_NONE) {
+            pixel = 0xff000000U | pixel_on(it->drawing, x - it->position.x, y - it->position.y);
+        } else if (it->pixels != NULL) {
             pixel = it->pixels[(size_t)(down * (float)it->height) * it->width +
                                (size_t)(across * (float)it->width)];
         }
@@ -307,6 +323,8 @@ uint32_t pixel_at(float x, float y) {
     }
     return shown;
 }
+
+uint32_t pixel_at(float x, float y) { return pixel_on(THE_CANVAS, x, y); }
 
 /* ---- Starting and stopping -------------------------------------------------------------- */
 
@@ -448,7 +466,7 @@ static void add_colour(char *line, uint32_t colour) {
 
 static char *begin_line(const char *call) {
     char *line = next_line();
-    (void)snprintf(line, LINE, "%s\ttarget=3", call);
+    (void)snprintf(line, LINE, "%s\ttarget=%d", call, THE_CANVAS);
     return line;
 }
 
@@ -495,6 +513,14 @@ const char *written(const char *text, float x, float y, float size, uint32_t col
     add(line, "anchor.x", 0);
     add(line, "anchor.y", 0);
     add_colour(line, colour);
+    return line;
+}
+
+const char *in_drawer(const char *what) {
+    char *line = next_line();
+    const char *const from = strstr(what, "target=");
+    const char *const to = strchr(from, '\t');
+    (void)snprintf(line, LINE, "%.*starget=%u%s", (int)(from - what), what, THE_DRAWER, to);
     return line;
 }
 

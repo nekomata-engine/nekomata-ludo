@@ -7,6 +7,7 @@ use "../window/theme.ludo"
 use "./animation_actions.ludo"
 use "./animation_band.ludo"
 use "./animation_blocks.ludo"
+use "./animation_cells.ludo"
 use "./animation_editor.ludo"
 use "./animation_files.ludo"
 use "./animation_layout.ludo"
@@ -31,6 +32,7 @@ pub fn hear(open: !editors.Editors, w: !controls.Window)
     animation_blocks.hear(open!, w)
   end
   animation_text.hear(open!, w)
+  animation_cells.hear(open!, w)
   -- A field that was opened in this frame has the keys from the next one on.
   hear_shortcuts(open!) if not w.is_typing and not animation_editor.has_open_field(open.animation)
 end
@@ -39,6 +41,7 @@ end
 fn hear_shortcuts(open: !editors.Editors)
   is_ready := has_animations(open.animation.file.state)
   animation_band.hear_shortcuts(open!) if is_ready
+  animation_cells.hear_shortcuts(open!)
   return if open.animation.document.changes.is_changing
   animation_files.hear_shortcuts(open!)
   return if not is_ready
@@ -59,8 +62,8 @@ pub fn draw(open: editors.Editors, w: controls.Window, screen: !Target)
   controls.draw_panel(screen!, animation_layout.PANEL, "Animation editor")
   draw_intro(open.animation, screen!)
   animation_files.draw(open.animation.files, w, screen!)
+  sheet := animation_sheet.cut(open)
   if has_animations(open.animation.file.state) then
-    sheet := animation_sheet.cut(open)
     animation_actions.draw(open.animation, w, screen!)
     animation_band.draw(open.animation, sheet, w, screen!)
     animation_ruler.draw(open.animation.timeline, screen!)
@@ -69,11 +72,11 @@ pub fn draw(open: editors.Editors, w: controls.Window, screen: !Target)
     draw_not_understood(open.animation.why.view(), screen!)
   end
   if animation_editor.has_file(open.animation) then
-    animation_sheet.draw(open.sheet.state, screen!)
+    animation_cells.draw(open, sheet, w, screen!)
     animation_text.draw(open.animation.text, screen!)
   end
   animation_name.draw(open.animation, screen!) -- over all else, as it hears before all else
-  controls.write_in(screen!, "PgUp/PgDn: file    up/down: animation    P: play, pause    Home: restart    Ctrl+Z: undo",
+  controls.write_in(screen!, "PgUp/PgDn: file    up/down: animation    P: play, pause    Home: restart    Ctrl+Z: undo    click, drag cells: add",
                     animation_layout.HINT, controls.SMALL, theme.text_dim())
 end
 

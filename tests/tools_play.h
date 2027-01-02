@@ -241,6 +241,9 @@ const char *line_drawn(float ax, float ay, float bx, float by, float thickness, 
 /* By the top left corner of its first letter. */
 const char *written(const char *text, float x, float y, float size, uint32_t colour);
 
+/* Any of these in the picture of the sprite sheet, whose left top corner is (0, 0). */
+const char *in_drawer(const char *what);
+
 /* Any of these, or another beginning of a line, in one frame only; the first is 1. */
 const char *in_frame(unsigned frame, const char *what);
 
@@ -252,7 +255,8 @@ const char *in_frame(unsigned frame, const char *what);
 #define SAID_BELOW(words) written(words, 850, 666, 8, TEXT)
 
 /* What the last frame of the play before has at this pixel, as 0xrrggbb: of boxes that are filled
-   and of the sprites of images that the tools made. Lines and letters are not in it. */
+   and of the sprites of images that the tools made or drew into. Lines and letters are not in it.
+ */
 uint32_t pixel_at(float x, float y);
 
 #endif

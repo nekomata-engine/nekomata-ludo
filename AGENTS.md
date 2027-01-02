@@ -27,7 +27,10 @@ ludo at the same time.
   and each part has a file with its input and its drawing: `animation_files.ludo` the list, `animation_band.ludo` what
   plays, `animation_actions.ludo` the buttons that change whole animations, `animation_name.ludo` a name that is
   typed, `animation_ruler.ludo`, `animation_rows.ludo`, `animation_blocks.ludo` the blocks of a row,
-  `animation_sheet.ludo` the sprites and `animation_text.ludo`.
+  `animation_cells.ludo` the sprite sheet, whose place and zoom `sheet_view.ludo` has, and `animation_text.ludo`.
+  `animation_sheet.ludo` reads and recolours the sheet for all of them, and `animation_add_frames.ludo` is the command
+  that a click on a cell gives. What has to stay inside its panel is drawn into an image as large as the panel, as
+  `animation_cells.ludo` does: ludo cannot clip.
   `timeline.ludo` has the maths of the time axis.
   `tools/scan.ludo` reads the words and numbers of a file's source for both editors, and `tools/names.ludo` says
   what can be a name. `tools/art.ludo` finds the game's PNGs and hears of their changes, and
