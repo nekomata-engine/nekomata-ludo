@@ -248,13 +248,13 @@ static void check_undo_takes_back_one_change_after_the_other(void) {
         KEYS(undo), /* and 21, and 23, with nothing left */
     };
     const char *const shows[] = {
-        in_frame(18, written("slot 2 of 10", 890, 130, 16, TEXT)),
+        in_frame(18, written("slot 2 of 10", 890, 126, 16, TEXT)),
         in_frame(18, filled(42, 136, 121, 150, 0x111111)),
         in_frame(19, filled(42, 136, 121, 150, 0)),
         in_frame(19, filled(175, 136, 122, 150, ORANGE)),
-        in_frame(19, written("slot 1 of 10", 890, 130, 16, TEXT)),
+        in_frame(19, written("slot 1 of 10", 890, 126, 16, TEXT)),
         in_frame(21, filled(175, 136, 122, 150, DARK_BLUE)),
-        in_frame(21, written("slot 2 of 10", 890, 130, 16, TEXT)),
+        in_frame(21, written("slot 2 of 10", 890, 126, 16, TEXT)),
     };
     LUDO_CHECK(tools_play(changes, COUNT(changes), 19, folder, COUNT(folder), shows, 5));
     LUDO_CHECK(left_behind.writes == 3);
@@ -280,7 +280,7 @@ static void check_what_changes_nothing_is_not_written(void) {
                                   KEYS(undo)};
     const char *const shows[] = {
         in_frame(5, written("1D2B53", 958, 305, 16, TEXT)),
-        in_frame(19, written("slot 1 of 10", 890, 130, 16, TEXT)),
+        in_frame(19, written("slot 1 of 10", 890, 126, 16, TEXT)),
         in_frame(19, written("000000", 958, 305, 16, TEXT)),
     };
     LUDO_CHECK(tools_play(script, COUNT(script), 25, folder, COUNT(folder), shows, COUNT(shows)));

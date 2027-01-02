@@ -50,7 +50,7 @@ end
 -- The column of the selected slot, 360 wide
 -- ---------------------------------------------------------------------------
 
-pub const NUMBER:  controls.Box = { x = 890.0, y = 130.0, w = 360.0, h = 16.0 }
+pub const NUMBER:  controls.Box = { x = 890.0, y = 126.0, w = 360.0, h = 16.0 }
 pub const COLOUR:  controls.Box = { x = 890.0, y = 164.0, w = 170.0, h = 90.0 }
 pub const PAINTED: controls.Box = { x = 1080.0, y = 164.0, w = 170.0, h = 90.0 }
 pub const UNDER_A_BOX: f32 = 4.0 -- from a box to the words below it

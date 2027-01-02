@@ -82,8 +82,8 @@ static void check_a_slot_is_added_at_the_end(void) {
     static const held script[] = {ON(CLICK, ADD)};
     const char *const shows[] = {
         in_frame(1, written("Add", 922, 570, 16, BACK)),
-        in_frame(1, written("slot 1 of 3", 890, 130, 16, TEXT)),
-        in_frame(2, written("slot 4 of 4", 890, 130, 16, TEXT)),
+        in_frame(1, written("slot 1 of 3", 890, 126, 16, TEXT)),
+        in_frame(2, written("slot 4 of 4", 890, 126, 16, TEXT)),
         in_frame(2, written("colour_4", 890, 150, 8, TEXT)),
         in_frame(2, written("not painted", 1080, 258, 8, DIM)),
     };
@@ -92,7 +92,7 @@ static void check_a_slot_is_added_at_the_end(void) {
 
 static void check_a_slot_is_inserted_after_the_selected(void) {
     static const held script[] = {ON(CLICK, INSERT)};
-    const char *const shows[] = {in_frame(2, written("slot 2 of 4", 890, 130, 16, TEXT))};
+    const char *const shows[] = {in_frame(2, written("slot 2 of 4", 890, 126, 16, TEXT))};
     check_one_step(script, COUNT(script), 2, ONE_INSERTED, shows, COUNT(shows));
 }
 
@@ -100,7 +100,7 @@ static void check_a_slot_is_inserted_after_the_selected(void) {
 static void check_a_slot_is_deleted(void) {
     static const held script[] = {ON(CLICK, SECOND), ON(CLICK, DELETE)};
     const char *const shows[] = {
-        in_frame(4, written("slot 2 of 2", 890, 130, 16, TEXT)),
+        in_frame(4, written("slot 2 of 2", 890, 126, 16, TEXT)),
         in_frame(4, written("moon", 890, 150, 8, TEXT)),
         in_frame(4, written("If the game still uses sun, its compile errors", 850, 654, 8, TEXT)),
         in_frame(4, written("in the terminal name the places.", 850, 666, 8, TEXT)),
@@ -114,11 +114,11 @@ static void check_one_slot_stays(void) {
                                          THE_LIBRARY};
     static const held script[] = {ON(CLICK, DELETE), WAIT(1), ON(CLICK, DELETE)};
     const char *const shows[] = {
-        in_frame(1, written("slot 1 of 2", 890, 130, 16, TEXT)),
-        in_frame(3, written("slot 1 of 1", 890, 130, 16, TEXT)),
+        in_frame(1, written("slot 1 of 2", 890, 126, 16, TEXT)),
+        in_frame(3, written("slot 1 of 1", 890, 126, 16, TEXT)),
         in_frame(3, written("Delete", 1144, 570, 16, MUTED)),
         in_frame(5, written("A palette has one slot at least.", 850, 654, 8, TEXT)),
-        in_frame(6, written("slot 1 of 1", 890, 130, 16, TEXT)),
+        in_frame(6, written("slot 1 of 1", 890, 126, 16, TEXT)),
     };
     const play how = {.frames = 6,
                       .script = script,
@@ -149,11 +149,11 @@ static void check_there_are_256_slots_at_most(void) {
     const file_change folder[] = {{.path = "palette.ludo", .text = nearly_full()}, THE_LIBRARY};
     static const held script[] = {ON(CLICK, ADD), ON(CLICK, ADD), WAIT(1), ON(CLICK, INSERT)};
     const char *const shows[] = {
-        in_frame(2, written("slot 256 of 256", 890, 130, 16, TEXT)),
+        in_frame(2, written("slot 256 of 256", 890, 126, 16, TEXT)),
         in_frame(3, written("Add", 922, 570, 16, MUTED)),
         in_frame(3, written("Insert", 1021, 570, 16, MUTED)),
         in_frame(4, written("A palette has 256 slots at most.", 850, 654, 8, TEXT)),
-        in_frame(7, written("slot 256 of 256", 890, 130, 16, TEXT)),
+        in_frame(7, written("slot 256 of 256", 890, 126, 16, TEXT)),
     };
     const play how = {.frames = 7,
                       .script = script,
@@ -284,8 +284,8 @@ static void check_a_slot_is_dragged(void) {
         in_frame(2, outlined(175, 136, 122, 504, 5, ACCENT)),
         in_frame(2, outlined(42, 136, 121, 504, 3, SELECTION)),
         in_frame(3, outlined(309, 136, 121, 504, 5, ACCENT)),
-        in_frame(3, written("slot 1 of 3", 890, 130, 16, TEXT)),
-        in_frame(4, written("slot 3 of 3", 890, 130, 16, TEXT)),
+        in_frame(3, written("slot 1 of 3", 890, 126, 16, TEXT)),
+        in_frame(4, written("slot 3 of 3", 890, 126, 16, TEXT)),
         in_frame(4, written("sky", 890, 150, 8, TEXT)),
         in_frame(4, written("sky", 309, 644, 8, DIM)),
     };
@@ -313,7 +313,7 @@ static void check_a_drag_can_come_to_nothing(void) {
         ON(POINT, SECOND),
         WAIT(1),
     };
-    const char *const shows[] = {in_frame(13, written("slot 1 of 3", 890, 130, 16, TEXT))};
+    const char *const shows[] = {in_frame(13, written("slot 1 of 3", 890, 126, 16, TEXT))};
     const play how = {.frames = 14,
                       .script = script,
                       .script_count = COUNT(script),
@@ -332,12 +332,12 @@ static void check_keys_move_a_slot(void) {
     static const held script[] = {KEYS(alt_left),  KEYS(right_alone), KEYS(alt_right),
                                   KEYS(alt_right), KEYS(alt_right),   KEYS(undo)};
     const char *const shows[] = {
-        in_frame(4, written("slot 1 of 3", 890, 130, 16, TEXT)),
-        in_frame(5, written("slot 2 of 3", 890, 130, 16, TEXT)),
+        in_frame(4, written("slot 1 of 3", 890, 126, 16, TEXT)),
+        in_frame(5, written("slot 2 of 3", 890, 126, 16, TEXT)),
         in_frame(5, written("sky", 890, 150, 8, TEXT)),
-        in_frame(7, written("slot 3 of 3", 890, 130, 16, TEXT)),
-        in_frame(10, written("slot 3 of 3", 890, 130, 16, TEXT)),
-        in_frame(11, written("slot 2 of 3", 890, 130, 16, TEXT)),
+        in_frame(7, written("slot 3 of 3", 890, 126, 16, TEXT)),
+        in_frame(10, written("slot 3 of 3", 890, 126, 16, TEXT)),
+        in_frame(11, written("slot 2 of 3", 890, 126, 16, TEXT)),
     };
     play how = {.frames = 10,
                 .script = script,
@@ -360,12 +360,12 @@ static void check_keys_move_a_slot_by_a_row(void) {
     static const held script[] = {KEYS(alt_up), KEYS(alt_down), KEYS(alt_down), KEYS(alt_down),
                                   KEYS(alt_up)};
     const char *const shows[] = {
-        in_frame(2, written("slot 1 of 10", 890, 130, 16, TEXT)),
-        in_frame(3, written("slot 5 of 10", 890, 130, 16, TEXT)),
+        in_frame(2, written("slot 1 of 10", 890, 126, 16, TEXT)),
+        in_frame(3, written("slot 5 of 10", 890, 126, 16, TEXT)),
         in_frame(3, written("black", 890, 150, 8, TEXT)),
-        in_frame(5, written("slot 9 of 10", 890, 130, 16, TEXT)),
-        in_frame(7, written("slot 9 of 10", 890, 130, 16, TEXT)),
-        in_frame(9, written("slot 5 of 10", 890, 130, 16, TEXT)),
+        in_frame(5, written("slot 9 of 10", 890, 126, 16, TEXT)),
+        in_frame(7, written("slot 9 of 10", 890, 126, 16, TEXT)),
+        in_frame(9, written("slot 5 of 10", 890, 126, 16, TEXT)),
     };
     const play how = {.frames = 9,
                       .script = script,
@@ -395,7 +395,7 @@ static void check_a_read_only_list_stays(void) {
         const char *const shows[] = {
             in_frame(tries[i].says,
                      written("palette.ludo is read-only. Nothing can be", 850, 654, 8, TEXT)),
-            in_frame(4, written("slot 1 of 3", 890, 130, 16, TEXT)),
+            in_frame(4, written("slot 1 of 3", 890, 126, 16, TEXT)),
             in_frame(4, written("Insert", 1021, 570, 16, MUTED)),
         };
         const play how = {.frames = 4,
@@ -410,7 +410,7 @@ static void check_a_read_only_list_stays(void) {
     }
     /* Looking at a slot is no try. */
     static const held click[] = {ON(CLICK, SECOND)};
-    const char *const shows[] = {in_frame(2, written("slot 2 of 3", 890, 130, 16, TEXT))};
+    const char *const shows[] = {in_frame(2, written("slot 2 of 3", 890, 126, 16, TEXT))};
     const play how = {.frames = 3,
                       .script = click,
                       .script_count = COUNT(click),

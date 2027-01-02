@@ -45,7 +45,7 @@ static void check_an_edit_shows_within_a_second(void) {
     const char *const shows[] = {
         in_frame(61, DARK_BLUE_IS(ORANGE)),
         in_frame(121, DARK_BLUE_IS(GREEN)),
-        in_frame(121, written("slot 2 of 10", 890, 130, 16, TEXT)),
+        in_frame(121, written("slot 2 of 10", 890, 126, 16, TEXT)),
         in_frame(121, READ_AGAIN),
         in_frame(121, SAID_BELOW("was read again.")),
         in_frame(132, DARK_BLUE_IS(GREEN)), /* there is nothing to undo */
@@ -156,7 +156,7 @@ static void check_an_edit_in_the_middle_of_a_dials_drag(void) {
         in_frame(61, DARK_BLUE_IS(GREEN)),
         in_frame(61, DROPPED_BELOW),
         in_frame(61, "release_pointer_lock"),
-        in_frame(61, written("slot 2 of 10", 890, 130, 16, TEXT)),
+        in_frame(61, written("slot 2 of 10", 890, 126, 16, TEXT)),
         in_frame(61, written("R", 926, 446, 16, 0xe84848)),
         in_frame(63, DARK_BLUE_IS(GREEN)),
         in_frame(66, DARK_BLUE_IS(0x33aa55)),
@@ -184,7 +184,7 @@ static void check_an_edit_in_the_middle_of_a_slots_drag(void) {
         in_frame(61, DARK_BLUE_IS(GREEN)),
         in_frame(61, DROPPED_BELOW),
         in_frame(64, DARK_BLUE_IS(GREEN)),
-        in_frame(64, written("slot 2 of 10", 890, 130, 16, TEXT)),
+        in_frame(64, written("slot 2 of 10", 890, 126, 16, TEXT)),
     };
     const play how = {.frames = 64,
                       .script = script,

@@ -74,7 +74,7 @@ static void check_a_pixel_is_picked_while_a_number_is_typed(void) {
                                   ON(CLICK, EAR),  TYPE("34"),      KEYS(enter)};
     const char *const shows[] = {
         in_frame(5, NUMBER_IS_OPEN),
-        in_frame(6, written("slot 2 of 10", 890, 130, 16, TEXT)),
+        in_frame(6, written("slot 2 of 10", 890, 126, 16, TEXT)),
     };
     const play how =
         tab_play(script, COUNT(script), 10, folder, COUNT(folder), shows, COUNT(shows));
@@ -105,8 +105,8 @@ static void check_a_slots_drag_is_heard_by_nothing_else(void) {
         WAIT(1),
     };
     const char *const shows[] = {
-        in_frame(7, written("slot 1 of 10", 890, 130, 16, TEXT)),
-        in_frame(9, written("slot 1 of 10", 890, 130, 16, TEXT)),
+        in_frame(7, written("slot 1 of 10", 890, 126, 16, TEXT)),
+        in_frame(9, written("slot 1 of 10", 890, 126, 16, TEXT)),
         in_frame(9, written("sprite 1", 666, 307, 16, TEXT)),
     };
     const play how = tab_play(script, COUNT(script), 9, folder, COUNT(folder), shows, COUNT(shows));
@@ -126,7 +126,7 @@ static void check_a_dials_drag_is_heard_by_nothing_else(void) {
     const char *const shows[] = {
         in_frame(6, filled(175, 136, 122, 150, 0x502b53)),
         in_frame(7, filled(175, 136, 122, 150, 0x832b53)),
-        in_frame(10, written("slot 2 of 10", 890, 130, 16, TEXT)),
+        in_frame(10, written("slot 2 of 10", 890, 126, 16, TEXT)),
     };
     play how = tab_play(script, COUNT(script), 6, folder, COUNT(folder), shows, 1);
     LUDO_CHECK(plays(&how));
@@ -161,8 +161,8 @@ static void check_a_hue_goes_with_its_slot(void) {
     static const held script[] = {TURN_WHITE,    KEYS(alt_right), KEYS(undo), ON(CLICK, NAME),
                                   TYPE("cloud"), KEYS(enter),     KEYS(undo)};
     const char *const shows[] = {
-        in_frame(1, hue_is("240")),  in_frame(3, written("slot 2 of 2", 890, 130, 16, TEXT)),
-        in_frame(3, hue_is("240")),  in_frame(5, written("slot 1 of 2", 890, 130, 16, TEXT)),
+        in_frame(1, hue_is("240")),  in_frame(3, written("slot 2 of 2", 890, 126, 16, TEXT)),
+        in_frame(3, hue_is("240")),  in_frame(5, written("slot 1 of 2", 890, 126, 16, TEXT)),
         in_frame(5, hue_is("240")),  in_frame(10, SELECTED("cloud")),
         in_frame(10, hue_is("240")), in_frame(12, SELECTED("sky")),
         in_frame(12, hue_is("240")),
