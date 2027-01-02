@@ -144,7 +144,7 @@ end
 -- a, b and c, with the colours 1, 2 and 3. Each has been painted.
 fn make_named(d: !palette_document.Document, h: !palette_document.History, count: usize)
   p: !palette.Palette = {}
-  names: [3]string = { "a", "b", "c" }
+  names: [7]string = { "a", "b", "c", "d", "e", "f", "g" }
   p!.count = count
   for i in 0..<p.count do
     p!.slots[i].name.append(names[i])
@@ -230,6 +230,56 @@ fn a_slot_is_renamed(d: !palette_document.Document, h: !palette_document.History
   $.assert(undo(d!, h!) and is_as_made(d), "which is a step")
 end
 
+-- The colours are worked out apart from the tools, from OKLab's published numbers.
+fn a_ramp_goes_between_two_slots(d: !palette_document.Document, h: !palette_document.History)
+  UP:   [5]u32 = { 0x7e2553, 0x9f5959, 0xc08957, 0xe0ba4c, 0xffec27 }
+  GREY: [5]u32 = { 0x000000, 0x222222, 0x636363, 0xaeaeae, 0xffffff }
+  $.assert(makes_ramp(d!, h!, 1, 5, UP), "evenly spaced")
+  $.assert(makes_ramp(d!, h!, 5, 1, UP), "and the same from the other end")
+  $.assert(makes_ramp(d!, h!, 1, 5, GREY), "from black to white it is greys of even lightness")
+end
+
+-- From the slot `from`, which is selected, to `to`, in a palette of seven whose slots 1 and 5 have the
+-- first colour and the last. All others are 7 at first.
+fn makes_ramp(d: !palette_document.Document, h: !palette_document.History, from: usize, to: usize,
+              wanted: [5]u32) -> bool
+  make_named(d!, h!, 7)
+  for i in 0..<7 as usize do
+    d!.palette.slots[i].colour = 7
+  end
+  d!.palette.slots[1].colour = wanted[0]
+  d!.palette.slots[5].colour = wanted[4]
+  d!.selected = from
+  before := d.palette
+  palette_document.make_ramp(d!, to)
+  end_frame(d!, h!)
+  $.assert(d.selected == from and d.is_unsaved, "the selected slot stays so, and the ramp is to be saved")
+  $.assert(colour(d, 0) == 7 and colour(d, 6) == 7, "what is outside stays")
+  for i in 0..<wanted.len do
+    return false if colour(d, 1 + i) != wanted[i]
+  end
+  names_and_painted_stay: !palette.Palette = d.palette
+  for i in 2 as usize..<5 do
+    names_and_painted_stay!.slots[i].colour = 7
+  end
+  $.assert(palette.is_same_palette(names_and_painted_stay, before), "and so do names and painted colours")
+  d!.is_unsaved = false
+  palette_document.make_ramp(d!, to)
+  end_frame(d!, h!)
+  $.assert(not d.is_unsaved, "again it changes nothing")
+  $.assert(undo(d!, h!) and palette.is_same_palette(d.palette, before) and not undo(d!, h!), "it is one step")
+  true
+end
+
+fn a_ramp_needs_a_slot_between(d: !palette_document.Document, h: !palette_document.History)
+  make_named(d!, h!, 3)
+  for to in 0..<2 as usize do
+    palette_document.make_ramp(d!, to)
+    end_frame(d!, h!)
+    $.assert(is_as_made(d) and not d.is_unsaved, "nothing is between a slot and itself, or its neighbour")
+  end
+end
+
 persist document: !palette_document.Document = {}
 persist history:  !palette_document.History = {}
 
@@ -246,5 +296,7 @@ a_slot_is_deleted(document!, history!)
 a_palette_is_full(document!, history!)
 a_slot_is_moved(document!, history!)
 a_slot_is_renamed(document!, history!)
+a_ramp_goes_between_two_slots(document!, history!)
+a_ramp_needs_a_slot_between(document!, history!)
 
 $.print("a palette's history is as it should be")

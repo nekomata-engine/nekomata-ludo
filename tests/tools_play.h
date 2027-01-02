@@ -41,6 +41,13 @@ bool tools_begin(int argc, char **argv);
     }
 /* Two entries, and two frames: the press and the release. */
 #define CLICK(x, y) PRESS(x, y), POINT(x, y)
+/* The same, with keys held at the press. */
+#define CLICK_WITH(list, x, y)                                                                     \
+    {.frames = 1,                                                                                  \
+     .keys = (list),                                                                               \
+     .key_count = COUNT(list),                                                                     \
+     .pointer = {AT(x, y), .down = 1u << LUDO_POINTER_LEFT}},                                      \
+        POINT(x, y)
 /* `list` is an array of ludo_key, held together for a frame and then let go. */
 #define KEYS(list) {.frames = 1, .keys = (list), .key_count = COUNT(list)}, WAIT(1)
 #define TYPE(words) {.frames = 1, .text = (words)}

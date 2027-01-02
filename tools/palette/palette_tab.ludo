@@ -11,6 +11,7 @@ use "./palette_editor.ludo"
 use "./palette_hex.ludo"
 use "./palette_layout.ludo"
 use "./palette_name.ludo"
+use "./palette_ramp.ludo"
 use "./palette_slots.ludo"
 use "./preview.ludo"
 
@@ -27,7 +28,9 @@ pub fn hear(open: !editors.Editors, w: !controls.Window)
   preview.hear(open!, w!)
   hear_shortcuts(open!) if not w.is_typing
   if i := slot_under(open.palette.document.palette.count, w) then
-    if w.pressed then
+    if w.pressed and keys.is_shift_down() then
+      palette_ramp.make(open!, i) if not open.palette.document.is_changing
+    elseif w.pressed then
       open!.palette.document.selected = i
       palette_slots.begin_drag(open!)
     end

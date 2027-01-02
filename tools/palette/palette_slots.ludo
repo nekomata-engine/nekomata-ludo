@@ -123,5 +123,6 @@ pub fn draw(e: palette_editor.PaletteEditor, w: controls.Window, screen: !Target
   controls.draw_button(screen!, w, ADD, "Add", { is_off = is_fixed or is_full(e) })
   controls.draw_button(screen!, w, INSERT, "Insert", { is_off = is_fixed or is_full(e) })
   controls.draw_button(screen!, w, DELETE, "Delete", { is_off = is_fixed or has_one(e) })
-  controls.write(screen!, "drag or Alt+arrows: move    Ctrl+Z: undo", HINT.x, HINT.y, controls.SMALL, theme.text_dim())
+  controls.write(screen!, "drag or Alt+arrows: move    Shift+click: colour ramp to there    Ctrl+Z: undo", HINT.x, HINT.y,
+                 controls.SMALL, theme.text_dim())
 end
