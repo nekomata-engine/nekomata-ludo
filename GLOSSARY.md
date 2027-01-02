@@ -39,5 +39,8 @@ How bright a colour looks, from 0 for black to 100 for white. Pure yellow has 97
 have the value 100. Its dial says *light*.
 _Avoid_: brightness, value (that is the V of HSV)
 
+**Greyscale**:
+The view of the swatches in which each is the grey of its lightness. It changes no colour of the palette.
+
 **Read-only file**:
 A file that the tools show and never write, because it has something in it that they do not understand.
