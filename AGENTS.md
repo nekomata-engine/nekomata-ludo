@@ -7,6 +7,8 @@ ludo at the same time.
   longer parts. A game copies this folder, so it uses nothing outside it.
 - `libs/anim/`: the library that plays animations, which uses no other. `anim.ludo` declares all that a game
   may name, `playback.ludo` has the functions that take the time, and `player.ludo` the player on top of them.
+  `frame_at`, `starts_between` and `round_ms` are for the Animation tab alone, and stay here so that it plays what
+  a game plays.
 - `examples/animation/`: a game that shows `anim`. Its `libs/` has copies: `make copies` after a change to a
   library.
 - `libs/precise/`: ludo's own library for maths, which the tools use. It is a copy: change it in ludo.
@@ -32,8 +34,8 @@ ludo at the same time.
   `animation_block_commands.ludo` the changes of one animation frame, `animation_cells.ludo` the sprite sheet, whose
   place and zoom `sheet_view.ludo` has, and `animation_text.ludo`.
   `animation_sheet.ludo` reads and recolours the sheet for all of them, and `animation_add_frames.ludo` is the command
-  that a click on a cell gives. What has to stay inside its panel is drawn into an image as large as the panel, as
-  `animation_cells.ludo` does: ludo cannot clip.
+  that a click on a cell gives. ludo cannot clip. So the sheet, which is moved and zoomed in its panel, is drawn into an
+  image as large as the panel. The blocks are boxes and words, and `animation_blocks.ludo` cuts each or leaves it out.
   `timeline.ludo` has the maths of the time axis.
   `tools/scan.ludo` reads the words and numbers of a file's source for both editors, and `tools/names.ludo` says
   what can be a name. `tools/art.ludo` finds the game's PNGs and hears of their changes, and
