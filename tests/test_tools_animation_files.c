@@ -6,8 +6,6 @@
 static const ludo_key page_up[] = {LUDO_KEY_PAGE_UP};
 static const ludo_key page_down[] = {LUDO_KEY_PAGE_DOWN};
 
-#define SPRITES PNG("sprites.png", FOUR_SPRITES)
-
 /* A file with one animation of one frame. */
 #define ONE(name)                                                                                  \
     "use \"anim\"\n"                                                                               \
@@ -15,10 +13,6 @@ static const ludo_key page_down[] = {LUDO_KEY_PAGE_DOWN};
     "\", first = 0, count = 1 } }\n"                                                               \
     "pub const FRAMES: [1]anim.AnimationFrame = { { sprite = 3, ms = 1000 } }\n"
 
-#define INTRO(words) written(words, 30, 99, 16, DIM)
-/* In the list, from 0. */
-#define OPEN_IS(name, i) written(name, 40, 134 + 24 * (float)(i), 16, TEXT)
-#define LISTED(name, i) written(name, 40, 134 + 24 * (float)(i), 16, DIM)
 /* A line of the text, from 0. */
 #define LINE_IS(words, i) written(words, 711, 475 + 10 * (float)(i), 8, DIM)
 
@@ -62,6 +56,24 @@ static void check_a_file_is_opened(void) {
     LUDO_CHECK(never_does("tools.ludo", how, "text='old"));
     LUDO_CHECK(never_does("tools.ludo", how, "text='notes"));
     LUDO_CHECK(left_behind.writes == 0);
+}
+
+/* A click on the open file, and a page with no other file, go nowhere: what was done can still be
+   undone. */
+static void check_the_open_file_is_not_opened_again(void) {
+    const file_change folder[] = {CAT, THE_ANIM_LIBRARY, SPRITES};
+    static const held script[] = {OPEN_ANIMATION,        CLICK(263, 315) /* the mode of walk, 4 */,
+                                  CLICK(100, 138),       KEYS(page_down) /* 7 */,
+                                  KEYS(page_up) /* 9 */, KEYS(undo) /* 11 */};
+    const char *const shows[] = {
+        in_frame(4, written("once", 247, 311, 8, TEXT)),
+        in_frame(6, UNDO_IS(TEXT)),
+        in_frame(8, UNDO_IS(TEXT)),
+        in_frame(10, UNDO_IS(TEXT)),
+        in_frame(11, written("loop", 247, 311, 8, TEXT)),
+    };
+    LUDO_CHECK(tab_plays(script, COUNT(script), 12, folder, COUNT(folder), shows, COUNT(shows)));
+    LUDO_CHECK(left_behind.writes == 2);
 }
 
 /* A name that has no room in large letters is in small ones, in the list and in every other place.
@@ -311,6 +323,7 @@ int main(int argc, char **argv) {
         return 2;
     }
     check_a_file_is_opened();
+    check_the_open_file_is_not_opened_again();
     check_long_names();
     check_a_long_list();
     check_the_text_is_scrolled();

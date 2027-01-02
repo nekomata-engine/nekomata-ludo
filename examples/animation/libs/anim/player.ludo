@@ -74,7 +74,10 @@ fn pass(p: !anim.Player, event: string, times: usize)
       return
     end
   end
-  $.assert(p.passed_count < anim.MOST_EVENTS, "anim.update: it passes more than 16 different events")
+  if p.passed_count == anim.MOST_EVENTS then
+    room: ![128]u8 = { [_] = 0 }
+    $.panic(format(room!, "anim.update: it passes more than {} different animation events", anim.MOST_EVENTS))
+  end
   p!.passed[p.passed_count] = { event = event, times = times }
   p!.passed_count = p.passed_count + 1
 end

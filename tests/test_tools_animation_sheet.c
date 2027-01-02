@@ -7,7 +7,6 @@
 
 /* It is 64 by 16. At the first zoom, 4, it is in the middle of its panel: from 337, 537 on, with
    cells of 64 by 64. */
-#define SPRITES PNG("sprites.png", FOUR_SPRITES)
 /* The middle of each of its cells, and places on the canvas. */
 #define CELL(i) 369 + 64 * ((i) - 1), 569
 /* A place in the sheet's panel, from the panel's corner. */
@@ -289,8 +288,10 @@ static void check_what_adds_nothing_is_told(void) {
          .text = "use \"anim\"\npub const ANIMATIONS: [0]anim.Animation = {}\n"
                  "pub const FRAMES: [0]anim.AnimationFrame = {}\n"}};
     const char *const no_animation[] = {
-        in_frame(3, SAID("This file has no animation to add frames to."))};
-    LUDO_CHECK(tab_plays(script, COUNT(script), 6, none, COUNT(none), no_animation, 1));
+        in_frame(3, SAID("This file has no animation to add animation")),
+        in_frame(3, SAID_BELOW("frames to."))};
+    LUDO_CHECK(
+        tab_plays(script, COUNT(script), 6, none, COUNT(none), no_animation, COUNT(no_animation)));
     LUDO_CHECK(left_behind.writes == 0);
 
     static const file_change strange[] = {

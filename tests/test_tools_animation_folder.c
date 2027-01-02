@@ -5,7 +5,6 @@
 
 #include <string.h>
 
-#define SPRITES PNG("sprites.png", FOUR_SPRITES)
 #define CAT_BY(name) {.path = "animations/" name ".ludo", .text = cat()}
 
 static const ludo_key escape[] = {LUDO_KEY_ESCAPE};
@@ -25,11 +24,6 @@ static const ludo_key backspace[] = {LUDO_KEY_BACKSPACE};
 #define DELETE_IS(words, x, colour) written(words, x, 644, 16, colour)
 #define ASKS DELETE_IS("Delete?", 69, DANGER)
 #define RESTS DELETE_IS("Delete", 77, DANGER)
-
-#define INTRO(words) written(words, 30, 99, 16, DIM)
-#define OPEN_IS(name, i) written(name, 40, 134 + 24 * (float)(i), 16, TEXT)
-#define LISTED(name, i) written(name, 40, 134 + 24 * (float)(i), 16, DIM)
-#define UNDO_IS(colour) written("Undo", 750, 135, 16, colour)
 
 #define AT_PATH(name) "\tpath='animations/" name ".ludo'"
 #define DELETES(name) "delete_file\tfolder=1" AT_PATH(name)
@@ -101,6 +95,56 @@ static void check_a_change_is_saved_before_a_new_file(void) {
     const char *const shows[] = {in_frame(10, WRITES("cat")), in_frame(12, WRITES("anim_1")),
                                  in_frame(12, UNDO_IS(MUTED))};
     PLAYS(script, 13, folder, shows);
+}
+
+/* A change that the disk refused is written again before another file opens. */
+static void check_a_refused_change_is_saved_before_another_file(void) {
+    const file_change folder[] = {
+        CAT,         THE_ANIM_LIBRARY, SPRITES, CAT_BY("dog"), {.failing_writes = LUDO_FILE_FAILED},
+        {.frame = 7}};
+    static const held script[] = {OPEN_ANIMATION, ON(CLICK, MODE(1)) /* 4 */, WAIT(4),
+                                  KEYS(page_down) /* 9 */};
+    static const held makes[] = {OPEN_ANIMATION, ON(CLICK, MODE(1)) /* 4 */, WAIT(4),
+                                 ON(CLICK, NEW_FILE) /* 10 */};
+    const char *const shows[] = {
+        in_frame(5, NOT_SAVED),
+        in_frame(9, WRITES("cat")),
+        in_frame(9, OPEN_IS("dog", 1)),
+    };
+    PLAYS(script, 11, folder, shows);
+    LUDO_CHECK(strcmp(left_behind.animation,
+                      cat_with("\"walk\", first", "\"walk\", mode = anim.Mode.once, first")) == 0);
+    LUDO_CHECK(left_behind.writes == 2);
+    NEVER(script, 11, folder, shows, in_frame(10, NOT_SAVED));
+    const char *const first[] = {in_frame(10, WRITES("cat")), in_frame(10, WRITES("anim_1"))};
+    PLAYS(makes, 11, folder, first);
+    LUDO_CHECK(left_behind.writes == 3);
+}
+
+/* Where it is refused again, the file stays open with the change and its undo. Going to the
+   Palette tab and back drops nothing either. */
+static void check_a_refused_change_keeps_its_file_open(void) {
+    const file_change folder[] = {
+        CAT, THE_ANIM_LIBRARY, SPRITES, CAT_BY("dog"), {.failing_writes = LUDO_FILE_FAILED}};
+    static const held script[] = {OPEN_ANIMATION,
+                                  ON(CLICK, MODE(1)) /* 4 */,
+                                  KEYS(page_down) /* 5 */,
+                                  CLICK(100, 160) /* 8 */,
+                                  ON(CLICK, NEW_FILE) /* 10 */,
+                                  CLICK(100, 40) /* 12: the palette */,
+                                  OPEN_ANIMATION /* 14 */,
+                                  WAIT(1)};
+#define STAYS(frame)                                                                               \
+    in_frame(frame, OPEN_IS("cat", 0)), in_frame(frame, NOT_SAVED),                                \
+        in_frame(frame, UNDO_IS(TEXT)), in_frame(frame, written("once", 247, 311, 8, TEXT))
+#define TOLD(frame)                                                                                \
+    in_frame(frame, SAID("animations/cat.ludo could not be saved, so it")),                        \
+        in_frame(frame, SAID_BELOW("stays open."))
+    const char *const shows[] = {STAYS(5),  TOLD(5),  STAYS(8), TOLD(8),
+                                 STAYS(10), TOLD(10), STAYS(15)};
+    PLAYS(script, 16, folder, shows);
+    LUDO_CHECK(left_behind.writes == 4);
+    NEVER(script, 16, folder, shows, WRITES("anim_1"));
 }
 
 static void check_a_file_that_cannot_be_made(void) {
@@ -341,6 +385,16 @@ static void check_the_question_ends(void) {
     NEVER(goes, 9, folder, another, "delete_file");
 }
 
+/* It does not wait while another tab is shown. */
+static void check_the_question_ends_with_the_tab(void) {
+    const file_change folder[] = {CAT, THE_ANIM_LIBRARY, SPRITES};
+    static const held script[] = {OPEN_ANIMATION, ON(CLICK, DELETE) /* 4 */, CLICK(100, 40),
+                                  OPEN_ANIMATION /* 8 */, ON(CLICK, DELETE) /* 10 */};
+    const char *const shows[] = {in_frame(4, ASKS), in_frame(8, RESTS), in_frame(10, ASKS)};
+    PLAYS(script, 11, folder, shows);
+    NEVER(script, 11, folder, shows, "delete_file");
+}
+
 static void check_a_deletion_that_fails(void) {
     const file_change folder[] = {
         CAT, THE_ANIM_LIBRARY, SPRITES, CAT_BY("dog"), {.failing_deletes = LUDO_FILE_FAILED}};
@@ -396,6 +450,8 @@ int main(int argc, char **argv) {
     check_a_file_is_made();
     check_the_next_free_name_is_taken();
     check_a_change_is_saved_before_a_new_file();
+    check_a_refused_change_is_saved_before_another_file();
+    check_a_refused_change_keeps_its_file_open();
     check_a_file_that_cannot_be_made();
     check_the_list_is_full();
     check_a_rename_keeps_the_history();
@@ -407,6 +463,7 @@ int main(int argc, char **argv) {
     check_long_names();
     check_a_file_is_deleted();
     check_the_question_ends();
+    check_the_question_ends_with_the_tab();
     check_a_deletion_that_fails();
     check_an_edit_just_before_a_deletion_wins();
     check_a_read_only_file();

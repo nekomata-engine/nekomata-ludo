@@ -2,7 +2,7 @@
 -- to another place. A second press soon after opens the name of its animation event. Delete takes the selected
 -- one away.
 --
--- A drag is one change of the document, from the press on. So its frames are one step of undo, and it is saved when it
+-- A drag is one change of the document, from the press on. So all of it is one step of undo, and it is saved when it
 -- ends.
 
 use "../editors.ludo"
@@ -16,7 +16,7 @@ use "./animation_layout.ludo"
 use "./animation_rows.ludo"
 use "./timeline.ludo"
 
-const TWICE: u32 = 24 -- frames, 0.4 seconds: a second press before they passed is a double click
+const TWICE: u32 = 24 -- turns of the tools, 0.4 seconds: a second press before they passed is a double click
 
 pub type Kind = enum
   nothing
@@ -27,11 +27,11 @@ end
 pub type Drag = struct
   kind:    Kind = Kind.nothing
   number:  usize = 0 -- the animation
-  place:   usize = 0 -- its frame that was pressed, from 0
+  place:   usize = 0 -- its animation frame that was pressed, from 0
   from_ms: u32 = 0 -- its time at the press
   from_x:  f32 = 0.0 -- where that was
-  last:    $.vec2 = $.vec2(0.0, 0.0) -- where the pointer was in the last frame of it
-  turns:   u32 = 0 -- a press on the same block is the second of a double click for so many frames
+  last:    $.vec2 = $.vec2(0.0, 0.0) -- where the pointer was when the drag was last heard
+  turns:   u32 = 0 -- a press on the same block is the second of a double click for so many turns of the tools
 end
 
 -- To be called once the press has selected the row.

@@ -1,6 +1,6 @@
 -- What the Animation tab does in each frame beside its input and its drawing, while it is shown. tools.ludo makes these
 -- calls: `look` once a second and where it is needed at once, then the tab's input, `keep_history` where there is
--- something to keep, and `finish`.
+-- something to keep, and `finish`. `leave` is for the frame in which another tab is chosen.
 
 use "../editors.ludo"
 use "./animation_band.ludo"
@@ -10,10 +10,6 @@ use "./animation_file_actions.ludo"
 use "./animation_rows.ludo"
 use "./animation_sheet.ludo"
 use "./animation_text.ludo"
-
-pub fn needs_look(open: editors.Editors) -> bool
-  animation_editor.needs_look(open.animation)
-end
 
 pub fn look(open: !editors.Editors, folder: $.storage.Folder)
   animation_editor.look(open!.animation, folder, open!.message)
@@ -28,6 +24,11 @@ pub fn keep_history(open: !editors.Editors, history: !animation_document.History
   end
 end
 
+-- The tab does not hear the time while another is shown, so the question whether to delete a file ends here.
+pub fn leave(open: !editors.Editors)
+  open!.animation.file_actions.asking = 0
+end
+
 -- After all input, and after everything that can change the palette. What is open is saved before another file opens, and
 -- before it gets another name.
 pub fn finish(open: !editors.Editors, folder: $.storage.Folder)
@@ -37,7 +38,7 @@ pub fn finish(open: !editors.Editors, folder: $.storage.Folder)
     open!.animation.wanted = none
     animation_editor.open_file_at(open!.animation, i) if i < open.animation.files.count
   end
-  look(open!, folder) if needs_look(open) -- the input has gone to another file, or to this tab for the first time
+  look(open!, folder) if animation_editor.needs_look(open.animation) -- the input has gone to another file, or to this tab for the first time
   path := open.animation.file.path
   animation_text.follow(open!.animation.text, folder, path.view())
   animation_sheet.recolour(open!)

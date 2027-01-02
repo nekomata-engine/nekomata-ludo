@@ -34,13 +34,13 @@ pub fn animation(
   a := animations[number]
   if a.count > frames.len or a.first > frames.len - a.count then
     room: ![256]u8 = { [_] = 0 }
-    $.panic(format(room!, "anim.{}: \"{}\" has {} frames from {}, and the list has only {}", caller, a.name,
+    $.panic(format(room!, "anim.{}: \"{}\" has {} animation frames from {}, and the list has only {}", caller, a.name,
       a.count, a.first, frames.len))
   end
   for i in a.first..<a.first + a.count do
     if frames[i].ms == 0 then
       room: ![256]u8 = { [_] = 0 }
-      $.panic(format(room!, "anim.{}: frame {} of \"{}\" lasts no time", caller, i - a.first, a.name))
+      $.panic(format(room!, "anim.{}: animation frame {} of \"{}\" lasts no time", caller, i - a.first, a.name))
     end
   end
   a
@@ -182,7 +182,7 @@ pub fn starts_between(
   expect_finite(t1, "starts_between")
   if place < a.first or place - a.first >= a.count then
     room: ![256]u8 = { [_] = 0 }
-    $.panic(format(room!, "anim.starts_between: \"{}\" has no frame at {}", a.name, place))
+    $.panic(format(room!, "anim.starts_between: \"{}\" has no animation frame at {}", a.name, place))
   end
   return 0 unless s := span(a, frames, t0, t1, "starts_between")
   late_ms: u64 = 0

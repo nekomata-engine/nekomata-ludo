@@ -4,6 +4,7 @@
 use "../editors.ludo"
 use "../letters.ludo"
 use "../names.ludo"
+use "../open_file.ludo"
 use "../window/controls.ludo"
 use "../window/theme.ludo"
 use "./animation_editor.ludo"
@@ -125,12 +126,18 @@ pub fn hear(open: !editors.Editors, w: controls.Window)
   return if count == 0
   for i in 0..<shown(open.animation.files) do
     if controls.is_clicked(w, animation_layout.file(i)) then
-      open!.animation.wanted = open.animation.files.first + i
+      want(open!, open.animation.files.first + i)
       return
     end
   end
   return if not controls.is_hovered(w, animation_layout.LIST)
   open!.animation.files.first = controls.scrolled(open.animation.files.first, 1, last_first(open.animation.files))
+end
+
+-- The open file goes on as it is, with its undo.
+fn want(open: !editors.Editors, i: usize)
+  path := path_of(open.animation.files, i)
+  open!.animation.wanted = i if not open_file.is_at(open.animation.file, path.view())
 end
 
 -- Round the end.
@@ -139,9 +146,9 @@ pub fn hear_shortcuts(open: !editors.Editors)
   return if count == 0
   at := open.animation.files.at
   if $.input.key_pressed($.input.Key.page_up) then
-    open!.animation.wanted = (at + count - 1) % count
+    want(open!, (at + count - 1) % count)
   elseif $.input.key_pressed($.input.Key.page_down) then
-    open!.animation.wanted = (at + 1) % count
+    want(open!, (at + 1) % count)
   end
 end
 

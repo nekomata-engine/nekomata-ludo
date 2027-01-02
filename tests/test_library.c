@@ -261,9 +261,10 @@ static void check_the_mistakes(const char *folder) {
         {WITH_ANIM "_ = anim.sprite_at(A, F, 6, 0.0)\n",
          "anim.sprite_at: there is no animation 6, as there are 6 from 0", true},
         {WITH_ANIM "_ = anim.sprite_at(A, F, 2, 0.0)\n",
-         "anim.sprite_at: \\\"long\\\" has 3 frames from 1, and the list has only 3", true},
+         "anim.sprite_at: \\\"long\\\" has 3 animation frames from 1, and the list has only 3",
+         true},
         {WITH_ANIM "_ = anim.sprite_at(A, F, 3, 0.0)\n",
-         "anim.sprite_at: frame 0 of \\\"still\\\" lasts no time", true},
+         "anim.sprite_at: animation frame 0 of \\\"still\\\" lasts no time", true},
         {WITH_ANIM "_ = anim.sprite_at(A, F, 0, zero / zero)\n",
          "anim.sprite_at: the time is nan, which is no finite number", true},
         {WITH_ANIM "_ = anim.frame_at(A, F, 0, 1.0 / zero)\n",
@@ -277,9 +278,13 @@ static void check_the_mistakes(const char *folder) {
         {WITH_ANIM "_ = anim.events_between(A, F, 0, \"step\", 0.0, 2500.5)\n",
          "anim.events_between: the time has more than 10000 rounds of \\\"walk\\\"", true},
         {WITH_ANIM "_ = anim.starts_between(A, F, 1, 0, 0.0, 1.0)\n",
-         "anim.starts_between: \\\"hit\\\" has no frame at 0", true},
+         "anim.starts_between: \\\"hit\\\" has no animation frame at 0", true},
         {WITH_ANIM "_ = anim.starts_between(A, F, 1, 2, 0.0, 1.0)\n",
-         "anim.starts_between: \\\"hit\\\" has no frame at 2", true},
+         "anim.starts_between: \\\"hit\\\" has no animation frame at 2", true},
+        {WITH_ANIM "_ = anim.starts_between(A, F, 0, 0, zero / zero, 1.0)\n",
+         "anim.starts_between: the time is nan, which is no finite number", true},
+        {WITH_ANIM "_ = anim.starts_between(A, F, 0, 0, 0.0, 1.0 / zero)\n",
+         "anim.starts_between: the time is inf, which is no finite number", true},
         {WITH_PLAYER "p!.play(A, 6)\n", "anim.play: there is no animation 6, as there are 6 from 0",
          true},
         {WITH_PLAYER "p!.restart(A, 7)\n",
@@ -287,7 +292,7 @@ static void check_the_mistakes(const char *folder) {
         {WITH_PLAYER "p!.play(A, 5)\n", "anim.play: two animations are called \\\"twin\\\"", true},
         {WITH_PLAYER "p!.play(A, 2)\n"
                      "p!.update(A, F, 0.1)\n",
-         "anim.update: \\\"long\\\" has 3 frames from 1, and the list has only 3", true},
+         "anim.update: \\\"long\\\" has 3 animation frames from 1, and the list has only 3", true},
         {WITH_PLAYER "p!.play(A, 0)\n"
                      "p!.update(A, F, zero / zero)\n",
          "anim.update: the time is nan, which is no finite number", true},
@@ -296,7 +301,7 @@ static void check_the_mistakes(const char *folder) {
          "anim.update: the time has more than 10000 rounds of \\\"walk\\\"", true},
         {WITH_PLAYER "p!.play(A, 3)\n"
                      "_ = p.sprite(A, F)\n",
-         "anim.sprite: frame 0 of \\\"still\\\" lasts no time", true},
+         "anim.sprite: animation frame 0 of \\\"still\\\" lasts no time", true},
         {WITH_PLAYER "_ = p.done(A, F, 6)\n",
          "anim.done: there is no animation 6, as there are 6 from 0", true},
         {WITH_PLAYER "_ = p.playing(A, F, 6)\n",
@@ -312,7 +317,7 @@ static void check_the_mistakes(const char *folder) {
          "for i in 0..<names.len do f![i].event = names[i] end\n"
          "p!.play(a, 0)\np!.update(a, f, 0.016)\n$.print(\"sixteen\")\n"
          "p!.update(a, f, 0.017)\n",
-         "anim.update: it passes more than 16 different events", false},
+         "anim.update: it passes more than 16 different animation events", true},
     };
     char path[512];
     (void)snprintf(path, sizeof path, "%s/mistake.ludo", folder);

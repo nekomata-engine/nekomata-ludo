@@ -205,23 +205,18 @@ end
 
 -- Why no name of an animation or an event can begin with this, or nothing: no more letters could make it right.
 pub fn why_no_beginning(name: []u8) -> ?string
-  return "a name begins with a letter or _" if name.len > 0 and letters.is_digit(name[0])
   for byte in name do
-    return "a name has only small letters, digits and _" unless letters.is_letter(byte) or letters.is_digit(byte)
     return "a name has only small letters, digits and _" if byte >= 0x41 and byte <= 0x5a
   end
-  return "a name has 40 letters at most" if name.len > LONGEST_NAME
-  return none
+  return names.why_no_beginning(name)
 end
 
 -- Why neither an animation nor an event can have this name, or nothing.
 pub fn why_no_name(name: []u8) -> ?string
-  return "a name has a letter at least" if name.len == 0
   if reason := why_no_beginning(name) then
     return reason
   end
-  return "_ alone is no name" if letters.is_same(name, "_")
-  return none
+  return names.why_no_word(name)
 end
 
 -- The same for an animation alone. That another may have it is for `find` to say, and for an event's constant
@@ -260,7 +255,7 @@ pub fn why_no_new_event(a: Animations, place: usize, event: []u8) -> ?string
     return reason
   end
   for i in 0..<a.count do
-    return "an animation has the constant of this event" if has_constant_of(a.names[i].text.view(), event)
+    return "an animation has the constant of this animation event" if has_constant_of(a.names[i].text.view(), event)
   end
   return none if a.event_count < MOST_EVENTS
   if _it := find_event(a, event) then
@@ -268,9 +263,9 @@ pub fn why_no_new_event(a: Animations, place: usize, event: []u8) -> ?string
   end
   had := a.event_of[place]
   for i in 0..<a.frame_count do
-    return "the tools have room for 64 different events" if i != place and a.event_of[i] == had
+    return "the tools have room for 64 different animation events" if i != place and a.event_of[i] == had
   end
-  return "the tools have room for 64 different events" if had == NO_EVENT
+  return "the tools have room for 64 different animation events" if had == NO_EVENT
   return none
 end
 

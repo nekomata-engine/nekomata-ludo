@@ -6,9 +6,10 @@
 -- between two frames, and the frame.
 
 use "./tools/animation/animation_document.ludo"
-use "./tools/animation/animation_frame.ludo"
+use "./tools/animation/animation_editor.ludo"
 use "./tools/animation/animation_sheet.ludo"
 use "./tools/animation/animation_tab.ludo"
+use "./tools/animation/animation_turn.ludo"
 use "./tools/art.ludo"
 use "./tools/art_colours.ludo"
 use "./tools/editors.ludo"
@@ -29,10 +30,10 @@ extern storage settings -- what the tools remember, of all projects alike
 
 $.graphics.set_canvas($.graphics.Style.crisp)
 
-persist window:  !controls.Window = {}
-persist open:    !editors.Editors = { preview = preview.make(settings.read()), sheet = animation_sheet.make() }
-persist history: !palette_document.History = {}
-persist steps:   !animation_document.History = {} -- of the Animation tab
+persist window: !controls.Window = {}
+persist open:   !editors.Editors = { preview = preview.make(settings.read()), sheet = animation_sheet.make() }
+persist palette_steps:   !palette_document.History = {} -- what undo takes back
+persist animation_steps: !animation_document.History = {}
 persist pngs:    !art.Art = art.make()
 persist colours: !art_colours.ArtColours = {}
 persist frames:  !u32 = 0 -- since the folder was last looked at
@@ -48,8 +49,8 @@ frame(screen: !Target, scratch: !Scratch)
   frames! = (frames + 1) % LOOK_EVERY
   palette_editor.look(open!.palette, project, open!.message) if is_time_to_look
   art.look(pngs!, project) if is_time_to_look
-  if open.tab == editors.ANIMATION and (is_second or animation_frame.needs_look(open)) then
-    animation_frame.look(open!, project)
+  if open.tab == editors.ANIMATION and (is_second or animation_editor.needs_look(open.animation)) then
+    animation_turn.look(open!, project)
   end
   -- At most one PNG is read in a frame, and a large one is gone through in several, so that a folder full of
   -- them does not hold the window up.
@@ -58,20 +59,22 @@ frame(screen: !Target, scratch: !Scratch)
   end
   palette_frame.take_art(open!, colours.found, colours.changes != pngs.changes or colours.found.number == 0)
 
+  was := open.tab
   open!.tab = controls.choose_tab(window, editors.TABS, open.tab)
-  palette_frame.end_run(open!, history!) if palette_run.hear(open!.palette, window)
+  animation_turn.leave(open!) if was == editors.ANIMATION and open.tab != was
+  palette_frame.end_run(open!, palette_steps!) if palette_run.hear(open!.palette, window)
   palette_tab.hear(open!, window!) if open.tab == editors.PALETTE
   animation_tab.hear(open!, window!) if open.tab == editors.ANIMATION
   controls.keep_pointer(window)
-  palette_frame.keep_history(open!, history!) if palette_document.needs_history(open.palette.document)
+  palette_frame.keep_history(open!, palette_steps!) if palette_document.needs_history(open.palette.document)
   palette_frame.finish(open!, colours.found, project)
   preview.turn(open!.preview, pngs, project) if preview.needs_turn(open.preview, pngs.changes)
   preview_colours.recolour(open!)
   preview.keep(open!.preview, settings)
   if open.tab == editors.ANIMATION and animation_document.needs_history(open.animation.document) then
-    animation_frame.keep_history(open!, steps!)
+    animation_turn.keep_history(open!, animation_steps!)
   end
-  animation_frame.finish(open!, project) if open.tab == editors.ANIMATION
+  animation_turn.finish(open!, project) if open.tab == editors.ANIMATION
 
   controls.fill(screen!, { w = $.graphics.canvas_size.x, h = $.graphics.canvas_size.y }, theme.back())
   controls.draw_tabs(screen!, window, editors.TABS, open.tab)

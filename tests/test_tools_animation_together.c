@@ -5,7 +5,6 @@
 
 #include <string.h>
 
-#define SPRITES PNG("sprites.png", FOUR_SPRITES)
 /* The middle of a cell of the sheet, and the idle's first block. */
 #define CELL(i) 369 + 64 * ((i) - 1), 569
 #define BLOCK 500, 265

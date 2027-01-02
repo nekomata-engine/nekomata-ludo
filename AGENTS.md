@@ -7,6 +7,8 @@ ludo at the same time.
   longer parts. A game copies this folder, so it uses nothing outside it.
 - `libs/anim/`: the library that plays animations, which uses no other. `anim.ludo` declares all that a game
   may name, `playback.ludo` has the functions that take the time, and `player.ludo` the player on top of them.
+  `frame_at`, `starts_between` and `round_ms` are for the Animation tab alone, and stay here so that it plays what
+  a game plays.
 - `examples/animation/`: a game that shows `anim`. Its `libs/` has copies: `make copies` after a change to a
   library.
 - `libs/precise/`: ludo's own library for maths, which the tools use. It is a copy: change it in ludo.
@@ -22,7 +24,7 @@ ludo at the same time.
   it and tells the author. `tools/changes.ludo` has what undo keeps. Both know nothing of palettes.
   `tools/animation/` has the Animation tab: `animations.ludo` is an animation file in hand, `animation_file.ludo`
   reads and writes it, `animation_document.ludo` has it with what is selected and its undo, `animation_commands.ludo`
-  changes whole animations, `animation_editor.ludo` is what the tab has open and saves it, `animation_frame.ludo` has
+  changes whole animations, `animation_editor.ludo` is what the tab has open and saves it, `animation_turn.ludo` has
   the tab's turns in a frame, `animation_layout.ludo` says where everything is, `animation_tab.ludo` calls the parts,
   and each part has a file with its input and its drawing: `animation_files.ludo` the list, `animation_band.ludo` what
   plays, `animation_actions.ludo` the buttons that change whole animations, `animation_name.ludo` a name that is
@@ -32,8 +34,8 @@ ludo at the same time.
   `animation_block_commands.ludo` the changes of one animation frame, `animation_cells.ludo` the sprite sheet, whose
   place and zoom `sheet_view.ludo` has, and `animation_text.ludo`.
   `animation_sheet.ludo` reads and recolours the sheet for all of them, and `animation_add_frames.ludo` is the command
-  that a click on a cell gives. What has to stay inside its panel is drawn into an image as large as the panel, as
-  `animation_cells.ludo` does: ludo cannot clip.
+  that a click on a cell gives. ludo cannot clip. So the sheet, which is moved and zoomed in its panel, is drawn into an
+  image as large as the panel. The blocks are boxes and words, and `animation_blocks.ludo` cuts each or leaves it out.
   `timeline.ludo` has the maths of the time axis.
   `tools/scan.ludo` reads the words and numbers of a file's source for both editors, and `tools/names.ludo` says
   what can be a name. `tools/art.ludo` finds the game's PNGs and hears of their changes, and

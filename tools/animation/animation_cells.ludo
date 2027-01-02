@@ -102,7 +102,7 @@ end
 fn begin(open: !editors.Editors, cell: sheet_view.Cell)
   return if not animation_editor.may_change(open.animation, open!.message)
   if open.animation.document.animations.count == 0 then
-    message.say(open!.message, "This file has no animation to add frames to.")
+    message.say(open!.message, "This file has no animation to add animation frames to.")
     return
   end
   open!.animation.picking = cell if animation_document.begin_change(open!.animation.document)

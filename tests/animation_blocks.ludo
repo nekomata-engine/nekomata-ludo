@@ -96,7 +96,7 @@ fn a_full_list_of_events()
   end
   animation_document.open(d!, a, true)
   why := animations.why_no_new_event(d.animations, animations.MOST_EVENTS, "new") or ""
-  $.assert(letters.is_same(why, "the tools have room for 64 different events"), "there is no room")
+  $.assert(letters.is_same(why, "the tools have room for 64 different animation events"), "there is no room")
   why = animations.why_no_new_event(d.animations, animations.MOST_EVENTS, "e5") or ""
   $.assert(why.len == 0, "one that is there needs none")
   why = animations.why_no_new_event(d.animations, 7, "new") or ""

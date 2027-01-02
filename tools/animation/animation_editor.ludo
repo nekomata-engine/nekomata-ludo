@@ -32,7 +32,7 @@ pub type AnimationEditor = struct
   document:    animation_document.Document = {} -- with nothing in it, of a file that was not understood
   why:         TextBuf[scan.LONGEST_REASON] = {} -- it was not
   has_library: bool = false -- the game has anim, which the files need
-  wanted:      ?usize = none -- the input asks for this file of the list, for `animation_frame.finish`
+  wanted:      ?usize = none -- the input asks for this file of the list, for `animation_turn.finish`
 
   band:        animation_band.Band = {}
   timeline:    timeline.Timeline = {}
@@ -70,6 +70,15 @@ end
 -- Each text field of the tab belongs here.
 pub fn has_open_field(e: AnimationEditor) -> bool
   e.naming.field.is_open or e.event_naming.field.is_open or e.file_actions.name.is_open
+end
+
+-- All that is under way belongs here: it is dropped where the file is another from now on.
+fn drop_what_is_under_way(e: !AnimationEditor)
+  e!.naming = {}
+  e!.event_naming = {}
+  e!.file_actions = {}
+  e!.drag = {}
+  e!.picking = none
 end
 
 -- Whether there is something that the file does not have. A drag is a change that the document has begun.
@@ -118,11 +127,7 @@ pub fn look_at_file(e: !AnimationEditor, folder: $.storage.Folder, m: !message.M
       end
     end
     animation_document.open(e!.document, a, e.file.state == open_file.State.ready)
-    e!.naming = {}
-    e!.file_actions = {}
-    e!.picking = none
-    e!.event_naming = {}
-    e!.drag = {}
+    drop_what_is_under_way(e!)
     animation_rows.keep_in_view(e!)
     animation_band.forget_events(e!.band)
     e!.text.is_stale = true
@@ -132,17 +137,31 @@ pub fn look_at_file(e: !AnimationEditor, folder: $.storage.Folder, m: !message.M
   end
 end
 
--- After all input. Writes the file when a change was finished since the last time, an undone one too.
+-- After all input. Writes the file when a change was finished since the last time, an undone one too. Before another
+-- file opens, it also tries again what the disk refused. Where that is refused again, the file stays open, as its changes
+-- are nowhere else.
 pub fn save(e: !AnimationEditor, folder: $.storage.Folder, m: !message.Message)
-  return if not e.document.changes.is_unsaved
+  leaves := is_to_leave(e)
+  return if not e.document.changes.is_unsaved and not (leaves and e.file.is_not_saved)
   look_at_file(e!, folder, m!)
   e!.files.is_listed = false if open_file.is_missing(e.file) -- another file is to open at once
-  return if not e.document.changes.is_unsaved -- it was dropped
+  return if not e.document.changes.is_unsaved and not e.file.is_not_saved -- it was dropped
   e!.document.changes.is_unsaved = false
   bytes: !TextBuf[animation_file.LONGEST_FILE] = {}
   animation_file.write(e.document.animations, bytes!)
   open_file.write(e!.file, folder, bytes.view())
   e!.text.is_stale = true
+  return if not leaves or not e.file.is_not_saved
+  e!.wanted = none
+  e!.file_actions.wish = none
+  open_file.say(m!, e.file, "could not be saved, so it stays open.")
+end
+
+-- The input asks for another file, or for a new one.
+fn is_to_leave(e: AnimationEditor) -> bool
+  return true if _i := e.wanted
+  return false unless wish := e.file_actions.wish
+  return wish == animation_file_actions.Wish.new_file
 end
 
 -- What is in it is for the look that follows in the same frame. The speed, and whether all stands still, stay. Input
@@ -169,11 +188,7 @@ end
 
 fn start_afresh(e: !AnimationEditor)
   e!.document = {}
-  e!.naming = {}
-  e!.file_actions = {}
-  e!.picking = none
-  e!.event_naming = {}
-  e!.drag = {}
+  drop_what_is_under_way(e!)
   e!.why.clear()
   e!.first_row = 0
   e!.text = {}

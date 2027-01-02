@@ -60,7 +60,7 @@ works, and says in red that the files will not compile.
 | Click `loop` or `once` in a row | Switches between the two |
 | Click `ren`, `dup` or `del` in a row | Renames, duplicates or deletes the animation |
 | Click *+ Add* after the last row | Adds an animation |
-| Click *Reverse* | Turns the order of the selected animation's frames round |
+| Click *Reverse* | Turns the order of the selected animation's animation frames round |
 | Click `6`, `8`, `12` or `24`, and then *Even out* | Gives each of them the same time, at so many in a second |
 | Enter, while a name is typed | Takes the name |
 | Escape, or a click elsewhere | Leaves the name as it was |
@@ -82,8 +82,8 @@ works, and says in red that the files will not compile.
 
 ## What plays
 
-All animations of a file start at the same time and run on one clock. The first six are at the top. A loop starts
-over, and a `once` stays on its last frame until you press *Restart*. When an **animation event** happens, its name
+All animations of a file start at the same time and run on one clock. The first six are at the top. A loop starts over,
+and a `once` stays on its last animation frame until you press *Restart*. When an **animation event** happens, its name
 shows below the animation for a moment.
 
 The speed goes from a quarter to twice the game's. Below it is how far the selected animation is into its round.
@@ -91,9 +91,9 @@ The speed goes from a quarter to twice the game's. Below it is how far the selec
 ## The rows
 
 Each animation has a row, and each of its animation frames a block, as wide as its time. In it are the sprite, its
-number in the sheet, and the milliseconds where there is room. A flag above a block is its event. The block that is
-shown has a blue edge, and the red line is the time. A very short block is drawn wider than its time, so that you can
-see it.
+number in the sheet, and the milliseconds where there is room. A flag above a block is its animation event. The block
+that is shown has a blue edge, and the red line is the time. A very short block is drawn wider than its time, so that
+you can see it.
 
 Five rows are shown, and after the last animation is one with *+ Add*. Up and Down go to the others. A block that you
 select is yellow. What is longer than the ruler is cut at its end.
@@ -109,7 +109,7 @@ the row is left out. Where two flags are close, the name of the first ends at th
 - **Place.** Drag a block onto another of its animation. It takes that place, and those between move up. Let go after
   the last block to put it at the end.
 - **Animation event.** Double click a block, type the name and press Enter. Escape, or a click elsewhere, leaves it as
-  it was. An empty name takes the event away. Several blocks can have the same event.
+  it was. An empty name takes the animation event away. Several blocks can have the same one.
 - **Delete** takes the selected block away. The next one is selected then.
 
 A whole drag is one step of undo, and is saved when you let go.
@@ -118,8 +118,8 @@ A whole drag is one step of undo, and is saved when you let go.
 
 The list at the left has the files right in `animations/`, 64 at most. The buttons below it are for files:
 
-- ***New file*** makes `anim_1`, or the next number that is free, with one animation `idle` that has no frames yet.
-  The file opens, and so does its name: type another and press Enter, or press Escape to keep it.
+- ***New file*** makes `anim_1`, or the next number that is free, with one animation `idle` that has no animation frames
+  yet. The file opens, and so does its name: type another and press Enter, or press Escape to keep it.
 - ***Rename*** opens the name of the open file. Enter renames it, and Escape leaves the name as it was. Undo still
   takes back what you did before. Your game's code is not changed: it has the old name in
   `use "./animations/cat.ludo"` and in `cat.WALK`, and its compile errors name the places. A message reminds you.
@@ -138,28 +138,29 @@ the file is neither renamed nor deleted.
 ## Changing an animation
 
 - ***+ Add***, after the last row, adds an animation at the end. Type its name and press Enter.
-- **`loop` and `once`** say what it does after its last frame: it starts over, or it stays.
+- **`loop` and `once`** say what it does after its last animation frame: it starts over, or it stays.
 - **`ren`** opens its name. Enter takes what you typed, and Escape leaves the name as it was.
-- **`dup`** puts a copy after it, with its frames and events. The copy of `walk` is `walk_copy`, and the next one
-  `walk_copy_2`. Its name opens at once: type another, or press Escape to keep it.
+- **`dup`** puts a copy after it, with its animation frames and their animation events. The copy of `walk` is
+  `walk_copy`, and the next one `walk_copy_2`. Its name opens at once: type another, or press Escape to keep it.
 - **`del`** deletes it. A file keeps one animation at least.
-- ***Reverse*** puts the frames of the selected animation in the other order. An event stays with its frame.
-- ***Even out*** gives each frame of the selected animation the same time. Choose first how many frames there are in a
-  second: 6, 8, 12 or 24. At 8 each lasts 125 ms.
+- ***Reverse*** puts the animation frames of the selected animation in the other order. An animation event stays with
+  its animation frame.
+- ***Even out*** gives each animation frame of the selected animation the same time. Choose first how many there are in
+  a second: 6, 8, 12 or 24. At 8 each lasts 125 ms.
 
 ## Names
 
-An animation's name is its constant in the file, in capitals: `walk` is `cat.WALK` in the game. An event has `_EVENT`
-after it: `step` is `cat.STEP_EVENT`. The tab writes these constants. A name that cannot be is refused while you type,
-with the reason beside it:
+An animation's name is its constant in the file, in capitals: `walk` is `cat.WALK` in the game. An animation event has
+`_EVENT` after it: `step` is `cat.STEP_EVENT`. The tab writes these constants. A name that cannot be is refused while
+you type, with the reason beside it:
 
 - It has small letters, digits and `_`, begins with no digit, and has 40 letters at most.
 - No other animation of the file has it.
-- It would not have the constant of an event: with an event `step` there can be no animation `step_event`.
+- It would not have the constant of an animation event: with one that is `step` there can be no animation `step_event`.
 - `animations` and `frames` are the names of the two lists, and no animation can have them.
 
-An event's name follows the same rules, but several frames can have it, and `frames` is no trouble. With an animation
-`step_event` there can be no event `step`.
+An animation event's name follows the same rules, but several animation frames can have it, and `frames` is no trouble.
+With an animation `step_event` there can be no animation event `step`.
 
 The tab never changes your game's code. After you rename or delete an animation that the game uses, its compile errors
 in the terminal name the places.
@@ -170,7 +171,8 @@ Each finished change is one step of undo, and is saved at once. Undo is saved to
 anew when you open another file or when another program changes this one.
 
 When a file cannot be written, *not saved* shows in red at the top. The next change writes the whole file, and so that
-one too.
+one too. Before another file opens, the tab tries again. If that fails too, this file stays open with your changes, and
+a message says so.
 
 ## The sprite sheet
 
@@ -202,9 +204,9 @@ is dropped then, and a message says so. When the open file is deleted, the one b
 
 The tools write these files whole, so they take only what they understand: the two lists in the form above, with any
 spacing and with comments, which are lost when the tab writes the file, and the constants of the animations and
-events. Anything else makes the file **read-only**. The tab shows the reason with its line, and the text, and never
-writes the file.
+animation events. Anything else makes the file **read-only**. The tab shows the reason with its line, and the text, and
+never writes the file.
 
 - Names have small letters, digits and `_`, with 40 letters at most.
 - The animation frames are in the order of the animations. None is used twice, and none is left over.
-- A file has up to 64 animations, 1024 animation frames and 64 different events.
+- A file has up to 64 animations, 1024 animation frames and 64 different animation events.

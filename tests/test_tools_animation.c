@@ -2,8 +2,6 @@
 #include "test.h"
 #include "tools_play.h"
 
-#define SPRITES PNG("sprites.png", FOUR_SPRITES)
-
 static const ludo_key play_key[] = {LUDO_KEY_P};
 static const ludo_key home[] = {LUDO_KEY_HOME};
 static const ludo_key up[] = {LUDO_KEY_UP};
@@ -194,7 +192,7 @@ static void check_a_row_is_selected(void) {
         in_frame(3, outlined(235, 130, 56, 56, 1, ACCENT)),
         in_frame(7, written("c", 243, 332, 16, TEXT)),
         in_frame(7, filled(235, 328, 3, 42, ACCENT)),
-        in_frame(7, TIME_IS("no frames")),
+        in_frame(7, TIME_IS("no animation frames")),
         in_frame(7, outlined(401, 130, 56, 56, 1, ACCENT)),
         in_frame(13, written("b", 243, 244, 16, DIM)),
         in_frame(13, written("f", 243, 420, 16, TEXT)),
