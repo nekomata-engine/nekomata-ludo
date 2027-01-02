@@ -5,7 +5,6 @@
 
 #include <string.h>
 
-#define SPRITES PNG("sprites.png", FOUR_SPRITES)
 #define FILE_OF(words) {.path = "animations/cat.ludo", .text = (words)}
 
 static const ludo_key escape[] = {LUDO_KEY_ESCAPE};
@@ -30,26 +29,6 @@ static const ludo_key down[] = {LUDO_KEY_DOWN};
 /* The field over a name, and what is at its right. */
 #define FIELD(i) outlined(237, ROW(i) + 2, 250, 38, 1, ACCENT)
 #define REFUSED(words, i) written(words, 495, ROW(i) + 17, 8, DANGER)
-#define INTRO(words) written(words, 30, 99, 16, DIM)
-#define NOT_SAVED written("not saved", 890, 99, 16, DANGER)
-
-/* Plays over the cat, and the file is this at the end, after so many writes. */
-static bool leaves(const held *script, size_t script_count, unsigned frames,
-                   const char *const *shows, size_t show_count, const char *file, size_t writes) {
-    const file_change folder[] = {CAT, THE_ANIM_LIBRARY, SPRITES};
-    if (!tab_plays(script, script_count, frames, folder, COUNT(folder), shows, show_count)) {
-        return false;
-    }
-    if (strcmp(left_behind.animation, file) != 0 || left_behind.writes != writes) {
-        (void)fprintf(stderr, "after %u writes the file is\n%s", (unsigned)left_behind.writes,
-                      left_behind.animation);
-        return false;
-    }
-    return true;
-}
-
-#define CAT_PLAYS(script, frames, shows, file, writes)                                             \
-    LUDO_CHECK(leaves(script, COUNT(script), frames, shows, COUNT(shows), file, writes))
 
 /* ---- Each change --------------------------------------------------------------------------- */
 
@@ -85,11 +64,11 @@ static void check_an_animation_is_added(void) {
         in_frame(2, written("+ Add", 290, 385, 16, TEXT)),
         in_frame(4, written("animation name", 253, 385, 16, MUTED)),
         in_frame(4, written("Enter: add  Esc: cancel", 491, 389, 8, DIM)),
-        in_frame(2, written("Undo", 750, 135, 16, MUTED)),
+        in_frame(2, UNDO_IS(MUTED)),
         in_frame(6, SELECTED("hop", 3)),
         in_frame(6, written("+ Add", 290, 429, 16, TEXT)),
         in_frame(6, written("no animation frames", 988, 203, 8, DIM)),
-        in_frame(6, written("Undo", 750, 135, 16, TEXT)),
+        in_frame(6, UNDO_IS(TEXT)),
         in_frame(6, INTRO("4 animations in animations/cat.ludo")),
     };
     const file_change folder[] = {CAT, THE_ANIM_LIBRARY, SPRITES};
@@ -420,10 +399,8 @@ static void check_a_change_is_saved_before_another_file_opens(void) {
     static const held script[] = {OPEN_ANIMATION, ON(CLICK, MODE(1)), KEYS(both) /* 5 */,
                                   KEYS(undo) /* 7 */, KEYS(page_up)};
     const char *const shows[] = {
-        in_frame(4, MODE_IS("once", 1)),
-        in_frame(5, INTRO("3 animations in animations/dog.ludo")),
-        in_frame(5, written("Undo", 750, 135, 16, MUTED)),
-        in_frame(9, INTRO("3 animations in animations/cat.ludo")),
+        in_frame(4, MODE_IS("once", 1)), in_frame(5, INTRO("3 animations in animations/dog.ludo")),
+        in_frame(5, UNDO_IS(MUTED)),     in_frame(9, INTRO("3 animations in animations/cat.ludo")),
         in_frame(9, MODE_IS("loop", 1)),
     };
     LUDO_CHECK(tab_plays(script, COUNT(script), 11, folder, COUNT(folder), shows, COUNT(shows)));

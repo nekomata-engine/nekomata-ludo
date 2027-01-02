@@ -5,6 +5,7 @@
      DRAG, WHEEL;
    - what the folder has: file_change, with ROOFTOPS and THE_LIBRARY, or CAT and THE_ANIM_LIBRARY;
    - what is drawn: filled, outlined, line_drawn, written, and in_frame for when;
+   - what the Animation tab shows: INTRO, OPEN_IS and LISTED, and CAT_PLAYS for a play of the cat;
    - what a place on the canvas shows at the end, sprites too: pixel_at;
    - what the folder has at the end: left_behind. */
 #ifndef NEKOMATA_TOOLS_PLAY_H
@@ -149,6 +150,8 @@ const char *cat_with(const char *from, const char *to);
 #define THE_ANIM_LIBRARY {.path = "libs/anim/anim.ludo", .text = "library anim\n"}
 
 #define PNG(name, rows) {.path = (name), .text = (rows)}
+/* For the cat's animations, which show the first two. */
+#define SPRITES PNG("sprites.png", FOUR_SPRITES)
 
 /* The text of a file that the tools take for a PNG: PICTURE and then a line for each row of pixels,
    with a letter for each pixel. Any other text is a damaged PNG.
@@ -217,6 +220,13 @@ bool plays(const play *how);
 bool tab_plays(const held *script, size_t script_count, unsigned frames, const file_change *folder,
                size_t files, const char *const *shows, size_t show_count);
 
+/* Plays over the cat with its library and SPRITES, and the animation file is this at the end, after
+   so many writes. */
+bool cat_leaves(const held *script, size_t script_count, unsigned frames, const char *const *shows,
+                size_t show_count, const char *file, size_t writes);
+#define CAT_PLAYS(script, frames, shows, file, writes)                                             \
+    LUDO_CHECK(cat_leaves(script, COUNT(script), frames, shows, COUNT(shows), file, writes))
+
 /* The same for a program of tests/, by its file's name. */
 bool plays_file(const char *file, const play *how);
 
@@ -252,6 +262,15 @@ const char *in_frame(unsigned frame, const char *what);
 
 /* Rooftops' second swatch. */
 #define DARK_BLUE_IS(colour) filled(175, 136, 122, 150, (colour))
+
+/* In the Animation tab: the line at its top, and what else can be there. */
+#define INTRO(words) written(words, 30, 99, 16, DIM)
+#define NOT_SAVED written("not saved", 890, 99, 16, DANGER)
+/* The names in its list of files, from 0. */
+#define OPEN_IS(name, i) written(name, 40, 134 + 24 * (float)(i), 16, TEXT)
+#define LISTED(name, i) written(name, 40, 134 + 24 * (float)(i), 16, DIM)
+/* Its button, which is TEXT where there is something to undo, and MUTED where not. */
+#define UNDO_IS(colour) written("Undo", 750, 135, 16, colour)
 
 /* A message's first line and its second. */
 #define SAID(words) written(words, 850, 654, 8, TEXT)

@@ -5,7 +5,6 @@
 
 #include <string.h>
 
-#define SPRITES PNG("sprites.png", FOUR_SPRITES)
 #define CAT_BY(name) {.path = "animations/" name ".ludo", .text = cat()}
 
 static const ludo_key escape[] = {LUDO_KEY_ESCAPE};
@@ -25,12 +24,6 @@ static const ludo_key backspace[] = {LUDO_KEY_BACKSPACE};
 #define DELETE_IS(words, x, colour) written(words, x, 644, 16, colour)
 #define ASKS DELETE_IS("Delete?", 69, DANGER)
 #define RESTS DELETE_IS("Delete", 77, DANGER)
-
-#define INTRO(words) written(words, 30, 99, 16, DIM)
-#define OPEN_IS(name, i) written(name, 40, 134 + 24 * (float)(i), 16, TEXT)
-#define LISTED(name, i) written(name, 40, 134 + 24 * (float)(i), 16, DIM)
-#define NOT_SAVED written("not saved", 890, 99, 16, DANGER)
-#define UNDO_IS(colour) written("Undo", 750, 135, 16, colour)
 
 #define AT_PATH(name) "\tpath='animations/" name ".ludo'"
 #define DELETES(name) "delete_file\tfolder=1" AT_PATH(name)

@@ -6,8 +6,6 @@
 static const ludo_key page_up[] = {LUDO_KEY_PAGE_UP};
 static const ludo_key page_down[] = {LUDO_KEY_PAGE_DOWN};
 
-#define SPRITES PNG("sprites.png", FOUR_SPRITES)
-
 /* A file with one animation of one frame. */
 #define ONE(name)                                                                                  \
     "use \"anim\"\n"                                                                               \
@@ -15,11 +13,6 @@ static const ludo_key page_down[] = {LUDO_KEY_PAGE_DOWN};
     "\", first = 0, count = 1 } }\n"                                                               \
     "pub const FRAMES: [1]anim.AnimationFrame = { { sprite = 3, ms = 1000 } }\n"
 
-#define INTRO(words) written(words, 30, 99, 16, DIM)
-/* In the list, from 0. */
-#define OPEN_IS(name, i) written(name, 40, 134 + 24 * (float)(i), 16, TEXT)
-#define LISTED(name, i) written(name, 40, 134 + 24 * (float)(i), 16, DIM)
-#define UNDO_IS(colour) written("Undo", 750, 135, 16, colour)
 /* A line of the text, from 0. */
 #define LINE_IS(words, i) written(words, 711, 475 + 10 * (float)(i), 8, DIM)
 

@@ -2,8 +2,6 @@
 #include "test.h"
 #include "tools_play.h"
 
-#define SPRITES PNG("sprites.png", FOUR_SPRITES)
-
 static const ludo_key play_key[] = {LUDO_KEY_P};
 static const ludo_key home[] = {LUDO_KEY_HOME};
 static const ludo_key up[] = {LUDO_KEY_UP};

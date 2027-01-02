@@ -418,6 +418,20 @@ bool tab_plays(const held *script, size_t script_count, unsigned frames, const f
     return plays(&how);
 }
 
+bool cat_leaves(const held *script, size_t script_count, unsigned frames, const char *const *shows,
+                size_t show_count, const char *file, size_t writes) {
+    const file_change folder[] = {CAT, THE_ANIM_LIBRARY, SPRITES};
+    if (!tab_plays(script, script_count, frames, folder, COUNT(folder), shows, show_count)) {
+        return false;
+    }
+    if (strcmp(left_behind.animation, file) != 0 || left_behind.writes != writes) {
+        (void)fprintf(stderr, "after %u writes the file is\n%s", (unsigned)left_behind.writes,
+                      left_behind.animation);
+        return false;
+    }
+    return true;
+}
+
 bool never_does(const char *file, play how, const char *part) {
     char path[PATH];
     char why[1024] = "";

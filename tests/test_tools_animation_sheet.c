@@ -7,7 +7,6 @@
 
 /* It is 64 by 16. At the first zoom, 4, it is in the middle of its panel: from 337, 537 on, with
    cells of 64 by 64. */
-#define SPRITES PNG("sprites.png", FOUR_SPRITES)
 /* The middle of each of its cells, and places on the canvas. */
 #define CELL(i) 369 + 64 * ((i) - 1), 569
 /* A place in the sheet's panel, from the panel's corner. */

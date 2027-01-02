@@ -5,8 +5,6 @@
 
 #include <string.h>
 
-#define SPRITES PNG("sprites.png", FOUR_SPRITES)
-
 static const ludo_key shift[] = {LUDO_KEY_LEFT_SHIFT};
 static const ludo_key delete_key[] = {LUDO_KEY_DELETE};
 static const ludo_key escape[] = {LUDO_KEY_ESCAPE};
@@ -35,24 +33,6 @@ static const ludo_key backspace[] = {LUDO_KEY_BACKSPACE};
 #define BONK_FRAMES                                                                                \
     "  { sprite = 2, ms = 80, event = \"bonk\" },\n  { sprite = 1, ms = 80 },\n"                   \
     "  { sprite = 2, ms = 400 },\n"
-
-/* Plays over the cat, and the file is this at the end, after so many writes. */
-static bool leaves(const held *script, size_t script_count, unsigned frames,
-                   const char *const *shows, size_t show_count, const char *file, size_t writes) {
-    const file_change folder[] = {CAT, THE_ANIM_LIBRARY, SPRITES};
-    if (!tab_plays(script, script_count, frames, folder, COUNT(folder), shows, show_count)) {
-        return false;
-    }
-    if (strcmp(left_behind.animation, file) != 0 || left_behind.writes != writes) {
-        (void)fprintf(stderr, "after %u writes the file is\n%s", (unsigned)left_behind.writes,
-                      left_behind.animation);
-        return false;
-    }
-    return true;
-}
-
-#define CAT_PLAYS(script, frames, shows, file, writes)                                             \
-    LUDO_CHECK(leaves(script, COUNT(script), frames, shows, COUNT(shows), file, writes))
 
 /* ---- Times ------------------------------------------------------------------------------------
  */
@@ -142,7 +122,7 @@ static void check_a_block_that_stays(void) {
     static const held script[] = {OPEN_ANIMATION, DRAG_TO(440, BONK_Y, 455, BONK_Y), WAIT(24),
                                   DRAG_TO(440, BONK_Y, 300, BONK_Y), CLICK(600, BONK_Y)};
     const char *const shows[] = {in_frame(5, BONK_BLOCK(425, 39, SELECTION)),
-                                 in_frame(5, written("Undo", 750, 135, 16, MUTED)),
+                                 in_frame(5, UNDO_IS(MUTED)),
                                  in_frame(34, BONK_BLOCK(505, 199, SELECTION))};
     CAT_PLAYS(script, 36, shows, "", 0);
 }
@@ -170,7 +150,7 @@ static void check_a_block_is_deleted(void) {
     LUDO_CHECK(strstr(left_behind.animation, "BONK_EVENT") == NULL);
     const char *const again[] = {in_frame(7, BONK_BLOCK(465, 39, SELECTION))};
     CAT_PLAYS(undone, 9, again, cat(), 2);
-    LUDO_CHECK(leaves(none, COUNT(none), 7, NULL, 0, "", 0));
+    LUDO_CHECK(cat_leaves(none, COUNT(none), 7, NULL, 0, "", 0));
 }
 
 /* ---- Animation events ---------------------------------------------------------------------------
