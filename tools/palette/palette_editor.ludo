@@ -1,12 +1,10 @@
--- What the Palette tab has open: the folder's palette, whether it may be changed, and whether the
--- file has it. Here the folder is looked at and written to.
+-- What the Palette tab has open: the folder's palette, and its file. tools/open_file.ludo looks at the file and
+-- writes it.
 --
 -- The fields, the drags and the run that are under way are kept here too, as all of them end when the file
 -- is read anew. What they do with input, and how they look, is in the files of their own.
---
--- The file on the disk always wins: `look` takes what another program did to it, and nothing is
--- written over that. But a file that cannot be read for a while is no other file: what was read stays.
 
+use "../open_file.ludo"
 use "../window/keys.ludo"
 use "../window/message.ludo"
 use "../window/text_field.ludo"
@@ -19,25 +17,12 @@ use "./palette_run.ludo"
 const FILE: string = "palette.ludo"
 const LIBRARY: string = "libs/nekomata/nekomata.ludo"
 
--- What stands for a file's version where it has none. ludo gives neither.
-const NO_FILE:    u64 = 0
-const UNREADABLE: u64 = 0xffff_ffff_ffff_ffff -- and nothing of it was ever read
-
-pub type State = enum
-  unread -- the folder was not looked at yet
-  missing -- it has no such file: the document has the first palette, once there is one
-  read_only -- the file has something that the tools do not understand: they never write it
-  ready
-end
-
 pub type PaletteEditor = struct
-  state:       State = State.unread -- of the file, as it was when it could be read last
-  is_unreadable: bool = false -- since then, and nothing can be changed until it is again
-  version:     u64 = NO_FILE -- of the file as it was last read or written
-  document:    palette_document.Document = {} -- of a file that is read-only, what could be read
+  file:        open_file.OpenFile = open_file.of(FILE)
+  -- Of a file that is read-only, what could be read. Of one that is missing, the first palette, once there is one.
+  document:    palette_document.Document = {}
   why:         TextBuf[palette_file.LONGEST_REASON] = {} -- it is read-only
   offered:     u32 = 0 -- the number of the art's colours that the first palette was made of
-  not_saved:   bool = false -- the last write failed, so the file has not what the document has
   has_library: bool = false -- the game has nekomata, which its palette's file needs
 
   -- What is under way.
@@ -53,16 +38,6 @@ pub fn is_empty(e: PaletteEditor) -> bool
   e.document.palette.count == 0
 end
 
--- The folder is to be looked at now.
-pub fn is_unread(e: PaletteEditor) -> bool
-  e.state == State.unread
-end
-
--- It is known that there is no file.
-pub fn is_missing(e: PaletteEditor) -> bool
-  e.state == State.missing and not e.is_unreadable
-end
-
 -- There must be one.
 pub fn selected_slot(e: PaletteEditor) -> palette.PaletteSlot
   e.document.palette.slots[e.document.selected]
@@ -71,34 +46,22 @@ end
 -- To be asked before a field opens, when it is entered, and before a change begins. Says why where the answer
 -- is no.
 pub fn may_change(e: PaletteEditor, m: !message.Message) -> bool
-  return true if e.document.can_change
-  if e.is_unreadable or e.state == State.read_only then
-    message.say(m!, "palette.ludo is read-only. Nothing can be changed here.")
-  end
+  return true if e.document.changes.can_change
+  open_file.say_why_not(e.file, m!)
   false
 end
 
--- Once a second, and before each write. Where another program changed the file, or deleted it, this
--- reads it and starts afresh: what the author had not finished or not saved is dropped, and so is a drag.
--- While the file cannot be read, all stays as it was, and can be looked at only.
+-- Once a second, and before each write. Where the file is another than what is open, this starts afresh with it:
+-- what the author had not finished or not saved is dropped, and so is a drag.
 pub fn look(e: !PaletteEditor, folder: $.storage.Folder, m: !message.Message)
   e!.has_library = has_library(folder)
-  version := version_of(folder)
-  return if version == e.version and e.state != State.unread and not e.is_unreadable
-  if version == UNREADABLE then
-    lose_sight(e!, m!)
-    return
+  was_unreadable := e.file.is_unreadable
+  if bytes := open_file.look(folder, e!.file, has_unfinished(e), m!) then
+    take(e!, bytes)
+  elseif e.file.is_unreadable != was_unreadable then
+    -- A change that is under way can still be finished, and is then not saved.
+    e!.document.changes.can_change = open_file.may_write(e.file)
   end
-  if version == NO_FILE then
-    take(e!, NO_FILE, "", m!)
-    return
-  end
-  -- The version was taken before, so that a change in between is found the next time.
-  bytes := $.storage.read_file(folder, FILE) rescue err then
-    lose_sight(e!, m!) if err != $.storage.FileError.missing
-    return
-  end
-  take(e!, version, bytes, m!)
 end
 
 pub fn is_full(e: PaletteEditor) -> bool
@@ -121,54 +84,22 @@ end
 
 -- Whether there is something that the file does not have. A drag is a change that the document has begun.
 pub fn has_unfinished(e: PaletteEditor) -> bool
-  has_open_field(e) or e.document.is_changing or e.document.is_unsaved or e.not_saved
+  has_open_field(e) or e.document.changes.is_changing or e.document.changes.is_unsaved or
+    e.file.is_not_saved
 end
 
-fn version_of(folder: $.storage.Folder) -> u64
-  version := $.storage.file_version(folder, FILE) rescue err then
-    return NO_FILE if err == $.storage.FileError.missing
-    return UNREADABLE
-  end
-  version
-end
-
--- The file is there and cannot be read, or the whole folder cannot. It is tried again each second.
-fn lose_sight(e: !PaletteEditor, m: !message.Message)
-  return if e.is_unreadable
-  e!.is_unreadable = true
-  e!.document.can_change = false -- a change that is under way can still be finished, and is then not saved
-  if e.state == State.unread then
-    e!.state = State.read_only
-    e!.version = UNREADABLE
-  else
-    message.say(m!, "palette.ludo can no longer be read.")
-  end
-end
-
--- What the file has now. If it is what it was before it could not be read, all goes on.
-fn take(e: !PaletteEditor, version: u64, bytes: []u8, m: !message.Message)
-  if version == e.version and e.state != State.unread then
-    e!.is_unreadable = false
-    e!.document.can_change = e.state != State.read_only
-    message.say(m!, "palette.ludo can be read again.")
-    return
-  end
-  is_first := e.state == State.unread
-  before := e.version
-  is_dropping := has_unfinished(e)
+-- What the file has now.
+fn take(e: !PaletteEditor, bytes: []u8)
   index := e.document.selected
   name := e.document.palette.slots[index].name
-  e! = { version = version, has_library = e.has_library, dials = { is_rgb = e.dials.is_rgb } }
-  e!.state = State.missing
-  if version != NO_FILE then
+  e! = { file = e.file, has_library = e.has_library, dials = { is_rgb = e.dials.is_rgb } }
+  if not open_file.is_missing(e.file) then
     p: !palette.Palette = {}
     is_ready := palette_file.read(bytes, p!, e!.why)
     palette_document.open(e!.document, p, is_ready)
-    e!.state = State.read_only
-    e!.state = State.ready if is_ready
+    open_file.understand(e!.file) if is_ready
   end
   select(e!, name.view(), index)
-  say_what_happened(version, before, is_dropping, m!) if not is_first
 end
 
 -- The slot that was selected, by its name, or else the one in its place.
@@ -193,35 +124,16 @@ pub fn offer(e: !PaletteEditor, p: palette.Palette, number: u32)
   select(e!, name.view(), index)
 end
 
-fn say_what_happened(version: u64, before: u64, is_dropping: bool, m: !message.Message)
-  what: string = "palette.ludo was changed by another program and was read again."
-  if before == UNREADABLE then
-    what = "palette.ludo can be read again."
-  elseif version == NO_FILE then
-    what = "palette.ludo was deleted by another program."
-  elseif before == NO_FILE then
-    what = "palette.ludo was made by another program and was read."
-  end
-  message.say(m!, what)
-  message.add(m!, "Your unfinished change is dropped.") if is_dropping
-end
-
 -- Once in each frame, after all input. Writes the file when a change was finished since the last time,
--- an undone one too. A write that fails is not tried again by itself: the next change writes the whole palette,
--- and so this one with it. While the file cannot be read nothing is written either.
+-- an undone one too.
 pub fn save(e: !PaletteEditor, folder: $.storage.Folder, m: !message.Message)
-  return if not e.document.is_unsaved
+  return if not e.document.changes.is_unsaved
   look(e!, folder, m!)
-  return if not e.document.is_unsaved -- it was dropped
-  e!.document.is_unsaved = false
-  e!.not_saved = true
-  return if e.is_unreadable
-  file: !TextBuf[palette_file.LONGEST_FILE] = {}
-  palette_file.write(palette_document.finished(e.document), file!)
-  $.storage.write_file(folder, FILE, file.view()) rescue return
-  e!.not_saved = false
-  e!.state = State.ready -- it may have been missing
-  e!.version = version_of(folder)
+  return if not e.document.changes.is_unsaved -- it was dropped
+  e!.document.changes.is_unsaved = false
+  bytes: !TextBuf[palette_file.LONGEST_FILE] = {}
+  palette_file.write(palette_document.finished(e.document), bytes!)
+  open_file.write(e!.file, folder, bytes.view())
 end
 
 fn has_library(folder: $.storage.Folder) -> bool

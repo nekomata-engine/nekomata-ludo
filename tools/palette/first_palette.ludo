@@ -4,6 +4,7 @@
 use "../art.ludo"
 use "../art_colours.ludo"
 use "../editors.ludo"
+use "../open_file.ludo"
 use "../window/controls.ludo"
 use "../window/theme.ludo"
 use "./off_palette.ludo"
@@ -74,7 +75,7 @@ end
 -- art. What the author has begun, or could not save, stays.
 pub fn follow(open: !editors.Editors, found: art_colours.Found)
   return if open.palette.offered == found.number or found.number == 0
-  return if not palette_editor.is_missing(open.palette) or palette_editor.has_unfinished(open.palette)
+  return if not open_file.is_missing(open.palette.file) or palette_editor.has_unfinished(open.palette)
   palette_editor.offer(open!.palette, make(found), found.number)
 end
 
@@ -83,7 +84,7 @@ end
 -- ---------------------------------------------------------------------------
 
 fn is_offered(e: palette_editor.PaletteEditor) -> bool
-  palette_editor.is_missing(e) and not palette_editor.is_empty(e)
+  open_file.is_missing(e.file) and not palette_editor.is_empty(e)
 end
 
 pub fn hear(open: !editors.Editors, w: controls.Window)

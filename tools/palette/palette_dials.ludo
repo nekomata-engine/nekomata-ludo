@@ -96,7 +96,7 @@ pub fn hear(open: !editors.Editors, w: !controls.Window)
     return
   end
   if hear_dials(open!.palette, w!) then
-    if open.palette.document.is_changing or palette_editor.may_change(open.palette, open!.message) then
+    if open.palette.document.changes.is_changing or palette_editor.may_change(open.palette, open!.message) then
       turn(open!.palette)
     else
       dial.let_go(open!.palette.dials.turned)
@@ -108,7 +108,7 @@ end
 -- True where the author did something to one.
 fn hear_dials(e: !palette_editor.PaletteEditor, w: !controls.Window) -> bool
   -- It was undone in the middle of the drag.
-  dial.let_go(e!.dials.turned) if e.dials.turned.is_turning and not e.document.is_changing
+  dial.let_go(e!.dials.turned) if e.dials.turned.is_turning and not e.document.changes.is_changing
   slot  := palette_editor.selected_slot(e)
   parts := parts_of(e.dials.shown, slot)
   e!.dials.shown = { parts = parts, slot = slot.id }
@@ -180,6 +180,6 @@ pub fn draw(e: palette_editor.PaletteEditor, w: controls.Window, screen: !Target
   dial.draw(e.dials.turned, screen!, row_of(parts, e.dials.is_rgb))
   text_field.draw_why(e.dials.turned.field, screen!, palette_layout.WHY_VALUE)
   controls.draw_button(screen!, w, palette_layout.RESET, "Reset to painted", {
-    is_off = not can_reset(slot, e.document.can_change),
+    is_off = not can_reset(slot, e.document.changes.can_change),
   })
 end

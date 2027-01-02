@@ -3,6 +3,7 @@
 
 use "../art_colours.ludo"
 use "../editors.ludo"
+use "../open_file.ludo"
 use "../window/controls.ludo"
 use "../window/theme.ludo"
 use "./first_palette.ludo"
@@ -34,7 +35,7 @@ fn find(open: !editors.Editors, found: art_colours.Found)
   open!.off_palette.total = found.total
   open!.off_palette.is_rough = found.is_rough
   open!.off_palette.count = 0
-  if open.palette.state != palette_editor.State.read_only then
+  if open.palette.file.state != open_file.State.read_only then
     painted: ![palette.MOST_SLOTS]u32 = { [_] = 0 } -- apart, as the whole palette is slow to look through
     slots := open.palette.document.palette.count
     for i in 0..<slots do
@@ -112,7 +113,7 @@ pub fn draw(open: editors.Editors, w: controls.Window, screen: !Target)
     controls.draw_button(screen!, w, palette_layout.OFF_PALETTE_BACK, "<", { is_off = listed.page == 0 })
     controls.draw_button(screen!, w, palette_layout.OFF_PALETTE_FORWARD, ">", { is_off = is_last })
   end
-  is_off := palette_editor.is_full(open.palette) or not open.palette.document.can_change
+  is_off := palette_editor.is_full(open.palette) or not open.palette.document.changes.can_change
   for i in 0..<on_page(listed) do
     draw_add(screen!, w, palette_layout.add_colour(i), listed.colours[first + i], is_off)
   end

@@ -26,24 +26,25 @@ frame(screen: !Target, scratch: !Scratch)
     palette_document.set_colour(editor!.document, 1, 0x010203)
     $.assert(colour(editor) == 0x010203, "and shows")
   elseif frames == 2 then
-    $.assert(not editor.document.is_changing and colour(editor) == 0x00aa55, "the file's colour is there")
+    $.assert(not editor.document.changes.is_changing and colour(editor) == 0x00aa55, "the file's colour is there")
     $.assert(said.text.view().len > 90, "and the message has both sentences")
     palette_document.finish_change(editor!.document)
-    $.assert(not editor.document.is_unsaved, "so its end is no change")
+    $.assert(not editor.document.changes.is_unsaved, "so its end is no change")
   elseif frames == 3 then
     palette_document.undo(editor!.document)
   elseif frames == 4 then
-    $.assert(colour(editor) == 0x00aa55 and not editor.document.is_unsaved, "and there is nothing to undo")
+    $.assert(colour(editor) == 0x00aa55 and not editor.document.changes.is_unsaved, "and there is nothing to undo")
     $.print("the change is dropped")
   elseif frames == 5 then
-    $.assert(editor.is_unreadable and not editor.document.can_change, "it cannot be read")
+    $.assert(editor.file.is_unreadable and not editor.document.changes.can_change, "it cannot be read")
     $.assert(colour(editor) == 0x00aa55, "and what was read stays")
     $.assert(said.text.view().len > 0, "which is said")
   elseif frames == 6 then
-    $.assert(editor.is_unreadable, "nor now")
+    $.assert(editor.file.is_unreadable, "nor now")
     $.assert(said.text.view().len == 0, "which is not said again")
   else
-    $.assert(not editor.is_unreadable and editor.document.can_change and colour(editor) == 0x00aa55, "it can")
+    $.assert(not editor.file.is_unreadable and editor.document.changes.can_change and colour(editor) == 0x00aa55,
+             "it can")
     $.print("and it works again")
   end
   palette_document.keep(editor!.document, history!) if palette_document.needs_history(editor.document)

@@ -32,18 +32,18 @@ end
 
 -- Whether it is now to be saved.
 fn undo(d: !palette_document.Document, h: !palette_document.History) -> bool
-  d!.is_unsaved = false
+  d!.changes.is_unsaved = false
   palette_document.undo(d!)
   end_frame(d!, h!)
-  d.is_unsaved
+  d.changes.is_unsaved
 end
 
 fn each_change_is_a_step(d: !palette_document.Document, h: !palette_document.History)
   make(d!, true)
   end_frame(d!, h!)
-  $.assert(not d.is_unsaved and not undo(d!, h!), "at first there is nothing to save or to undo")
+  $.assert(not d.changes.is_unsaved and not undo(d!, h!), "at first there is nothing to save or to undo")
   set(d!, h!, 1, 20)
-  $.assert(colour(d, 1) == 20 and d.is_unsaved, "a colour is set, and is to be saved")
+  $.assert(colour(d, 1) == 20 and d.changes.is_unsaved, "a colour is set, and is to be saved")
   d!.selected = 2
   set(d!, h!, 2, 30)
   d!.selected = 0
@@ -57,7 +57,7 @@ end
 fn no_change_is_no_step(d: !palette_document.Document, h: !palette_document.History)
   make(d!, true)
   set(d!, h!, 1, 2)
-  $.assert(not d.is_unsaved and not undo(d!, h!), "it has that colour already, so there is no step")
+  $.assert(not d.changes.is_unsaved and not undo(d!, h!), "it has that colour already, so there is no step")
 end
 
 -- A drag.
@@ -69,9 +69,9 @@ fn many_commands_are_one_step(d: !palette_document.Document, h: !palette_documen
     set(d!, h!, 0, 100 + i)
     set(d!, h!, 1, 200 + i)
   end
-  $.assert(colour(d, 0) == 199 and not d.is_unsaved, "it shows, and is not to be saved before it ends")
+  $.assert(colour(d, 0) == 199 and not d.changes.is_unsaved, "it shows, and is not to be saved before it ends")
   palette_document.finish_change(d!)
-  $.assert(d.is_unsaved, "then it is")
+  $.assert(d.changes.is_unsaved, "then it is")
   end_frame(d!, h!)
   $.assert(undo(d!, h!) and colour(d, 0) == 1 and colour(d, 1) == 2, "it is one step, with all that it did")
   $.assert(not undo(d!, h!), "and no more than one")
@@ -83,17 +83,17 @@ fn a_change_can_come_to_nothing(d: !palette_document.Document, h: !palette_docum
   set(d!, h!, 0, 50)
   set(d!, h!, 0, 1)
   palette_document.finish_change(d!)
-  $.assert(not d.is_unsaved and not undo(d!, h!), "there and back is no step")
+  $.assert(not d.changes.is_unsaved and not undo(d!, h!), "there and back is no step")
   _ = palette_document.begin_change(d!)
   set(d!, h!, 0, 50)
   palette_document.drop_change(d!)
   palette_document.finish_change(d!)
-  $.assert(colour(d, 0) == 1 and not d.is_unsaved, "a dropped one is gone")
+  $.assert(colour(d, 0) == 1 and not d.changes.is_unsaved, "a dropped one is gone")
   set(d!, h!, 1, 20)
   _ = palette_document.begin_change(d!)
   set(d!, h!, 0, 50)
   $.assert(not undo(d!, h!) and colour(d, 0) == 1, "undo drops the one that is under way, which was never saved")
-  $.assert(not d.is_changing and colour(d, 1) == 20, "and not the step before it")
+  $.assert(not d.changes.is_changing and colour(d, 1) == 20, "and not the step before it")
   $.assert(undo(d!, h!) and colour(d, 1) == 2, "which comes next")
 end
 
@@ -125,7 +125,7 @@ fn a_read_only_palette_takes_nothing(d: !palette_document.Document, h: !palette_
   make(d!, false)
   $.assert(not palette_document.begin_change(d!), "no change begins")
   set(d!, h!, 0, 50)
-  $.assert(colour(d, 0) == 1 and not d.is_unsaved, "and nothing is changed")
+  $.assert(colour(d, 0) == 1 and not d.changes.is_unsaved, "and nothing is changed")
 end
 
 fn another_palette_has_no_history(d: !palette_document.Document, h: !palette_document.History)
@@ -134,7 +134,7 @@ fn another_palette_has_no_history(d: !palette_document.Document, h: !palette_doc
   _ = palette_document.begin_change(d!)
   d!.selected = 1
   make(d!, true)
-  $.assert(not d.is_unsaved and d.selected == 0 and not d.is_changing, "it starts afresh")
+  $.assert(not d.changes.is_unsaved and d.selected == 0 and not d.changes.is_changing, "it starts afresh")
   $.assert(not undo(d!, h!) and colour(d, 0) == 1, "with nothing to undo")
 end
 
@@ -165,7 +165,8 @@ fn a_slot_is_added_after_another(d: !palette_document.Document, h: !palette_docu
   make_named(d!, h!, 3)
   palette_document.add_slot_after(d!, 0)
   end_frame(d!, h!)
-  $.assert(d.palette.count == 4 and d.selected == 1 and d.is_unsaved, "there is one more, selected and to be saved")
+  $.assert(d.palette.count == 4 and d.selected == 1 and d.changes.is_unsaved,
+           "there is one more, selected and to be saved")
   $.assert(colour(d, 1) == 1 and is_named(d, 1, "colour_2"), "with the colour before it and the name of its place")
   painted := d.palette.slots[1].painted or 99
   $.assert(painted == 99, "and no painted colour")
@@ -182,14 +183,14 @@ fn a_slot_is_deleted(d: !palette_document.Document, h: !palette_document.History
   palette_document.delete_selected(d!)
   end_frame(d!, h!)
   $.assert(d.palette.count == 2 and is_named(d, 0, "a") and is_named(d, 1, "c"), "it is gone")
-  $.assert(d.selected == 1 and d.is_unsaved, "the next one is selected")
+  $.assert(d.selected == 1 and d.changes.is_unsaved, "the next one is selected")
   palette_document.delete_selected(d!)
   end_frame(d!, h!)
   $.assert(d.palette.count == 1 and d.selected == 0, "or the last one")
-  d!.is_unsaved = false
+  d!.changes.is_unsaved = false
   palette_document.delete_selected(d!)
   end_frame(d!, h!)
-  $.assert(d.palette.count == 1 and is_named(d, 0, "a") and not d.is_unsaved, "one slot stays")
+  $.assert(d.palette.count == 1 and is_named(d, 0, "a") and not d.changes.is_unsaved, "one slot stays")
   $.assert(undo(d!, h!) and undo(d!, h!) and is_as_made(d) and d.selected == 1, "each is a step")
 end
 
@@ -200,10 +201,10 @@ fn a_palette_is_full(d: !palette_document.Document, h: !palette_document.History
     end_frame(d!, h!)
   end
   $.assert(d.palette.count == 256 and is_named(d, 255, "colour_256"), "256 slots")
-  d!.is_unsaved = false
+  d!.changes.is_unsaved = false
   palette_document.add_slot_after(d!, 255)
   end_frame(d!, h!)
-  $.assert(d.palette.count == 256 and d.selected == 255 and not d.is_unsaved, "and no more")
+  $.assert(d.palette.count == 256 and d.selected == 255 and not d.changes.is_unsaved, "and no more")
 end
 
 fn a_slot_is_moved(d: !palette_document.Document, h: !palette_document.History)
@@ -215,10 +216,10 @@ fn a_slot_is_moved(d: !palette_document.Document, h: !palette_document.History)
   palette_document.move_selected(d!, 1)
   end_frame(d!, h!)
   $.assert(is_named(d, 0, "b") and is_named(d, 1, "a") and is_named(d, 2, "c"), "and back by one")
-  d!.is_unsaved = false
+  d!.changes.is_unsaved = false
   palette_document.move_selected(d!, 1)
   end_frame(d!, h!)
-  $.assert(not d.is_unsaved, "to where it is, is no change")
+  $.assert(not d.changes.is_unsaved, "to where it is, is no change")
   $.assert(undo(d!, h!) and undo(d!, h!) and is_as_made(d) and d.selected == 0, "each is a step")
 end
 
@@ -227,7 +228,7 @@ fn a_slot_is_renamed(d: !palette_document.Document, h: !palette_document.History
   d!.selected = 1
   palette_document.rename_selected(d!, "sky")
   end_frame(d!, h!)
-  $.assert(is_named(d, 1, "sky") and colour(d, 1) == 2 and d.is_unsaved, "it has the name")
+  $.assert(is_named(d, 1, "sky") and colour(d, 1) == 2 and d.changes.is_unsaved, "it has the name")
   $.assert(undo(d!, h!) and is_as_made(d), "which is a step")
 end
 
@@ -254,7 +255,7 @@ fn makes_ramp(d: !palette_document.Document, h: !palette_document.History, from:
   before := d.palette
   palette_document.make_ramp(d!, to)
   end_frame(d!, h!)
-  $.assert(d.selected == from and d.is_unsaved, "the selected slot stays so, and the ramp is to be saved")
+  $.assert(d.selected == from and d.changes.is_unsaved, "the selected slot stays so, and the ramp is to be saved")
   $.assert(colour(d, 0) == 7 and colour(d, 6) == 7, "what is outside stays")
   for i in 0..<wanted.len do
     return false if colour(d, 1 + i) != wanted[i]
@@ -264,10 +265,10 @@ fn makes_ramp(d: !palette_document.Document, h: !palette_document.History, from:
     names_and_painted_stay!.slots[i].colour = 7
   end
   $.assert(palette.is_same_palette(names_and_painted_stay, before), "and so do names and painted colours")
-  d!.is_unsaved = false
+  d!.changes.is_unsaved = false
   palette_document.make_ramp(d!, to)
   end_frame(d!, h!)
-  $.assert(not d.is_unsaved, "again it changes nothing")
+  $.assert(not d.changes.is_unsaved, "again it changes nothing")
   $.assert(undo(d!, h!) and palette.is_same_palette(d.palette, before) and not undo(d!, h!), "it is one step")
   true
 end
@@ -277,7 +278,7 @@ fn a_ramp_needs_a_slot_between(d: !palette_document.Document, h: !palette_docume
   for to in 0..<2 as usize do
     palette_document.make_ramp(d!, to)
     end_frame(d!, h!)
-    $.assert(is_as_made(d) and not d.is_unsaved, "nothing is between a slot and itself, or its neighbour")
+    $.assert(is_as_made(d) and not d.changes.is_unsaved, "nothing is between a slot and itself, or its neighbour")
   end
 end
 

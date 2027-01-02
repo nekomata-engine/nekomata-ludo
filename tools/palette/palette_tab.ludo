@@ -1,6 +1,7 @@
 -- The Palette tab: what its input does, and how it looks.
 
 use "../editors.ludo"
+use "../open_file.ludo"
 use "../window/controls.ludo"
 use "../window/keys.ludo"
 use "../window/theme.ludo"
@@ -36,7 +37,7 @@ pub fn hear(open: !editors.Editors, w: !controls.Window)
   hear_shortcuts(open!) if not w.is_typing and not palette_editor.has_open_field(open.palette)
   if i := slot_under(open.palette.document.palette.count, w) then
     if w.pressed and keys.is_shift_down() then
-      palette_ramp.make(open!, i) if not open.palette.document.is_changing
+      palette_ramp.make(open!, i) if not open.palette.document.changes.is_changing
     elseif w.pressed then
       open!.palette.document.selected = i
       palette_slots.begin_drag(open!)
@@ -78,7 +79,7 @@ pub fn draw(open: editors.Editors, w: controls.Window, screen: !Target)
     palette_dials.draw(open.palette, w, screen!)
     palette_greyscale.draw(open.greyscale, w, screen!)
   end
-  first_palette.draw(open, w, screen!) if palette_editor.is_missing(open.palette)
+  first_palette.draw(open, w, screen!) if open_file.is_missing(open.palette.file)
   off_palette.draw(open, w, screen!)
   preview_view.draw(open.preview, w, screen!)
   draw_warning(screen!) if not open.palette.has_library
@@ -86,12 +87,14 @@ end
 
 fn draw_intro(screen: !Target, e: palette_editor.PaletteEditor)
   room: ![80]u8 = { [_] = 0 }
-  controls.write_in(screen!, "not saved", palette_layout.NOT_SAVED, controls.LARGE, theme.danger()) if e.not_saved
-  if e.is_unreadable then
+  if e.file.is_not_saved then
+    controls.write_in(screen!, "not saved", palette_layout.NOT_SAVED, controls.LARGE, theme.danger())
+  end
+  if e.file.is_unreadable then
     draw_read_only(screen!, "the file could not be read")
     return
   end
-  match e.state do
+  match e.file.state do
     unread then return end
     missing then
       controls.write_in(screen!, "This folder has no palette.ludo", palette_layout.INTRO, controls.LARGE,

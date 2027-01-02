@@ -5,14 +5,13 @@
 -- as many commands as it likes in as many frames, and finishes it when it ends.
 --
 -- The steps are in a value of their own. They are large, and ludo's interpreter copies all of a
--- `persist` in each frame that marks it, as input marks what is open. So the document only notes what
--- the history is to do, and `keep` does it once, after the input of a frame that needs it.
+-- `persist` in each frame that marks it, as input marks what is open. tools/changes.ludo says when they
+-- follow.
 
+use "../changes.ludo"
 use "./colours.ludo"
 use "./palette.ludo"
 use "../letters.ludo"
-
-const MOST_STEPS: usize = 64 -- with more, the oldest is forgotten
 
 type Step = struct
   palette:  palette.Palette = {}
@@ -20,31 +19,25 @@ type Step = struct
 end
 
 pub type Document = struct
-  palette:     palette.Palette = {} -- as it is shown, with the change that is under way
-  selected:    usize = 0 -- a palette slot's index, where there is one
-  can_change:  bool = false
-  is_changing: bool = false
-  is_unsaved:  bool = false -- a change was finished, and nobody has tried to write it yet
-  next_id:     u32 = 0 -- no slot has had it yet, those that were undone neither
-  before:      Step = {} -- of the change that is under way, or was finished in this frame
-  is_new:      bool = true -- these are for `keep`
-  is_finished: bool = false
-  is_undoing:  bool = false
-  gone:        TextBuf[palette.LONGEST_NAME] = {} -- a name that `keep` took away, by undoing, or nothing
+  palette:  palette.Palette = {} -- as it is shown, with the change that is under way
+  selected: usize = 0 -- a palette slot's index, where there is one
+  next_id:  u32 = 0 -- no slot has had it yet, those that were undone neither
+  changes:  changes.Changes = {}
+  before:   Step = {} -- of the change that is under way, or was finished in this frame
+  gone:     TextBuf[palette.LONGEST_NAME] = {} -- a name that `keep` took away, by undoing, or nothing
 end
 
--- What each finished change began with, in a ring.
+-- What each finished change began with.
 pub type History = struct
-  steps: [MOST_STEPS]Step = { [_] = {} }
-  next:  usize = 0 -- the place of the next one
-  count: usize = 0
+  kept:  changes.Kept = {}
+  steps: [changes.MOST_STEPS]Step = { [_] = {} }
 end
 
 -- Another palette, with no history.
 pub fn open(d: !Document, p: palette.Palette, can_change: bool)
   d! = {}
   d!.palette = p
-  d!.can_change = can_change
+  d!.changes.can_change = can_change
   for i in 0..<p.count do
     d!.palette.slots[i].id = i as u32
   end
@@ -55,72 +48,51 @@ end
 -- Changes
 -- ---------------------------------------------------------------------------
 
--- False where one is under way already, where one was finished in this frame, and where the palette
--- cannot be changed.
+-- False as `changes.begin` is.
 pub fn begin_change(d: !Document) -> bool
-  return false if d.is_changing or d.is_finished or not d.can_change
+  return false if not changes.begin(d!.changes)
   d!.before.palette = d.palette
   d!.before.selected = d.selected
-  d!.is_changing = true
   true
 end
 
--- Makes a step of it. One that left the palette as it was is none, and is not to be saved.
 pub fn finish_change(d: !Document)
-  return if not d.is_changing
-  d!.is_changing = false
-  return if palette.is_same_palette(d.before.palette, d.palette)
-  d!.is_finished = true
-  d!.is_unsaved = true
+  return if not d.changes.is_changing
+  changes.finish(d!.changes, palette.is_same_palette(d.before.palette, d.palette))
 end
 
 -- The palette without the change that is under way: what the file is to have.
 pub fn finished(d: Document) -> palette.Palette
-  return d.before.palette if d.is_changing
+  return d.before.palette if d.changes.is_changing
   d.palette
 end
 
 -- As if it had not begun.
 pub fn drop_change(d: !Document)
-  return if not d.is_changing
-  d!.is_changing = false
-  d!.palette = d.before.palette
-  d!.selected = d.before.selected
+  put_back(d!, d.before) if changes.drop(d!.changes)
 end
 
 -- Takes back the change that is under way, or else the last step, if there is one. The slot that was
 -- selected then is so again, which shows what was taken back.
 pub fn undo(d: !Document)
-  if d.is_changing then
-    drop_change(d!)
-  else
-    d!.is_undoing = true
-  end
+  put_back(d!, d.before) if changes.undo(d!.changes)
+end
+
+fn put_back(d: !Document, step: Step)
+  d!.palette = step.palette
+  d!.selected = step.selected
 end
 
 pub fn needs_history(d: Document) -> bool
-  d.is_new or d.is_finished or d.is_undoing
+  changes.needs_history(d.changes)
 end
 
 pub fn keep(d: !Document, h: !History)
   d!.gone.clear()
-  h!.count = 0 if d.is_new
-  if d.is_finished then
-    h!.steps[h.next] = d.before
-    h!.next = (h.next + 1) % MOST_STEPS
-    h!.count += 1 if h.count < MOST_STEPS
+  if step := changes.keep(d!.changes, h!.kept, h!.steps, d.before) then
+    d!.gone = name_gone(d.palette, step.palette)
+    put_back(d!, step)
   end
-  if d.is_undoing and h.count > 0 then
-    h!.count -= 1
-    h!.next = (h.next + MOST_STEPS - 1) % MOST_STEPS
-    d!.gone = name_gone(d.palette, h.steps[h.next].palette)
-    d!.palette = h.steps[h.next].palette
-    d!.selected = h.steps[h.next].selected
-    d!.is_unsaved = true
-  end
-  d!.is_new = false
-  d!.is_finished = false
-  d!.is_undoing = false
 end
 
 -- The first name that is in the one and not in the other, or nothing.
@@ -142,12 +114,12 @@ end
 
 -- Has it written as it is, which is no step.
 pub fn save_as_it_is(d: !Document)
-  d!.is_unsaved = true if d.can_change
+  d!.changes.is_unsaved = true if d.changes.can_change
 end
 
 pub fn set_colour(d: !Document, slot: usize, colour: u32)
   is_alone := begin_change(d!)
-  return if not d.is_changing
+  return if not d.changes.is_changing
   d!.palette.slots[slot].colour = colour
   finish_change(d!) if is_alone
 end
@@ -157,7 +129,7 @@ end
 pub fn put_slot(d: !Document, at: usize, slot: palette.PaletteSlot)
   return if d.palette.count == palette.MOST_SLOTS
   is_alone := begin_change(d!)
-  return if not d.is_changing
+  return if not d.changes.is_changing
   i := d.palette.count
   while i > at do
     d!.palette.slots[i] = d.palette.slots[i - 1]
@@ -181,7 +153,7 @@ end
 pub fn delete_selected(d: !Document)
   return if d.palette.count <= 1
   is_alone := begin_change(d!)
-  return if not d.is_changing
+  return if not d.changes.is_changing
   for i in d.selected + 1..<d.palette.count do
     d!.palette.slots[i - 1] = d.palette.slots[i]
   end
@@ -193,7 +165,7 @@ end
 -- To the place `to`. Those between the two make room.
 pub fn move_selected(d: !Document, to: usize)
   is_alone := begin_change(d!)
-  return if not d.is_changing
+  return if not d.changes.is_changing
   slot := d.palette.slots[d.selected]
   i := d.selected
   while i < to do
@@ -212,7 +184,7 @@ end
 -- To a name for which `palette.why_no_new_name` has no reason.
 pub fn rename_selected(d: !Document, name: []u8)
   is_alone := begin_change(d!)
-  return if not d.is_changing
+  return if not d.changes.is_changing
   d!.palette.slots[d.selected].name.clear()
   d!.palette.slots[d.selected].name.append(name)
   finish_change(d!) if is_alone
@@ -228,7 +200,7 @@ pub fn make_ramp(d: !Document, to: usize)
   end
   return if last - first < 2
   is_alone := begin_change(d!)
-  return if not d.is_changing
+  return if not d.changes.is_changing
   from := colours.lab_of(d.palette.slots[first].colour)
   until := colours.lab_of(d.palette.slots[last].colour)
   for i in first + 1..<last do
