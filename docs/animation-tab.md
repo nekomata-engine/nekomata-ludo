@@ -170,7 +170,8 @@ Each finished change is one step of undo, and is saved at once. Undo is saved to
 anew when you open another file or when another program changes this one.
 
 When a file cannot be written, *not saved* shows in red at the top. The next change writes the whole file, and so that
-one too.
+one too. Before another file opens, the tab tries again. If that fails too, this file stays open with your changes, and
+a message says so.
 
 ## The sprite sheet
 

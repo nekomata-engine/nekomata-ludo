@@ -132,17 +132,31 @@ pub fn look_at_file(e: !AnimationEditor, folder: $.storage.Folder, m: !message.M
   end
 end
 
--- After all input. Writes the file when a change was finished since the last time, an undone one too.
+-- After all input. Writes the file when a change was finished since the last time, an undone one too. Before another
+-- file opens, it also tries again what the disk refused. Where that is refused again, the file stays open, as its changes
+-- are nowhere else.
 pub fn save(e: !AnimationEditor, folder: $.storage.Folder, m: !message.Message)
-  return if not e.document.changes.is_unsaved
+  leaves := is_to_leave(e)
+  return if not e.document.changes.is_unsaved and not (leaves and e.file.is_not_saved)
   look_at_file(e!, folder, m!)
   e!.files.is_listed = false if open_file.is_missing(e.file) -- another file is to open at once
-  return if not e.document.changes.is_unsaved -- it was dropped
+  return if not e.document.changes.is_unsaved and not e.file.is_not_saved -- it was dropped
   e!.document.changes.is_unsaved = false
   bytes: !TextBuf[animation_file.LONGEST_FILE] = {}
   animation_file.write(e.document.animations, bytes!)
   open_file.write(e!.file, folder, bytes.view())
   e!.text.is_stale = true
+  return if not leaves or not e.file.is_not_saved
+  e!.wanted = none
+  e!.file_actions.wish = none
+  open_file.say(m!, e.file, "could not be saved, so it stays open.")
+end
+
+-- The input asks for another file, or for a new one.
+fn is_to_leave(e: AnimationEditor) -> bool
+  return true if _i := e.wanted
+  return false unless wish := e.file_actions.wish
+  return wish == animation_file_actions.Wish.new_file
 end
 
 -- What is in it is for the look that follows in the same frame. The speed, and whether all stands still, stay. Input
