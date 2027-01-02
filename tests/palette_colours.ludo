@@ -1,0 +1,135 @@
+-- The colours' maths and what the dials remember. test_tools_dials.c plays this beside a copy of the
+-- tools. The expected values are those of nekomata's manual and of its own tests.
+
+use "./tools/palette/colours.ludo"
+
+const RED:  u32 = 0xff004d
+const BLUE: u32 = 0x29adff
+
+fn is_near(a: f64, b: f64, by: f64) -> bool
+  a - b <= by and b - a <= by
+end
+
+-- One step of each channel is the most that rounding may do.
+fn is_same_but_for_rounding(a: u32, b: u32) -> bool
+  for i in 0 as u32..<3 do
+    shift := i * 8
+    return false if not is_near((a >> shift & 255) as f64, (b >> shift & 255) as f64, 1.0)
+  end
+  true
+end
+
+fn set(rgb: u32, part: colours.Part, value: f64) -> colours.Parts
+  colours.with_part(colours.parts_of(rgb), part, value)
+end
+
+-- The parts in the order of colours.Part.
+fn part(p: colours.Parts, i: usize) -> f64
+  ORDER: [7]colours.Part = {
+    colours.Part.red, colours.Part.green, colours.Part.blue, colours.Part.hue, colours.Part.saturation,
+    colours.Part.value, colours.Part.lightness,
+  }
+  colours.value_of(p, ORDER[i])
+end
+
+fn has_parts(rgb: u32, parts: [7]f64) -> bool
+  p := colours.parts_of(rgb)
+  for i in 0..<parts.len do
+    return false if not is_near(part(p, i), parts[i], 0.5)
+  end
+  true
+end
+
+fn a_colour_has_its_parts()
+  $.assert(has_parts(0xffff00, { 255.0, 255.0, 0.0, 60.0, 100.0, 100.0, 97.0 }), "pure yellow")
+  $.assert(has_parts(0x0000ff, { 0.0, 0.0, 255.0, 240.0, 100.0, 100.0, 45.0 }), "pure blue")
+  $.assert(has_parts(RED, { 255.0, 0.0, 77.0, 342.0, 100.0, 100.0, 63.0 }), "Pico-8's red")
+  $.assert(has_parts(0xffffff, { 255.0, 255.0, 255.0, 0.0, 0.0, 100.0, 100.0 }), "white")
+  $.assert(has_parts(0, { 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0 }), "black")
+end
+
+fn a_part_can_be_set()
+  $.assert(set(RED, colours.Part.red, 17.0).rgb == 0x11004d, "red")
+  $.assert(set(RED, colours.Part.green, 17.0).rgb == 0xff114d, "green")
+  $.assert(set(RED, colours.Part.blue, 17.0).rgb == 0xff0011, "blue")
+  $.assert(set(0xff0000, colours.Part.hue, 120.0).rgb == 0x00ff00, "hue")
+  $.assert(set(0xff0000, colours.Part.hue, 300.0).rgb == 0xff00ff, "another hue")
+  $.assert(set(0xff0000, colours.Part.saturation, 50.0).rgb == 0xff8080, "saturation")
+  $.assert(set(0xff0000, colours.Part.value, 20.0).rgb == 0x330000, "value")
+end
+
+-- Where RGB has no colour as strong at that lightness, it fades.
+fn lightness_keeps_the_hue()
+  $.assert(is_same_but_for_rounding(set(RED, colours.Part.lightness, 85.0).rgb, 0xffb9ba), "a light red")
+  $.assert(is_same_but_for_rounding(set(BLUE, colours.Part.lightness, 85.0).rgb, 0x9fd5ff), "a light blue")
+  FROM: [4]u32 = { RED, BLUE, 0x0000ff, 0x808080 }
+  for i in 0..<FROM.len do
+    $.assert(set(FROM[i], colours.Part.lightness, 0.0).rgb == 0, "at 0 it is black")
+    $.assert(set(FROM[i], colours.Part.lightness, 100.0).rgb == 0xffffff, "at 100 it is white")
+    for tenth in 1 as u32..<10 do
+      light := tenth as f64 * 10.0
+      found := colours.parts_of(set(FROM[i], colours.Part.lightness, light).rgb)
+      $.assert(is_near(colours.value_of(found, colours.Part.lightness), light, 0.5), "it has the lightness that was set")
+      wanted := colours.lab_of(FROM[i])
+      across := found.lab.a * wanted.b - found.lab.b * wanted.a -- 0 where the two have one hue
+      $.assert(is_near(across, 0.0, 0.0005), "and the hue that it had")
+      $.assert(found.lab.a * wanted.a + found.lab.b * wanted.b >= 0.0, "and not the opposite one")
+    end
+  end
+end
+
+fn to_an_end_and_back()
+  FROM: [5]u32 = { RED, BLUE, 0x008751, 0x83769c, 0x1d2b53 }
+  PARTS: [3]colours.Part = { colours.Part.saturation, colours.Part.value, colours.Part.lightness }
+  for i in 0..<FROM.len do
+    for j in 0..<PARTS.len do
+      start := colours.parts_of(FROM[i])
+      was   := colours.value_of(start, PARTS[j])
+      low   := colours.with_part(start, PARTS[j], 0.0)
+      high  := colours.with_part(low, PARTS[j], 100.0)
+      $.assert(colours.with_part(low, PARTS[j], was).rgb == FROM[i], "from 0 the colour comes back")
+      $.assert(colours.with_part(high, PARTS[j], was).rgb == FROM[i], "and from 100")
+    end
+  end
+end
+
+-- What one dial loses, another still has.
+fn a_hue_is_remembered_between_dials()
+  white := set(BLUE, colours.Part.lightness, 100.0)
+  hue   := colours.value_of(colours.parts_of(BLUE), colours.Part.hue)
+  $.assert(is_near(colours.value_of(white, colours.Part.hue), hue, 0.01), "white has the hue that it had")
+  tinted := colours.parts_of(colours.with_part(white, colours.Part.saturation, 80.0).rgb)
+  $.assert(is_near(colours.value_of(tinted, colours.Part.hue), hue, 2.0), "for saturation too")
+  black := set(RED, colours.Part.value, 0.0)
+  $.assert(black.rgb == 0, "with no value it is black")
+  lit := colours.with_part(black, colours.Part.lightness, 63.0).rgb
+  $.assert(lit >> 16 > 200 and (lit >> 8 & 255) < 60, "and lightness brings its red back")
+  grey := colours.with_part(set(RED, colours.Part.saturation, 0.0), colours.Part.lightness, 40.0).rgb
+  $.assert(grey & 255 == grey >> 16 and grey & 255 == grey >> 8 & 255, "what was made grey stays grey")
+end
+
+-- Each value set to what it is, and the whole circle of hues.
+fn nothing_changes_by_itself()
+  for i in 0 as u32..<400 do
+    rgb := i * 41941 + i
+    start := colours.parts_of(rgb)
+    $.assert(colours.with_part(start, colours.Part.hue, start.hsv.h).rgb == rgb, "through HSV and back")
+    light := colours.value_of(start, colours.Part.lightness)
+    $.assert(colours.with_part(start, colours.Part.lightness, light).rgb == rgb, "through lightness and back")
+  end
+  p := colours.parts_of(0x292825)
+  for degrees in 0 as u32..<360 do
+    p = colours.with_part(p, colours.Part.hue, degrees as f64)
+  end
+  was := colours.parts_of(0x292825).hsv
+  $.assert(p.hsv.s == was.s and p.hsv.v == was.v, "turning the hue leaves the other two as they are")
+end
+
+a_colour_has_its_parts()
+a_part_can_be_set()
+lightness_keeps_the_hue()
+to_an_end_and_back()
+a_hue_is_remembered_between_dials()
+nothing_changes_by_itself()
+
+$.print("the colours' maths is as it should be")

@@ -30,6 +30,7 @@ frame(screen: !Target, scratch: !Scratch)
   message.pass(open!.message)
   open!.tab = controls.choose_tab(window, TABS, open.tab)
   palette_tab.hear(open!, window!)
+  controls.keep_pointer(window)
   if palette_document.needs_history(open.palette.document) then
     palette_document.keep(open!.palette.document, history!)
   end
