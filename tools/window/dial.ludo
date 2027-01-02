@@ -247,11 +247,27 @@ end
 -- Drawing
 -- ---------------------------------------------------------------------------
 
--- The sweep goes clockwise from the bottom left to the bottom right, in so many short lines, for want
--- of an arc.
+-- The sweep goes clockwise from the bottom left to the bottom right, in short lines for want of an arc.
 const FROM:  f64 = 2.356194490192345 -- radians clockwise from the right: 135 degrees
 const WHOLE: f64 = 4.71238898038469 -- 270 degrees
-const LINES: u32 = 24
+const LINES: usize = 18
+
+type Point = struct
+  x: f32
+  y: f32
+end
+
+-- Where the lines meet, each 15 degrees after the one before, on a circle of radius 1. Worked out here
+-- each time, they would cost more than all else in a frame.
+const MEET: [19]Point = {
+  { x = -0.7071068, y = 0.7071068 }, { x = -0.8660254, y = 0.5 }, { x = -0.9659258, y = 0.258819 },
+  { x = -1.0, y = 0.0 }, { x = -0.9659258, y = -0.258819 }, { x = -0.8660254, y = -0.5 },
+  { x = -0.7071068, y = -0.7071068 }, { x = -0.5, y = -0.8660254 }, { x = -0.258819, y = -0.9659258 },
+  { x = 0.0, y = -1.0 }, { x = 0.258819, y = -0.9659258 }, { x = 0.5, y = -0.8660254 },
+  { x = 0.7071068, y = -0.7071068 }, { x = 0.8660254, y = -0.5 }, { x = 0.9659258, y = -0.258819 },
+  { x = 1.0, y = 0.0 }, { x = 0.9659258, y = 0.258819 }, { x = 0.8660254, y = 0.5 },
+  { x = 0.7071068, y = 0.7071068 },
+}
 
 pub fn draw(d: Dials, screen: !Target, row: []Dial)
   for i in 0..<row.len do
@@ -262,31 +278,37 @@ end
 
 fn draw_one(screen: !Target, one: Dial)
   at := place_of(one.scale, one.value)
-  draw_ring(screen!, one, 1.0, theme.surface_high())
-  draw_ring(screen!, one, at, one.colour) if at > 0.0
+  angle := FROM + at * WHOLE
+  tip: Point = { x = precise.cos(angle) as f32, y = precise.sin(angle) as f32 }
+  whole_lines := (at * LINES as f64) as usize
+  draw_ring(screen!, one, whole_lines, LINES, theme.surface_high())
+  if at > 0.0 then
+    draw_ring(screen!, one, 0, whole_lines, one.colour)
+    draw_piece(screen!, one, MEET[whole_lines], tip, one.colour)
+  end
   cap := RADIUS - 10.0
   screen!.fill_ellipse({ position = $.vec2(one.x - cap, one.y - cap), size = $.vec2(cap * 2.0, cap * 2.0),
                          paint = theme.surface_high() })
-  screen!.stroke_line({ point_a = $.vec2(one.x, one.y), point_b = on_sweep(one, RADIUS - 12.0, at), thickness = 3.0,
-                        paint = one.colour })
+  screen!.stroke_line({ point_a = $.vec2(one.x, one.y), point_b = on_circle(one, tip, RADIUS - 12.0),
+                        thickness = 3.0, paint = one.colour })
   words: controls.Box = { x = one.x - 44.0, y = one.y + 40.0, w = 88.0, h = 24.0 }
   controls.write_in_middle(screen!, one.name, words, controls.LARGE, one.colour)
   room: ![16]u8 = { [_] = 0 }
   controls.write_in_middle(screen!, format(room!, "{}", whole(one)), field_box(one), controls.LARGE, theme.text())
 end
 
--- The sweep from its beginning to `to`, which is 1 for all of it.
-fn draw_ring(screen: !Target, one: Dial, to: f64, colour: $.Color)
-  lines := precise.ceil(to * LINES as f64) as u32
-  from  := on_sweep(one, RADIUS - 3.0, 0.0)
-  for i in 0 as u32..<lines do
-    next := on_sweep(one, RADIUS - 3.0, precise.min((i + 1) as f64 / LINES as f64, to))
-    screen!.stroke_line({ point_a = from, point_b = next, thickness = 6.0, paint = colour })
-    from = next
+-- The lines of the sweep from one up to another.
+fn draw_ring(screen: !Target, one: Dial, first: usize, last: usize, colour: $.Color)
+  for i in first..<last do
+    draw_piece(screen!, one, MEET[i], MEET[i + 1], colour)
   end
 end
 
-fn on_sweep(one: Dial, radius: f32, at: f64) -> $.vec2
-  angle := FROM + at * WHOLE
-  $.vec2(one.x + (precise.cos(angle) * radius as f64) as f32, one.y + (precise.sin(angle) * radius as f64) as f32)
+fn draw_piece(screen: !Target, one: Dial, from: Point, to: Point, colour: $.Color)
+  screen!.stroke_line({ point_a = on_circle(one, from, RADIUS - 3.0), point_b = on_circle(one, to, RADIUS - 3.0),
+                        thickness = 6.0, paint = colour })
+end
+
+fn on_circle(one: Dial, at: Point, radius: f32) -> $.vec2
+  $.vec2(one.x + at.x * radius, one.y + at.y * radius)
 end

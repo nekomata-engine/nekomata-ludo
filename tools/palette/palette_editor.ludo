@@ -4,6 +4,7 @@
 use "../window/message.ludo"
 use "../window/text_field.ludo"
 use "./palette.ludo"
+use "./palette_dials.ludo"
 use "./palette_document.ludo"
 use "./palette_file.ludo"
 
@@ -24,6 +25,7 @@ pub type PaletteEditor = struct
   not_saved:   bool = false -- the last write failed, so the file has not what the document has
   has_library: bool = false -- the game has nekomata, which its palette's file needs
   hex:         text_field.TextField = {}
+  dials:       palette_dials.PaletteDials = {}
 end
 
 pub fn is_empty(e: PaletteEditor) -> bool

@@ -5,6 +5,7 @@ use "../window/controls.ludo"
 use "../window/keys.ludo"
 use "../window/theme.ludo"
 use "./palette.ludo"
+use "./palette_dials.ludo"
 use "./palette_document.ludo"
 use "./palette_editor.ludo"
 use "./palette_hex.ludo"
@@ -17,6 +18,7 @@ use "./palette_layout.ludo"
 -- First what can have the keys or the mouse for itself, then the rest.
 pub fn hear(open: !editors.Editors, w: !controls.Window)
   palette_hex.hear(open!, w!)
+  palette_dials.hear(open!, w!)
   hear_shortcuts(open!) if not w.is_typing
   if i := slot_under(open.palette.document.palette.count, w) then
     open!.palette.document.selected = i if w.pressed
@@ -50,6 +52,7 @@ pub fn draw(open: editors.Editors, w: controls.Window, screen: !Target)
   if not palette_editor.is_empty(open.palette) then
     draw_selected(screen!, palette_editor.selected_slot(open.palette), open.palette)
     palette_hex.draw(open.palette, w, screen!)
+    palette_dials.draw(open.palette, w, screen!)
   end
   draw_warning(screen!) if not open.palette.has_library
 end

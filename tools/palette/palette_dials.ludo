@@ -1,0 +1,169 @@
+-- The selected slot's colour on four dials: red, green and blue, or hue, saturation and value, and
+-- lightness beside either. Below them is the button that gives the slot its painted colour again.
+
+use "../editors.ludo"
+use "../window/controls.ludo"
+use "../window/dial.ludo"
+use "../window/theme.ludo"
+use "./colours.ludo"
+use "./palette.ludo"
+use "./palette_document.ludo"
+use "./palette_editor.ludo"
+
+const RGB:   controls.Box = { x = 1094.0, y = 298.0, w = 76.0, h = 30.0 }
+const HSV:   controls.Box = { x = 1172.0, y = 298.0, w = 76.0, h = 30.0 }
+const WHY:   controls.Box = { x = 890.0, y = 334.0, w = 360.0, h = 8.0 } -- a number is refused
+const RESET: controls.Box = { x = 890.0, y = 514.0, w = 260.0, h = 36.0 }
+
+const LEFT:  f32 = 934.0 -- the middle of the first dial
+const APART: f32 = 90.0
+const DOWN:  f32 = 402.0
+
+-- What the dials show. A colour alone forgets its hue when it turns grey, so what they were turned to
+-- is kept for as long as the slot is selected and has the colour that they gave it.
+type Shown = struct
+  parts: colours.Parts = {}
+  slot:  ?usize = none -- it is of this one
+end
+
+pub type PaletteDials = struct
+  is_rgb: bool = false
+  dials:  dial.Dials = {}
+  shown:  Shown = {}
+end
+
+-- Of the slot that is selected, which has this colour.
+fn parts_of(shown: Shown, selected: usize, colour: u32) -> colours.Parts
+  if slot := shown.slot then
+    return shown.parts if slot == selected and shown.parts.rgb == colour
+  end
+  colours.parts_of(colour)
+end
+
+-- What the dial at this place is for.
+fn part_at(is_rgb: bool, i: usize) -> colours.Part
+  return colours.Part.lightness if i == 3
+  if is_rgb then
+    return colours.Part.red if i == 0
+    return colours.Part.green if i == 1
+    return colours.Part.blue
+  end
+  return colours.Part.hue if i == 0
+  return colours.Part.saturation if i == 1
+  colours.Part.value
+end
+
+-- The round numbers of red, green and blue are those of two same digits in hex. The others are finer
+-- than the whole numbers that they show, so that a drag back to where it began ends on the same colour.
+fn row_of(parts: colours.Parts, is_rgb: bool) -> [4]dial.Dial
+  byte:    dial.Scale = { most = 255.0, step = 17.0 }
+  hundred: dial.Scale = { most = 100.0, step = 5.0, per_unit = 100.0 }
+  degrees: dial.Scale = { most = 359.0, step = 15.0, per_unit = 100.0 }
+  light := dial_of(parts, 3, colours.Part.lightness, "light", hundred, $.rgb8(0xe0, 0xe0, 0xe0))
+  if is_rgb then
+    return {
+      dial_of(parts, 0, colours.Part.red, "R", byte, $.rgb8(0xe8, 0x48, 0x48)),
+      dial_of(parts, 1, colours.Part.green, "G", byte, $.rgb8(0x48, 0xc8, 0x60)),
+      dial_of(parts, 2, colours.Part.blue, "B", byte, $.rgb8(0x48, 0x84, 0xf0)),
+      light,
+    }
+  end
+  return {
+    dial_of(parts, 0, colours.Part.hue, "H", degrees, $.rgb8(0xb8, 0x70, 0xe8)),
+    dial_of(parts, 1, colours.Part.saturation, "S", hundred, $.rgb8(0x40, 0xc0, 0xc0)),
+    dial_of(parts, 2, colours.Part.value, "V", hundred, $.rgb8(0xf0, 0xa0, 0x40)),
+    light,
+  }
+end
+
+fn dial_of(parts: colours.Parts, i: usize, part: colours.Part, name: string, scale: dial.Scale,
+           colour: $.Color) -> dial.Dial
+  return { x = LEFT + i as f32 * APART, y = DOWN, name = name, scale = scale,
+           value = colours.value_of(parts, part), colour = colour }
+end
+
+-- ---------------------------------------------------------------------------
+-- Input
+-- ---------------------------------------------------------------------------
+
+pub fn hear(open: !editors.Editors, w: !controls.Window)
+  return if open.palette.document.palette.count == 0 or open.palette.hex.is_open
+  -- It was undone in the middle of the drag.
+  if open.palette.dials.dials.is_turning and not open.palette.document.is_changing then
+    dial.let_go(open!.palette.dials.dials)
+  end
+  selected := open.palette.document.selected
+  parts := parts_of(open.palette.dials.shown, selected, open.palette.document.palette.slots[selected].colour)
+  open!.palette.dials.shown = { parts = parts, slot = selected }
+  if dial.hear(open!.palette.dials.dials, w!, row_of(parts, open.palette.dials.is_rgb)) then
+    if palette_editor.may_change(open.palette, open!.message) then
+      turn(open!.palette)
+    else
+      dial.let_go(open!.palette.dials.dials)
+    end
+  end
+  hear_buttons(open!.palette, w)
+end
+
+-- What was done to a dial in this frame.
+fn turn(e: !palette_editor.PaletteEditor)
+  d := e.dials.dials
+  part := part_at(e.dials.is_rgb, d.which)
+  if d.has_begun and not palette_document.begin_change(e!.document) then
+    dial.let_go(e!.dials.dials)
+    return
+  end
+  set(e!, part, d.value) if d.has_turned
+  if d.is_reset then
+    if painted := palette_editor.selected_slot(e).painted then
+      set(e!, part, colours.value_of(colours.parts_of(painted), part))
+    end
+  end
+  palette_document.finish_change(e!.document) if d.has_ended
+end
+
+fn set(e: !palette_editor.PaletteEditor, part: colours.Part, value: f64)
+  parts := colours.with_part(e.dials.shown.parts, part, value)
+  e!.dials.shown.parts = parts
+  palette_document.set_colour(e!.document, e.document.selected, parts.rgb)
+end
+
+fn hear_buttons(e: !palette_editor.PaletteEditor, w: controls.Window)
+  if controls.is_clicked(w, RGB) then
+    e!.dials.is_rgb = true
+  end
+  if controls.is_clicked(w, HSV) then
+    e!.dials.is_rgb = false
+  end
+  if controls.is_clicked(w, RESET) then -- where there is none to go back to, it does nothing
+    slot := palette_editor.selected_slot(e)
+    if painted := slot.painted then
+      palette_document.set_colour(e!.document, e.document.selected, painted)
+    end
+  end
+end
+
+-- There is a painted colour to go back to, and the slot has another.
+fn can_reset(slot: palette.Slot, can_change: bool) -> bool
+  if painted := slot.painted then
+    return can_change and painted != slot.colour
+  end
+  false
+end
+
+-- ---------------------------------------------------------------------------
+-- Drawing
+-- ---------------------------------------------------------------------------
+
+pub fn draw(e: palette_editor.PaletteEditor, w: controls.Window, screen: !Target)
+  controls.draw_button(screen!, w, RGB, "RGB", { is_on = e.dials.is_rgb })
+  controls.draw_button(screen!, w, HSV, "HSV", { is_on = not e.dials.is_rgb })
+  slot  := palette_editor.selected_slot(e)
+  parts := parts_of(e.dials.shown, e.document.selected, slot.colour)
+  dial.draw(e.dials.dials, screen!, row_of(parts, e.dials.is_rgb))
+  if e.dials.dials.field.is_open then
+    controls.write(screen!, controls.fitting(e.dials.dials.field.why.view(), WHY.w, controls.SMALL), WHY.x, WHY.y,
+                   controls.SMALL, theme.danger())
+  end
+  controls.draw_button(screen!, w, RESET, "Reset to painted", { is_off = not can_reset(slot, e.document.can_change) })
+end
