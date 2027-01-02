@@ -17,10 +17,11 @@ PLAYED = $(BUILD)/played
 # play_tools, and one for each other test_tools_*.c.
 TOOLS_TESTS = $(patsubst tests/test_%.c,play_%,$(wildcard tests/test_tools*.c))
 TEST ?= play_tools
+EXAMPLE_LIBS = anim nekomata
 
-.PHONY: check $(TOOLS_TESTS:%=run-%) run-play_library run-play_reload tools-test window-check played ludo version-check format format-check clean
+.PHONY: check $(TOOLS_TESTS:%=run-%) run-play_library run-play_reload tools-test window-check played ludo version-check copies copies-check format format-check clean
 
-check: version-check ludo
+check: version-check copies-check ludo
 	@$(MAKE) --no-print-directory -j$(JOBS) -C "$(LUDO)" -f Makefile -f "$(CURDIR)/tests/ludo.mk" CC="$(TEST_CC)" \
 	  HERE="$(CURDIR)" BUILD="$(CURDIR)/$(BUILT)" nekomata-tests
 	@$(MAKE) --no-print-directory played
@@ -44,9 +45,10 @@ window-check: ludo
 	@$(MAKE) --no-print-directory -C "$(LUDO)" CC="$(TEST_CC)" CFLAGS=-w BUILD="$(CURDIR)/$(BUILT)" play
 	tools/check-window.py $(BUILT)/play/ludo "$(LUDO)"
 
-# What the tests play: the library and the tools as they stand here, and a palette that a game has.
+# What the tests play: the libraries, the tools and the example as they stand here, and a palette that a game
+# has.
 played:
-	@rm -rf $(PLAYED) && mkdir -p $(PLAYED) && cp -r libs tools tools.ludo tests/*.ludo $(PLAYED)
+	@rm -rf $(PLAYED) && mkdir -p $(PLAYED) && cp -r libs tools tools.ludo tests/*.ludo tests/animations examples $(PLAYED)
 	@cp "$(LUDO)/examples/rooftops/palette.ludo" $(PLAYED)/rooftops_palette.ludo
 
 # Only the default folder is moved to the commit.
@@ -57,6 +59,18 @@ endif
 
 version-check:
 	@tools/check-version.sh
+
+# The example has copies of the libraries, as every game has.
+copies:
+	@for library in $(EXAMPLE_LIBS); do \
+	  rm -rf examples/animation/libs/$$library && cp -r libs/$$library examples/animation/libs/ || exit 1; \
+	done
+
+copies-check:
+	@for library in $(EXAMPLE_LIBS); do \
+	  diff -r libs/$$library examples/animation/libs/$$library || \
+	    { echo "examples/animation has an old copy of $$library: make copies" >&2; exit 1; }; \
+	done
 
 format: ludo
 	$(CLANG_FORMAT) -i --style="file:$(LUDO)/.clang-format" tests/*.[ch]

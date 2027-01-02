@@ -5,7 +5,9 @@ A library with what a game needs around its rules, written in
 sprites by number, players and their devices, prompts that show the right key, a pause menu, saves, and a
 palette that code and sprites follow.
 
-With it comes a tools window, also written in ludo, which changes a game's palette while the game runs.
+Beside it is `anim`, a library of its own that plays animations.
+
+With them comes a tools window, also written in ludo, which changes a game's palette while the game runs.
 
 It is an experiment beside [nekomata](https://github.com/nekomata-engine/nekomata), the engine whose
 games are written in Lua, and takes its names from there.
@@ -20,6 +22,17 @@ Copy the folder [`libs/nekomata`](libs/nekomata) into the `libs` folder beside y
 write `use "nekomata"`. [`nekomata.ludo`](libs/nekomata/nekomata.ludo) begins with an example and declares
 all that a game may name. The copy is yours: it changes only when you copy the folder again. Its version is
 in a line of that file.
+
+To play animations, copy [`libs/anim`](libs/anim) too, or alone: it uses no other library.
+[`anim.ludo`](libs/anim/anim.ludo) says how an animation file looks and how a game plays it.
+[`examples/animation`](examples/animation/animation.ludo) is a cat that idles, walks and bonks, a port of
+nekomata's example. Play it with
+
+```sh
+ludo examples/animation/animation.ludo
+```
+
+and change a time in its `animations/cat.ludo` meanwhile.
 
 ## Change a game's palette
 
@@ -55,7 +68,7 @@ finishes in seconds once ludo is built with its window. For that it needs CMake 
 
 `make format` formats the C files of the tests. It needs [uv](https://docs.astral.sh/uv/).
 
-### The library and ludo at the same time
+### The libraries and ludo at the same time
 
 Clone both beside each other. This tests the library over your clone of ludo as it stands, with what you
 have not committed:
@@ -80,10 +93,14 @@ for game in rooftops mypong; do
 done
 ```
 
+The example here has copies as well. `make copies` brings them up to date, and `make check` fails when they
+are not.
+
 ### Versions
 
-A version is a tag, such as `v0.1.0`, on `main`. Once it has one, `make check` fails when the library
-changes and its version line does not.
+Each library has a version of its own. A version is a tag on `main`: `v0.1.0` is one of `nekomata`, and
+`anim-v0.1.0` one of `anim`. Once it has one, `make check` fails when that library changes and its version
+line does not.
 
 ## Licence
 

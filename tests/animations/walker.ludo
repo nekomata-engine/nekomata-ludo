@@ -1,0 +1,50 @@
+-- The animations of nekomata's own tests, in the form of an animation file.
+
+use "anim"
+
+pub const WALK: usize = 0
+pub const HIT: usize = 1
+pub const IDLE: usize = 2
+pub const BLINK: usize = 3
+pub const QUIET: usize = 4
+pub const EMPTY: usize = 5
+pub const EMPTY_ONCE: usize = 6
+pub const WALK_ONCE: usize = 7
+pub const TAP: usize = 8
+
+pub const STEP_EVENT: string = "step"
+pub const LAND_EVENT: string = "land"
+pub const SWING_EVENT: string = "swing"
+pub const HIT_EVENT: string = "hit"
+pub const FLASH_EVENT: string = "flash"
+pub const TAP_EVENT: string = "tap"
+
+pub const ANIMATIONS: [9]anim.Animation = {
+  { name = "walk", first = 0, count = 3 },
+  { name = "hit", mode = anim.Mode.once, first = 3, count = 2 },
+  { name = "idle", first = 5, count = 1 },
+  { name = "blink", first = 6, count = 3 },
+  { name = "quiet", first = 9, count = 1 },
+  { name = "empty", first = 10, count = 0 },
+  { name = "empty_once", mode = anim.Mode.once, first = 10, count = 0 },
+  { name = "walk_once", mode = anim.Mode.once, first = 10, count = 3 },
+  { name = "tap", first = 13, count = 2 },
+}
+
+pub const FRAMES: [15]anim.AnimationFrame = {
+  { sprite = 10, ms = 125, event = "step" },
+  { sprite = 11, ms = 250 },
+  { sprite = 12, ms = 125, event = "land" },
+  { sprite = 20, ms = 50, event = "swing" },
+  { sprite = 21, ms = 50, event = "hit" },
+  { sprite = 1, ms = 1000 },
+  { sprite = 1, ms = 300 },
+  { sprite = 2, ms = 1, event = "flash" },
+  { sprite = 3, ms = 99 },
+  { sprite = 1, ms = 1 },
+  { sprite = 10, ms = 125, event = "step" },
+  { sprite = 11, ms = 250 },
+  { sprite = 12, ms = 125, event = "land" },
+  { sprite = 5, ms = 10, event = "tap" },
+  { sprite = 6, ms = 10, event = "tap" },
+}

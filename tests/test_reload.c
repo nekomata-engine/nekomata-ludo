@@ -170,6 +170,94 @@ static void check_a_name_that_is_gone(const char *palette, const char *mended, c
     ludo_arena_destroy(&kept);
 }
 
+/* ---- An animation file that changes ------------------------------------------------------ */
+
+#define CAT_FILE(numbers, animations, frames)                                                      \
+    "use \"anim\"\n" numbers "pub const ANIMATIONS: " animations "pub const FRAMES: " frames
+
+#define WALK_AND_BONK                                                                              \
+    CAT_FILE(                                                                                      \
+        "pub const WALK: usize = 0\npub const BONK: usize = 1\n",                                  \
+        "[2]anim.Animation = {\n  { name = \"walk\", first = 0, count = 2 },\n"                    \
+        "  { name = \"bonk\", first = 2, count = 1 },\n}\n",                                       \
+        "[3]anim.AnimationFrame = {\n  { sprite = 1, ms = 2900 }, { sprite = 2, ms = 9000 },\n"    \
+        "  { sprite = 7, ms = 300 },\n}\n")
+
+/* One more before the two. */
+#define IDLE_ADDED                                                                                 \
+    CAT_FILE("pub const IDLE: usize = 0\npub const WALK: usize = 1\npub const BONK: usize = 2\n",  \
+             "[3]anim.Animation = {\n  { name = \"idle\", first = 0, count = 1 },\n"               \
+             "  { name = \"walk\", first = 1, count = 2 },\n"                                      \
+             "  { name = \"bonk\", first = 3, count = 1 },\n}\n",                                  \
+             "[4]anim.AnimationFrame = {\n  { sprite = 5, ms = 300 },\n"                           \
+             "  { sprite = 1, ms = 2900 }, { sprite = 2, ms = 9000 },\n"                           \
+             "  { sprite = 7, ms = 300 },\n}\n")
+
+/* The walk is the last one, with another sprite. */
+#define WALK_MOVED                                                                                 \
+    CAT_FILE("pub const BONK: usize = 0\npub const WALK: usize = 1\n",                             \
+             "[2]anim.Animation = {\n  { name = \"bonk\", first = 0, count = 1 },\n"               \
+             "  { name = \"walk\", first = 1, count = 2 },\n}\n",                                  \
+             "[3]anim.AnimationFrame = {\n  { sprite = 7, ms = 300 },\n"                           \
+             "  { sprite = 3, ms = 2900 }, { sprite = 2, ms = 9000 },\n}\n")
+
+#define BONK_DELETED                                                                               \
+    CAT_FILE(                                                                                      \
+        "pub const WALK: usize = 0\n",                                                             \
+        "[1]anim.Animation = {\n  { name = \"walk\", first = 0, count = 2 },\n}\n",                \
+        "[2]anim.AnimationFrame = {\n  { sprite = 1, ms = 2900 }, { sprite = 2, ms = 9000 },\n"    \
+        "}\n")
+
+#define WALK_RENAMED                                                                               \
+    CAT_FILE(                                                                                      \
+        "pub const TROT: usize = 0\n",                                                             \
+        "[1]anim.Animation = {\n  { name = \"trot\", first = 0, count = 2 },\n}\n",                \
+        "[2]anim.AnimationFrame = {\n  { sprite = 1, ms = 2900 }, { sprite = 2, ms = 9000 },\n"    \
+        "}\n")
+
+/* It prints each new sprite, and each time that the animation starts. */
+#define ANIMATED_GAME(walk)                                                                        \
+    "use \"anim\"\nuse \"./cat.ludo\"\n"                                                           \
+    "persist player: !anim.Player = {}\npersist seen: !usize = 0\npersist before: !f64 = 9.0\n"    \
+    "frame(screen: !Target, scratch: !Scratch)\n"                                                  \
+    "  player!.play(cat.ANIMATIONS, cat." walk ")\n"                                               \
+    "  player!.update(cat.ANIMATIONS, cat.FRAMES, 1.0 / 60.0)\n"                                   \
+    "  $.print(\"starts\") if player.t < before\n  before! = player.t\n"                           \
+    "  now := player.sprite(cat.ANIMATIONS, cat.FRAMES) or 0\n"                                    \
+    "  text: ![64]u8 = { [_] = 0 }\n"                                                              \
+    "  $.print(format(text!, \"{}\", now)) if now != seen\n  seen! = now\nend\n"
+
+/* Each save takes half a second, and the walk shows its first sprite until the sixth. */
+static void check_an_animation_goes_on_when_its_file_changes(void) {
+    ludo_arena kept = {0};
+    save("cat.ludo", WALK_AND_BONK);
+    save("main.ludo", ANIMATED_GAME("WALK"));
+    host = (ludo_platform){.now = 5 * SECOND, .shortest = UINT64_MAX, .has_slots = true};
+    host.stub.memory = &kept;
+    runner *r = run_open(at("main.ludo"), NULL, 0, RUN_FILES_BY_PATH, &compiled);
+    LUDO_CHECK(goes_on_to_print(r, "starts 1 "));
+    save("cat.ludo", IDLE_ADDED);
+    LUDO_CHECK(goes_on_to_print(r, "starts 1 "));
+    save("cat.ludo", WALK_MOVED);
+    LUDO_CHECK(goes_on_to_print(r, "starts 1 3 "));
+    save("cat.ludo", BONK_DELETED);
+    LUDO_CHECK(goes_on_to_print(r, "starts 1 3 1 "));
+    LUDO_CHECK(host.overlay[0] == '\0');
+
+    /* The name that the code has is gone: an error, and the old code plays on to its next sprite.
+     */
+    save("cat.ludo", WALK_RENAMED);
+    static char told[8192];
+    LUDO_CHECK(goes_on_quietly_to_print(r, "starts 1 3 1 ", told, sizeof told));
+    LUDO_CHECK(strncmp(host.overlay, "main.ludo:7\n", 12) == 0 && strstr(host.overlay, "WALK"));
+    LUDO_CHECK(goes_on_to_print(r, "starts 1 3 1 2 "));
+    save("main.ludo", ANIMATED_GAME("TROT"));
+    LUDO_CHECK(goes_on_to_print(r, "starts 1 3 1 2 starts 1 "));
+    LUDO_CHECK(run_status(r) == 0 && host.overlay[0] == '\0');
+    LUDO_CHECK(run_close(r) == 0);
+    ludo_arena_destroy(&kept);
+}
+
 int main(int argc, char **argv) {
     if (argc != 2 || !ludo_compiler_runs_here()) {
         (void)fputs("usage: play_reload FOLDER, on Linux on x86-64\n", stderr);
@@ -181,6 +269,7 @@ int main(int argc, char **argv) {
     check_a_name_that_is_gone(SUN_RENAMED, GAME("glow"), "starts " ON_THE_SCREEN "starts ");
     check_a_name_that_is_gone(SUN_DELETED, GAME("moon"),
                               "starts " ON_THE_SCREEN "starts 2: 12764103 ");
+    check_an_animation_goes_on_when_its_file_changes();
     if (ludo_test_failures != 0) {
         (void)fprintf(stderr, "%d check(s) failed\n", ludo_test_failures);
         return 1;
