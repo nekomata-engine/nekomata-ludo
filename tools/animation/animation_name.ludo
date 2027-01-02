@@ -85,10 +85,14 @@ pub fn draw(e: animation_editor.AnimationEditor, screen: !Target)
   end
 end
 
+-- So much room do these words have beside a field.
+pub fn beside_width(text: []u8) -> f32
+  controls.width(text, controls.SMALL) + 16.0
+end
+
 -- Right of a field. What is there is not to be seen through it.
 pub fn draw_beside(text: []u8, colour: $.Color, b: controls.Box, screen: !Target)
   shown := controls.fitting(text, b.w - 16.0, controls.SMALL)
-  controls.fill(screen!, { x = b.x, y = b.y, w = controls.width(shown, controls.SMALL) + 16.0, h = b.h },
-                theme.back())
-  controls.write(screen!, shown, b.x + 8.0, b.y + 11.0, controls.SMALL, colour)
+  controls.fill(screen!, { x = b.x, y = b.y, w = beside_width(shown), h = b.h }, theme.back())
+  controls.write(screen!, shown, b.x + 8.0, b.y + (b.h - controls.SMALL) / 2.0, controls.SMALL, colour)
 end

@@ -28,7 +28,9 @@ ludo at the same time.
   plays, `animation_actions.ludo` the buttons that change whole animations, `animation_name.ludo` a name that is
   typed, `animation_file_actions.ludo` the buttons that make, rename and delete a file, `animation_file_name.ludo` its
   name as it is typed, `animation_ruler.ludo`, `animation_rows.ludo`, `animation_blocks.ludo` the blocks of a row,
-  `animation_cells.ludo` the sprite sheet, whose place and zoom `sheet_view.ludo` has, and `animation_text.ludo`.
+  `animation_drag.ludo` what the mouse does on them, `animation_event.ludo` an animation event's name that is typed,
+  `animation_block_commands.ludo` the changes of one animation frame, `animation_cells.ludo` the sprite sheet, whose
+  place and zoom `sheet_view.ludo` has, and `animation_text.ludo`.
   `animation_sheet.ludo` reads and recolours the sheet for all of them, and `animation_add_frames.ludo` is the command
   that a click on a cell gives. What has to stay inside its panel is drawn into an image as large as the panel, as
   `animation_cells.ludo` does: ludo cannot clip.

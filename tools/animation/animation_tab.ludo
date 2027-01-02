@@ -6,9 +6,10 @@ use "../window/controls.ludo"
 use "../window/theme.ludo"
 use "./animation_actions.ludo"
 use "./animation_band.ludo"
-use "./animation_blocks.ludo"
 use "./animation_cells.ludo"
+use "./animation_drag.ludo"
 use "./animation_editor.ludo"
+use "./animation_event.ludo"
 use "./animation_file_actions.ludo"
 use "./animation_file_name.ludo"
 use "./animation_files.ludo"
@@ -19,6 +20,11 @@ use "./animation_ruler.ludo"
 use "./animation_sheet.ludo"
 use "./animation_text.ludo"
 
+const HINT_BLOCKS: [2]string = {
+  "drag a block: move    its right edge: time (Shift: 1 ms)    double click: event    Del: delete",
+  "wheel: zoom    Shift+wheel: scroll",
+}
+
 -- In this order: an open text field, which has the keys and its place for itself, then what was drawn over other things,
 -- and then the rest. The last are the keys.
 --
@@ -26,6 +32,7 @@ use "./animation_text.ludo"
 -- it began until the button is up.
 pub fn hear(open: !editors.Editors, w: !controls.Window)
   animation_name.hear(open!, w!)
+  animation_event.hear(open!, w!)
   animation_file_name.hear(open!, w!)
   animation_files.hear(open!, w)
   animation_file_actions.hear(open!, w)
@@ -33,7 +40,8 @@ pub fn hear(open: !editors.Editors, w: !controls.Window)
     animation_actions.hear(open!, w)
     animation_band.hear(open!, w)
     animation_rows.hear(open!, w)
-    animation_blocks.hear(open!, w)
+    animation_drag.hear(open!, w)
+    animation_ruler.hear(open!, w)
   end
   animation_text.hear(open!, w)
   animation_cells.hear(open!, w)
@@ -50,6 +58,7 @@ fn hear_shortcuts(open: !editors.Editors)
   animation_files.hear_shortcuts(open!)
   return if not is_ready
   animation_actions.hear_shortcuts(open!)
+  animation_drag.hear_shortcuts(open!)
   animation_rows.hear_shortcuts(open!)
 end
 
@@ -80,10 +89,15 @@ pub fn draw(open: editors.Editors, w: controls.Window, screen: !Target)
     animation_cells.draw(open, sheet, w, screen!)
     animation_text.draw(open.animation.text, screen!)
   end
-  animation_name.draw(open.animation, screen!) -- over all else, as it hears before all else
+  -- Over all else, as they hear before all else.
+  animation_name.draw(open.animation, screen!)
+  animation_event.draw(open.animation, screen!)
   animation_file_name.draw(open.animation, screen!)
   controls.write_in(screen!, "PgUp/PgDn: file    up/down: animation    P: play, pause    Home: restart    Ctrl+Z: undo    click, drag cells: add",
                     animation_layout.HINT, controls.SMALL, theme.text_dim())
+  room: ![160]u8 = { [_] = 0 }
+  controls.write_in(screen!, format(room!, "{}    {}", HINT_BLOCKS[0], HINT_BLOCKS[1]), animation_layout.HINT_BLOCKS,
+                    controls.SMALL, theme.text_dim())
 end
 
 fn draw_intro(e: animation_editor.AnimationEditor, screen: !Target)
