@@ -241,6 +241,9 @@ const char *line_drawn(float ax, float ay, float bx, float by, float thickness, 
 /* By the top left corner of its first letter. */
 const char *written(const char *text, float x, float y, float size, uint32_t colour);
 
+/* One of these, but so much of it shows, of 255. */
+const char *see_through(const char *what, unsigned alpha);
+
 /* Any of these in the picture of the sprite sheet, whose left top corner is (0, 0). */
 const char *in_drawer(const char *what);
 

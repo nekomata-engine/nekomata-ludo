@@ -198,8 +198,8 @@ fn ground(number: usize) -> $.Color
   $.rgb8(0xff, 0xff, 0xff)
 end
 
--- On each of the grounds.
-fn grid_colour() -> $.Color  $.rgb8(0, 180, 200) end
+-- It can be read on each of the grounds, and a seventh of them shows through.
+fn grid_colour() -> $.Color  $.rgba8(0, 180, 200, 220) end
 
 -- The lines go round what is no whole cell too, as the sheet does.
 fn draw_lines(v: sheet_view.View, g: sheet_view.Grid, seen: sheet_view.Seen, page: !Target)
