@@ -1,11 +1,15 @@
 #!/usr/bin/env python3
-"""Recolours a running game from the tools, both in real windows.
+"""Changes running games from the tools, all in real windows.
 
     tools/check-window.py LUDO_BINARY LUDO_FOLDER
 
-`make window-check` builds the first from the second. It plays a copy of Rooftops, ludo's example, in one
-window and the tools on its folder in another, changes one colour by mouse and keyboard, and looks for it in
-the game's picture. All else about the tools is tested without a window, by `make check`.
+`make window-check` builds the first from the second. It plays a copy of a game in one window and the tools on
+its folder in another, works the tools by mouse and keyboard, and looks for the change in the game's picture:
+
+- Rooftops, ludo's example, gets another colour;
+- the cat of examples/animation walks with another time, and animation files are made, renamed and deleted.
+
+All else about the tools is tested without a window, by `make check`.
 
 Each window has an X server of its own, as there is no window manager to share one out. It needs Xvfb,
 libXtst and a Vulkan driver, for which Mesa's software one will do.
@@ -28,6 +32,12 @@ ROOT = Path(__file__).resolve().parent.parent
 BEFORE, AFTER = "1d2b53", "f0a050"
 DARK_BLUE_SWATCH, HEX_FIELD = (236, 218), (1010, 313)  # on the tools' canvas
 ENTER, CONTROL = 0xff0d, 0xffe3  # X's numbers for the keys
+
+# The tab Animation, where a ms is half a pixel.
+ANIMATION_TAB = (200, 40)
+WALK_EDGE, WALK_EDGE_LATER = (500, 310), (1000, 310)  # the first block's right edge, and a second later
+NEW_FILE, RENAME_FILE, DELETE_FILE = (125, 590), (125, 621), (125, 652)
+WALK_BEFORE, WALK_AFTER = b"sprite = 1, ms = 150, event", b"sprite = 1, ms = 1150, event"
 
 LONGEST = 1.0  # seconds from Enter in the tools to the game's picture
 ENOUGH = 1000  # pixels of a colour, which no edge or letter has
@@ -88,12 +98,22 @@ def display_class(play):
             self.x.XSync(self.display, 0)
             time.sleep(0.1)
 
-        def click(self, place):
+        def point(self, place):
             self.test.XTestFakeMotionEvent(self.display, 0, *place, 0)
             self.settle()
-            for down in (1, 0):
-                self.test.XTestFakeButtonEvent(self.display, 1, down, 0)
-                self.settle()
+
+        def turn_button(self, down):
+            self.test.XTestFakeButtonEvent(self.display, 1, down, 0)
+            self.settle()
+
+        def click(self, place):
+            self.drag(place, place)
+
+        def drag(self, start, end):
+            self.point(start)
+            self.turn_button(1)
+            self.point(end)
+            self.turn_button(0)
 
         def type(self, text):
             for letter in text:
@@ -112,6 +132,19 @@ def display_class(play):
 
         def shows(self, colour):
             return self.count(rgb(colour)) > ENOUGH
+
+        def longest_still(self, seconds):
+            """For how long its picture stayed as it was, at the longest, in so many seconds."""
+            shown, longest = None, 0.0
+            begun = since = time.monotonic()
+            while time.monotonic() - begun < seconds:
+                picture = self.pixels(0, 720)
+                now = time.monotonic()
+                if picture != shown:
+                    shown, since = picture, now
+                longest = max(longest, now - since)
+                time.sleep(0.01)
+            return longest
 
         def close(self):
             self.x.XCloseDisplay(self.display)
@@ -152,16 +185,60 @@ def recolour(play, game, tools, palette):
     check(palette.read_bytes() == original, "Ctrl+Z does not give the file that there was")
 
 
-def main():
-    if len(sys.argv) != 3:
-        sys.exit("usage: tools/check-window.py LUDO_BINARY LUDO_FOLDER")
-    ludo, ludo_folder = (Path(it).resolve() for it in sys.argv[1:])
-    play = load_check_play(ludo_folder)
-    Display = display_class(play)
+def retime(play, game, tools, folder):
+    """The cat's walk, there and back. With its first block at 150 ms the picture changes all the time, and at
+    1150 ms the cat stands on one foot for most of it."""
+    cat = folder / "animations/cat.ludo"
+    original = cat.read_bytes()
+    check(play.wait_until(lambda: game.shows(BEFORE)), "the cat's game shows nothing")
+    game.turn_key(ord("a"), 1)  # to the left edge, where it walks on
+    time.sleep(2.5)
+    still = game.longest_still(2.0)
+    check(still < 0.4, f"the cat does not walk: its picture stood still for {still:.2f} s")
+
+    tools.click(ANIMATION_TAB)
+    tools.drag(WALK_EDGE, WALK_EDGE_LATER)
+    check(cat.read_bytes() == original.replace(WALK_BEFORE, WALK_AFTER),
+          "the file has another change than that time", cat.read_text(encoding="utf-8"))
+    time.sleep(LONGEST)
+    still = game.longest_still(3.0)
+    print(f"the walk's first frame lasts 1.15 s, and the game's picture stands still for {still:.2f} s")
+    check(0.6 < still < 1.2, f"the cat does not walk with the new time: its picture stood still for {still:.2f} s")
+
+    tools.press_with_control("z")
+    check(cat.read_bytes() == original, "Ctrl+Z does not give the file that there was")
+    time.sleep(LONGEST)
+    still = game.longest_still(2.0)
+    check(still < 0.4, f"Ctrl+Z does not reach the game: its picture stood still for {still:.2f} s")
+    game.turn_key(ord("a"), 0)
+
+
+def work_on_files(play, tools, folder):
+    """One is made and named, gets another name, and is deleted. The cat's stays."""
+    def has(*names):
+        return play.wait_until(lambda: sorted(it.stem for it in folder.glob("animations/*")) == sorted(names))
+
+    tools.click(NEW_FILE)
+    check(has("anim_1", "cat"), "New file makes no anim_1")  # its name is open, to be typed over
+    tools.type("dog")
+    tools.press(ENTER)
+    check(has("cat", "dog"), "the new file does not get the name that was typed")
+    tools.click(RENAME_FILE)
+    tools.type("cow")
+    tools.press(ENTER)
+    check(has("cat", "cow"), "Rename does not rename it")
+    tools.click(DELETE_FILE)
+    check(has("cat", "cow"), "it is gone after one click on Delete")
+    tools.click(DELETE_FILE)
+    check(has("cat"), "Delete does not delete it")
+
+
+def play_beside(play, Display, ludo, game_folder, game_file, work):
+    """`work` gets the game's window, the one of the tools, and the copy of the folder that both have."""
     displays, running = [], []
     with tempfile.TemporaryDirectory() as temporary:
-        folder = Path(temporary) / "rooftops"
-        shutil.copytree(ludo_folder / "examples/rooftops", folder)
+        folder = Path(temporary) / game_folder.name
+        shutil.copytree(game_folder, folder)
 
         def start(name, *arguments):
             display = Display()
@@ -173,9 +250,9 @@ def main():
             return display
 
         try:
-            game = start("Rooftops", folder / "rooftops.ludo")
+            game = start(game_file, folder / game_file)
             tools = start("the tools", "tool", ROOT / "tools.ludo", folder)
-            recolour(play, game, tools, folder / "palette.ludo")
+            work(game, tools, folder)
         finally:
             for name, program in running:
                 check(program.poll() is None, f"{name} ended")
@@ -184,6 +261,22 @@ def main():
                 check(said == "", f"{name} said something", said)
             for display in displays:
                 display.close()
+
+
+def main():
+    if len(sys.argv) != 3:
+        sys.exit("usage: tools/check-window.py LUDO_BINARY LUDO_FOLDER")
+    ludo, ludo_folder = (Path(it).resolve() for it in sys.argv[1:])
+    play = load_check_play(ludo_folder)
+    Display = display_class(play)
+
+    def work_on_the_cat(game, tools, folder):
+        retime(play, game, tools, folder)
+        work_on_files(play, tools, folder)
+
+    play_beside(play, Display, ludo, ludo_folder / "examples/rooftops", "rooftops.ludo",
+                lambda game, tools, folder: recolour(play, game, tools, folder / "palette.ludo"))
+    play_beside(play, Display, ludo, ROOT / "examples/animation", "animation.ludo", work_on_the_cat)
     if failures:
         sys.exit(1)
     print("check-window: ok")

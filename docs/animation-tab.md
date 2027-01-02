@@ -5,6 +5,8 @@ right in `animations/`, each with the animations of one character or object. It 
 same functions of the library `anim`. You make animations from the cells of your sprite sheet, and whole files too, and
 each change is saved at once, so that the running game takes it on.
 
+![The Animation tab on the cat of examples/animation: what plays, the rows with their blocks, the sheet and the file's text](animation-tab.png)
+
 - [Start](#start)
 - [Mouse and keys](#mouse-and-keys)
 - [What plays](#what-plays)
@@ -20,8 +22,11 @@ each change is saved at once, so that the running game takes it on.
 
 ## Start
 
+Give the tools the folder of your game, and start the game beside them, in another terminal:
+
 ```sh
 ludo tool tools.ludo my_game/
+ludo my_game/my_game.ludo
 ```
 
 1. Click the tab *Animation*. The first file is open. Click another at the left to open it. Without one, press
@@ -29,6 +34,9 @@ ludo tool tools.ludo my_game/
 2. Each animation of the file plays at the top, with its name.
 3. Click a row, or press Up and Down, to select an animation.
 4. Click cells of the sprite sheet at the bottom. Each adds an animation frame.
+
+The game has each change within a second, and goes on with the animation that it was playing. That is so on Linux. On
+Windows the tools are **untested**, and a game there shows the changes when it is started again.
 
 [`examples/animation`](../examples/animation/animation.ludo) in this repository has a cat to try it with. The form of
 a file is in [`anim.ludo`](../libs/anim/anim.ludo). The game needs the library `anim` in `libs/`. Without it the tab
@@ -51,11 +59,18 @@ works, and says in red that the files will not compile.
 | Shift and the wheel there | Scrolls the time axis |
 | Click `loop` or `once` in a row | Switches between the two |
 | Click `ren`, `dup` or `del` in a row | Renames, duplicates or deletes the animation |
+| Click *+ Add* after the last row | Adds an animation |
+| Click *Reverse* | Turns the order of the selected animation's frames round |
+| Click `6`, `8`, `12` or `24`, and then *Even out* | Gives each of them the same time, at so many in a second |
+| Enter, while a name is typed | Takes the name |
+| Escape, or a click elsewhere | Leaves the name as it was |
+| Left, Right, Home and End, or a click in the name | Puts the caret elsewhere in it. At first all of it is selected, and typing replaces it |
 | Control+Z, or *Undo* | Takes back the last change |
 | Click a cell of the sheet | Adds it as an animation frame after the selected block, or at the end |
 | Drag across cells of the sheet | Adds them all, in the order of the drag |
-| P | Play and pause |
-| Home | Starts all animations again |
+| P, or *Pause* and *Play* | Stops all animations where they are, and lets them go on |
+| Home, or *Restart* | Starts all animations again |
+| Click `0.25x`, `0.5x`, `1x` or `2x` | Chooses how fast they play |
 | Wheel over the text | Scrolls it |
 | Wheel over the sheet | Zooms it, and keeps the pixel under the mouse in place |
 | Q and E | Zoom the sheet out and in, from 0.5 to 20 times |
@@ -68,8 +83,8 @@ works, and says in red that the files will not compile.
 ## What plays
 
 All animations of a file start at the same time and run on one clock. The first six are at the top. A loop starts
-over, and a `once` stays on its last frame until you press *Restart*. When an **animation event** happens, its name shows below
-the animation for a moment.
+over, and a `once` stays on its last frame until you press *Restart*. When an **animation event** happens, its name
+shows below the animation for a moment.
 
 The speed goes from a quarter to twice the game's. Below it is how far the selected animation is into its round.
 
@@ -180,14 +195,15 @@ the file stays as it is. Press 0 where you see no sheet.
 ## Your text editor at the same time
 
 A change to the file or to `sprites.png` shows within a second. What plays goes on, and the selected animation stays
-selected. The file on the disk always wins: a name that you are typing, a drag, or a change that could not be saved, is dropped
-then, and a message says so. When the open file is deleted, the one beside it opens.
+selected. The file on the disk always wins: a name that you are typing, a drag, or a change that could not be saved,
+is dropped then, and a message says so. When the open file is deleted, the one beside it opens.
 
 ## A file that is read-only
 
-The tools write these files whole, so they take only what they understand: the two lists in the form above,
-with any spacing and with comments, which are lost when the tab writes the file, and the constants of the animations and events. Anything else makes the file
-**read-only**. The tab shows the reason with its line, and the text, and never writes the file.
+The tools write these files whole, so they take only what they understand: the two lists in the form above, with any
+spacing and with comments, which are lost when the tab writes the file, and the constants of the animations and
+events. Anything else makes the file **read-only**. The tab shows the reason with its line, and the text, and never
+writes the file.
 
 - Names have small letters, digits and `_`, with 40 letters at most.
 - The animation frames are in the order of the animations. None is used twice, and none is left over.

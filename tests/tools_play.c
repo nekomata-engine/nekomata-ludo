@@ -516,6 +516,13 @@ const char *written(const char *text, float x, float y, float size, uint32_t col
     return line;
 }
 
+const char *see_through(const char *what, unsigned alpha) {
+    char *line = next_line();
+    const char *const opaque = strstr(what, "paint.a=255");
+    (void)snprintf(line, LINE, "%.*spaint.a=%u", (int)(opaque - what), what, alpha);
+    return line;
+}
+
 const char *in_drawer(const char *what) {
     char *line = next_line();
     const char *const from = strstr(what, "target=");

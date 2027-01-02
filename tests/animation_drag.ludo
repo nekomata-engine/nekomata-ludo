@@ -1,0 +1,63 @@
+-- A press that comes while a block is dragged still, as no frame heard that the button went up.
+-- test_tools_animation_file.c plays this beside a copy of the tools.
+
+use "./tools/animation/animation_document.ludo"
+use "./tools/animation/animation_drag.ludo"
+use "./tools/animation/animation_sheet.ludo"
+use "./tools/animation/animations.ludo"
+use "./tools/editors.ludo"
+use "./tools/palette/preview.ludo"
+use "./tools/window/controls.ludo"
+
+-- Its images are made before the first frame.
+persist open: !editors.Editors = { preview = preview.make(none), sheet = animation_sheet.make() }
+
+-- Three blocks of 50 pixels, with the sprites 1 to 3. They begin at x 425, and y 260 is on them.
+fn start(open: !editors.Editors)
+  a: !animations.Animations = { count = 1 }
+  a!.names[0] = animations.named("a")
+  animations.insert_frames(a!, 0, 0, 3)
+  for i in 0..<3 as usize do
+    a!.frames[i] = { sprite = i + 1, ms = 100 }
+  end
+  open!.animation = {}
+  animation_document.open(open!.animation.document, a, true)
+end
+
+fn pressed(x: f32, y: f32) -> controls.Window
+  { pointer = $.vec2(x, y), began = $.vec2(x, y), is_over = true, pressed = true, held = true }
+end
+
+fn held(x: f32, y: f32) -> controls.Window
+  { pointer = $.vec2(x, y), began = $.vec2(x, y), is_over = true, held = true }
+end
+
+-- The first block is dragged onto the third, and the next press is beside all rows.
+fn a_press_elsewhere(open: !editors.Editors)
+  start(open!)
+  animation_drag.hear(open!, pressed(440.0, 260.0))
+  animation_drag.hear(open!, held(540.0, 260.0))
+  $.assert(open.animation.document.changes.is_changing, "the drag is under way")
+  animation_drag.hear(open!, pressed(600.0, 600.0))
+  $.assert(not open.animation.document.changes.is_changing, "it ended")
+  frames := open.animation.document.animations.frames
+  $.assert(frames[0].sprite == 2 and frames[2].sprite == 1, "where the pointer was last, and not at the press")
+  $.assert(open.animation.document.changes.is_unsaved, "it is a change to save")
+end
+
+-- So does one of an edge, which keeps the time that it had.
+fn a_press_after_an_edge(open: !editors.Editors)
+  start(open!)
+  animation_drag.hear(open!, pressed(475.0, 260.0))
+  animation_drag.hear(open!, held(500.0, 260.0))
+  animation_drag.hear(open!, pressed(600.0, 600.0))
+  $.assert(not open.animation.document.changes.is_changing, "it ended")
+  $.assert(open.animation.document.animations.frames[0].ms == 150, "with the time that it had")
+end
+
+-- In a frame, as the keys are asked.
+frame(screen: !Target, scratch: !Scratch)
+  a_press_elsewhere(open!)
+  a_press_after_an_edge(open!)
+  $.print("no drag is left open")
+end

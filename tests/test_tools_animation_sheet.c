@@ -32,7 +32,7 @@ static void check_the_sheet_is_shown(void) {
 /* A cell of the selected animation, by its left top corner in the panel. */
 #define OF_IT(x, y, side, thickness) in_drawer(outlined(x, y, side, side, thickness, SELECTION))
 #define PLACES(words, x, y) in_drawer(written(words, x, y, 16, SELECTION))
-#define NUMBER(words, x, y) in_drawer(written(words, x, y, 16, CYAN))
+#define NUMBER(words, x, y) in_drawer(see_through(written(words, x, y, 16, CYAN), 220))
 
 /* The idle has the cells 1 and 2, and the bonk 2, 1 and 2 again. */
 static void check_the_cells_are_numbered(void) {
@@ -47,8 +47,8 @@ static void check_the_cells_are_numbered(void) {
         in_frame(2, PLACES("2", 171, 70)),
         in_frame(6, PLACES("2", 107, 70)),
         in_frame(6, PLACES("1,3", 171, 70)),
-        in_frame(2, in_drawer(filled(101, 67, 2, 64, CYAN))),
-        in_frame(2, in_drawer(filled(102, 130, 256, 2, CYAN))),
+        in_frame(2, in_drawer(see_through(filled(101, 67, 2, 64, CYAN), 220))),
+        in_frame(2, in_drawer(see_through(filled(102, 130, 256, 2, CYAN), 220))),
     };
     const play how = tab_play(script, COUNT(script), 6, folder, COUNT(folder), shows, COUNT(shows));
     LUDO_CHECK(never_does("tools.ludo", how, OF_IT(230, 67, 64, 3)));
@@ -60,7 +60,7 @@ static void check_the_cells_have_the_size_of_the_palette_tab(void) {
     static const held script[] = {CLICK(610, 450), CLICK(610, 450), OPEN_ANIMATION};
     const char *const shows[] = {
         in_frame(6, OF_IT(102, 67, 32, 3)),
-        in_frame(6, in_drawer(written("16", 328, 101, 8, CYAN))),
+        in_frame(6, in_drawer(see_through(written("16", 328, 101, 8, CYAN), 220))),
     };
     LUDO_CHECK(tab_plays(script, COUNT(script), 6, folder, COUNT(folder), shows, COUNT(shows)));
 }
