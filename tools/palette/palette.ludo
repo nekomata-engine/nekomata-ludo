@@ -2,9 +2,10 @@
 -- nothing of files, of input or of drawing.
 
 use "../letters.ludo"
+use "../names.ludo"
 
 pub const MOST_SLOTS: usize = 256
-pub const LONGEST_NAME: usize = 40 -- in letters; the column beside the swatches has room for no more
+pub const LONGEST_NAME: usize = names.LONGEST
 
 -- The library has a type with this name too, but its `name` can only be written in a program's source.
 pub type PaletteSlot = struct
@@ -54,43 +55,11 @@ end
 -- Names
 -- ---------------------------------------------------------------------------
 
--- Every keyword of ludo (chapter 1 of its specification, 2.3 and 2.4).
-const KEYWORDS: [38]string = {
-  "and", "as", "break", "const", "continue", "defer", "do", "else", "elseif", "end", "extern", "false",
-  "fn", "for", "frame", "if", "impl", "in", "library", "match", "not", "or", "persist", "pub", "rescue",
-  "return", "then", "true", "type", "unless", "unsafe", "use", "while", "distinct", "enum", "interface",
-  "numeric", "struct",
-}
-
-pub fn is_letter(byte: u8) -> bool
-  lower := byte | 0x20
-  lower >= 0x61 and lower <= 0x7a or byte == 0x5f -- a to z, A to Z and _
-end
-
-pub fn is_digit(byte: u8) -> bool
-  byte >= 0x30 and byte <= 0x39
-end
-
--- Why a name cannot begin with this, or nothing: no more letters could make it right.
-pub fn why_no_beginning(name: []u8) -> ?string
-  return "a name begins with a letter or _" if name.len > 0 and is_digit(name[0])
-  for byte in name do
-    return "a name has only letters a to z, digits and _" unless is_letter(byte) or is_digit(byte)
-  end
-  return "a name has 40 letters at most" if name.len > LONGEST_NAME
-  return none
-end
-
 -- Why a slot cannot have this name, or nothing. ludo makes a function of it. That another slot may
 -- have it already is for `find` to say.
 pub fn why_no_name(name: []u8) -> ?string
-  return "a name has a letter at least" if name.len == 0
-  if reason := why_no_beginning(name) then
+  if reason := names.why_no_name(name) then
     return reason
-  end
-  return "_ alone is no name" if letters.is_same(name, "_")
-  for word in KEYWORDS do
-    return "this name is a word of ludo's own" if letters.is_same(name, word)
   end
   if letters.is_same(name, "SLOTS") or letters.is_same(name, "nekomata") then
     return "palette.ludo itself uses this name"
@@ -131,14 +100,6 @@ pub fn colour_of(rgb: u32) -> $.Color
 end
 
 const DIGITS: string = "0123456789abcdef"
-
--- What a digit counts, in hex too, or 99 where it is none.
-pub fn digit_of(byte: u8) -> u8
-  return byte - 0x30 if is_digit(byte)
-  lower := byte | 0x20
-  return lower - 0x61 + 10 if lower >= 0x61 and lower <= 0x66
-  99
-end
 
 -- Its six digits. ludo's `format` writes numbers in decimal only.
 pub fn put_hex(out: ![6]u8, rgb: u32)

@@ -3,6 +3,7 @@
 
 use "./tools/palette/palette.ludo"
 use "./tools/palette/palette_file.ludo"
+use "./tools/scan.ludo"
 
 const HEAD: string = "use \"nekomata\"\npub const SLOTS: [1]nekomata.PaletteSlot = {\n"
 
@@ -16,7 +17,7 @@ end
 
 fn expect_read(bytes: []u8) -> palette.Palette
   p: !palette.Palette = {}
-  why: !TextBuf[palette_file.LONGEST_REASON] = {}
+  why: !TextBuf[scan.LONGEST_REASON] = {}
   room: ![200]u8 = { [_] = 0 }
   took := palette_file.read(bytes, p!, why!)
   $.assert(took, format(room!, "it is a palette's file, and was refused: {}", why.view()))
@@ -25,7 +26,7 @@ end
 
 fn expect_refused(bytes: []u8, want: []u8)
   p: !palette.Palette = {}
-  why: !TextBuf[palette_file.LONGEST_REASON] = {}
+  why: !TextBuf[scan.LONGEST_REASON] = {}
   room: ![300]u8 = { [_] = 0 }
   $.assert(not palette_file.read(bytes, p!, why!), format(room!, "it is refused with: {}", want))
   $.assert(same(why.view(), want), format(room!, "the reason is \"{}\" and not \"{}\"", why.view(), want))

@@ -7,3 +7,20 @@ pub fn is_same(a: []u8, b: []u8) -> bool
   end
   true
 end
+
+pub fn is_letter(byte: u8) -> bool
+  lower := byte | 0x20
+  lower >= 0x61 and lower <= 0x7a or byte == 0x5f -- a to z, A to Z and _
+end
+
+pub fn is_digit(byte: u8) -> bool
+  byte >= 0x30 and byte <= 0x39
+end
+
+-- What a digit counts, in hex too, or 99 where it is none.
+pub fn digit_of(byte: u8) -> u8
+  return byte - 0x30 if is_digit(byte)
+  lower := byte | 0x20
+  return lower - 0x61 + 10 if lower >= 0x61 and lower <= 0x66
+  99
+end

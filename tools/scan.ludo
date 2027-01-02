@@ -1,0 +1,162 @@
+-- Reads the source of a file that the tools write, piece by piece: what an editor's reader is made of. It knows
+-- what ludo's words, numbers and marks are, and nothing of what the file says.
+--
+-- A reader makes a `Scan`, calls `go_on` for the first piece, and then asks `is_at` and takes what it expects.
+-- The first refusal counts: after it the scan is at the file's end and takes nothing more, so a reader has to
+-- look at `why` only where it would go on for long.
+
+use "./letters.ludo"
+
+pub const LONGEST_REASON: usize = 96
+
+pub type Kind = enum
+  word
+  number
+  quoted
+  mark
+  finish -- the end of the file
+  odd -- what no file of the tools has a use for
+end
+
+-- Where the reading is: at one piece of the file, from `from` up to `to`, which is not taken yet.
+pub type Scan = struct
+  from: usize = 0
+  to:   usize = 0
+  line: usize = 1 -- of the piece
+  kind: Kind = Kind.finish
+  why:  TextBuf[LONGEST_REASON] = {} -- empty until something is refused
+end
+
+fn byte_at(bytes: []u8, i: usize) -> u8
+  return 0 if i >= bytes.len
+  bytes[i]
+end
+
+fn is_mark(byte: u8) -> bool
+  marks := "(){}[]:=,.$"
+  for i in 0..<marks.len do
+    return true if marks[i] == byte
+  end
+  false
+end
+
+fn skip_spaces(s: !Scan, bytes: []u8)
+  while s.to < bytes.len do
+    byte := bytes[s.to]
+    if byte == 0x0a then
+      s!.line += 1
+    elseif byte == 0x2d and byte_at(bytes, s.to + 1) == 0x2d then -- a comment, up to its line's end
+      while s.to < bytes.len and bytes[s.to] != 0x0a do
+        s!.to += 1
+      end
+      continue
+    elseif byte != 0x20 and byte != 0x09 and byte != 0x0d then
+      return
+    end
+    s!.to += 1
+  end
+end
+
+pub fn go_on(s: !Scan, bytes: []u8)
+  skip_spaces(s!, bytes)
+  s!.from = s.to
+  first := byte_at(bytes, s.to)
+  if s.to >= bytes.len then
+    s!.kind = Kind.finish
+    return
+  end
+  s!.to += 1
+  if letters.is_letter(first) or letters.is_digit(first) then
+    s!.kind = Kind.word
+    s!.kind = Kind.number if letters.is_digit(first)
+    while letters.is_letter(byte_at(bytes, s.to)) or letters.is_digit(byte_at(bytes, s.to)) do
+      s!.to += 1
+    end
+  elseif first == 0x22 then
+    take_quoted(s!, bytes)
+  elseif first == 0x2d and byte_at(bytes, s.to) == 0x3e then -- ->
+    s!.to += 1
+    s!.kind = Kind.mark
+  else
+    s!.kind = Kind.odd
+    s!.kind = Kind.mark if is_mark(first)
+  end
+end
+
+-- Up to the other quote of its line. An escape is no part of a name, so it is not looked at.
+fn take_quoted(s: !Scan, bytes: []u8)
+  s!.kind = Kind.odd
+  while s.to < bytes.len and bytes[s.to] != 0x0a do
+    s!.to += 1
+    if bytes[s.to - 1] == 0x22 then
+      s!.kind = Kind.quoted
+      return
+    end
+  end
+end
+
+pub fn is_at(s: Scan, bytes: []u8, text: []u8) -> bool
+  s.kind != Kind.odd and letters.is_same(bytes[s.from..<s.to], text)
+end
+
+-- Only the first reason counts. Nothing is taken after it: the reading is at the file's end then.
+pub fn refuse(s: !Scan, line: usize, reason: []u8)
+  return if s.why.len > 0
+  room: ![LONGEST_REASON]u8 = { [_] = 0 }
+  s!.why.append(format(room!, "line {}: {}", line, reason))
+  s!.kind = Kind.finish
+end
+
+pub fn take(s: !Scan, bytes: []u8, text: []u8)
+  return if s.why.len > 0
+  if is_at(s, bytes, text) then
+    go_on(s!, bytes)
+  else
+    room: ![LONGEST_REASON]u8 = { [_] = 0 }
+    refuse(s!, s.line, format(room!, "`{}` was expected", text))
+  end
+end
+
+-- Several, one after the other.
+pub fn take_each(s: !Scan, bytes: []u8, texts: []string)
+  for text in texts do
+    take(s!, bytes, text)
+  end
+end
+
+-- What is between the quotes of the piece that the reading is at, which has to be a quoted one. `bytes` comes
+-- first, as ludo ties a view to what was passed first.
+pub fn quoted(bytes: []u8, s: Scan) -> []u8
+  bytes[s.from + 1..<s.to - 1]
+end
+
+-- As ludo writes one: 0x1d2b53, 0b11 or 1_000. Nothing where there is none, or a larger one than `most`.
+pub fn take_number(s: !Scan, bytes: []u8, most: u32, wanted: []u8) -> u32
+  value := value_of(bytes[s.from..<s.to])
+  if s.kind != Kind.number or value > most as u64 then
+    refuse(s!, s.line, wanted)
+    return 0
+  end
+  go_on(s!, bytes)
+  value as u32
+end
+
+const NO_NUMBER: u64 = 0xffffffffff
+
+fn value_of(text: []u8) -> u64
+  base: u64 = 10
+  at: usize = 0
+  if text.len > 2 and text[0] == 0x30 and letters.is_letter(text[1]) then
+    base = 16 if text[1] == 0x78
+    base = 2 if text[1] == 0x62
+    at = 2 if base != 10
+  end
+  value: u64 = 0
+  for i in at..<text.len do
+    continue if text[i] == 0x5f
+    digit := letters.digit_of(text[i]) as u64
+    return NO_NUMBER if digit >= base or value > 0xffffffff
+    value = value * base + digit
+  end
+  value
+end
