@@ -121,6 +121,14 @@ pub fn say_why_not(f: OpenFile, m: !message.Message)
   say(m!, f, "is read-only. Nothing can be changed here.") if f.is_unreadable or f.state == State.read_only
 end
 
+-- Of a file that no editor has open, such as a library's. One that cannot be read is there.
+pub fn is_there(folder: $.storage.Folder, path: []u8) -> bool
+  _version := $.storage.file_version(folder, path) rescue err then
+    return err != $.storage.FileError.missing
+  end
+  true
+end
+
 fn version_of(folder: $.storage.Folder, path: []u8) -> u64
   version := $.storage.file_version(folder, path) rescue err then
     return NO_FILE if err == $.storage.FileError.missing

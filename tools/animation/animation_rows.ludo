@@ -1,0 +1,86 @@
+-- The rows, one for each animation: its name and how it plays, and its blocks, which animation_blocks.ludo draws.
+
+use "anim"
+use "nekomata"
+use "../editors.ludo"
+use "../window/controls.ludo"
+use "../window/theme.ludo"
+use "./animation_blocks.ludo"
+use "./animation_editor.ludo"
+use "./animation_layout.ludo"
+use "./animations.ludo"
+
+-- After a change of the list, which can have fewer rows now.
+pub fn keep_in_view(e: !animation_editor.AnimationEditor)
+  count := e.document.animations.count
+  last_first: usize = 0
+  last_first = count - animation_layout.ROWS if count > animation_layout.ROWS
+  e!.first_row = last_first if e.first_row > last_first
+end
+
+-- For a selection that is not made by a press on the row.
+pub fn select(e: !animation_editor.AnimationEditor, i: usize)
+  e!.document.selected = i
+  e!.first_row = i if i < e.first_row
+  e!.first_row = i + 1 - animation_layout.ROWS if i >= e.first_row + animation_layout.ROWS
+end
+
+fn shown(count: usize, first: usize) -> usize
+  left := count - first
+  return animation_layout.ROWS if left > animation_layout.ROWS
+  left
+end
+
+-- ---------------------------------------------------------------------------
+-- The tab's calls
+-- ---------------------------------------------------------------------------
+
+pub fn hear(open: !editors.Editors, w: controls.Window)
+  for i in 0..<shown(open.animation.document.animations.count, open.animation.first_row) do
+    if controls.is_pressed(w, animation_layout.row(i)) then
+      open!.animation.document.selected = open.animation.first_row + i
+    end
+  end
+end
+
+pub fn hear_shortcuts(open: !editors.Editors)
+  selected := open.animation.document.selected
+  if $.input.key_pressed($.input.Key.up) and selected > 0 then
+    select(open!.animation, selected - 1)
+  elseif $.input.key_pressed($.input.Key.down) and selected + 1 < open.animation.document.animations.count then
+    select(open!.animation, selected + 1)
+  end
+end
+
+pub fn draw(e: animation_editor.AnimationEditor, sheet: ?nekomata.Sheet, screen: !Target)
+  if e.document.animations.count == 0 then
+    b := animation_layout.row_name(animation_layout.row(0))
+    controls.write(screen!, "this file has no animations", b.x, b.y, controls.SMALL, theme.text_muted())
+  end
+  playing := e.document.animations.animations[0..<e.document.animations.count]
+  frames  := e.document.animations.frames[0..<e.document.animations.frame_count]
+  events  := e.document.animations.events[0..<frames.len]
+  for i in 0..<shown(playing.len, e.first_row) do
+    number := e.first_row + i
+    r := animation_layout.row(i)
+    draw_label(playing[number], e.document.animations.names[number], number == e.document.selected, r, screen!)
+    animation_blocks.draw(playing, frames, events, number, e.timeline, e.band.time, sheet, animation_layout.track(r),
+                          screen!)
+  end
+end
+
+-- The row's ground, and what is at its left.
+fn draw_label(it: anim.Animation, name: animations.Name, is_selected: bool, r: controls.Box, screen: !Target)
+  ground: $.Color = theme.back()
+  colour: $.Color = theme.text_dim()
+  if is_selected then
+    ground = theme.surface_high()
+    colour = theme.text()
+  end
+  controls.fill(screen!, r, ground)
+  controls.fill(screen!, { x = r.x, y = r.y, w = 3.0, h = r.h }, theme.accent()) if is_selected
+  controls.write_large(screen!, name.text.view(), animation_layout.row_name(r), colour)
+  mode: string = "loop"
+  mode = "once" if it.mode == anim.Mode.once
+  controls.write_in(screen!, mode, animation_layout.row_mode(r), controls.SMALL, theme.text_dim())
+end

@@ -5,6 +5,7 @@
 -- is read anew. What they do with input, and how they look, is in the files of their own.
 
 use "../open_file.ludo"
+use "../scan.ludo"
 use "../window/keys.ludo"
 use "../window/message.ludo"
 use "../window/text_field.ludo"
@@ -21,7 +22,7 @@ pub type PaletteEditor = struct
   file:        open_file.OpenFile = open_file.of(FILE)
   -- Of a file that is read-only, what could be read. Of one that is missing, the first palette, once there is one.
   document:    palette_document.Document = {}
-  why:         TextBuf[palette_file.LONGEST_REASON] = {} -- it is read-only
+  why:         TextBuf[scan.LONGEST_REASON] = {} -- it is read-only
   offered:     u32 = 0 -- the number of the art's colours that the first palette was made of
   has_library: bool = false -- the game has nekomata, which its palette's file needs
 
@@ -54,7 +55,7 @@ end
 -- Once a second, and before each write. Where the file is another than what is open, this starts afresh with it:
 -- what the author had not finished or not saved is dropped, and so is a drag.
 pub fn look(e: !PaletteEditor, folder: $.storage.Folder, m: !message.Message)
-  e!.has_library = has_library(folder)
+  e!.has_library = open_file.is_there(folder, LIBRARY)
   was_unreadable := e.file.is_unreadable
   if bytes := open_file.look(folder, e!.file, has_unfinished(e), m!) then
     take(e!, bytes)
@@ -134,11 +135,4 @@ pub fn save(e: !PaletteEditor, folder: $.storage.Folder, m: !message.Message)
   bytes: !TextBuf[palette_file.LONGEST_FILE] = {}
   palette_file.write(palette_document.finished(e.document), bytes!)
   open_file.write(e!.file, folder, bytes.view())
-end
-
-fn has_library(folder: $.storage.Folder) -> bool
-  _version := $.storage.file_version(folder, LIBRARY) rescue err then
-    return err != $.storage.FileError.missing
-  end
-  true
 end

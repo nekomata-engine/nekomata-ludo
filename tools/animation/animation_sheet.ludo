@@ -1,0 +1,113 @@
+-- The game's sprite sheet, in the colours that the Palette tab has open, and one sprite of it. The size of a cell is
+-- the one that is chosen in the Palette tab.
+
+use "nekomata"
+use "../art.ludo"
+use "../editors.ludo"
+use "../palette/palette.ludo"
+use "../palette/preview.ludo"
+use "../window/controls.ludo"
+use "../window/theme.ludo"
+use "./animation_layout.ludo"
+
+const FILE: string = "sprites.png"
+
+pub type Sheet = struct
+  -- Made before the first frame, and never freed: these follow the file.
+  painted:    $.graphics.Image
+  -- As a game has it, by the same function of the library.
+  recoloured: nekomata.Recoloured
+
+  state:   State = State.unknown
+  version: u64 = 0 -- of the file that was read last, or 0 while there is nothing to draw
+end
+
+pub type State = enum
+  unknown -- the folder was not looked at yet
+  missing
+  bad -- it cannot be read; what was read before is still drawn
+  good
+end
+
+-- Before the first frame.
+pub fn make() -> Sheet
+  painted := $.graphics.create_pixel_image($.vec2(1.0, 1.0))
+  { painted = painted, recoloured = nekomata.recoloured(painted, {}) }
+end
+
+-- Once a second.
+pub fn look(s: !Sheet, folder: $.storage.Folder)
+  version := $.storage.file_version(folder, FILE) rescue err then
+    if err == $.storage.FileError.missing then
+      s!.state = State.missing
+      s!.version = 0
+    else
+      s!.state = State.bad
+    end
+    return
+  end
+  return if version == s.version and s.state == State.good
+  s!.state = State.bad
+  if art.read(s!.painted, FILE, folder) then
+    s!.state = State.good
+    s!.version = version
+  end
+end
+
+-- Once in each frame, after everything that can change the palette. It goes through the pixels only where the sheet
+-- or a colour is another one.
+pub fn recolour(open: !editors.Editors)
+  return if open.sheet.version == 0
+  slots: ![palette.MOST_SLOTS]nekomata.PaletteSlot = { [_] = { name = "", colour = 0 } }
+  count := open.palette.document.palette.count
+  for i in 0..<count do
+    slot := open.palette.document.palette.slots[i]
+    slots![i] = { name = "", painted = slot.painted, colour = slot.colour }
+  end
+  open!.sheet.recoloured.follow(open.sheet.painted, slots[0..<count])
+end
+
+fn cells(sheet: $.graphics.Image, size: f32) -> usize
+  across := (sheet.image_size().x / size) as usize
+  across * (sheet.image_size().y / size) as usize
+end
+
+-- The sheet to draw from in this frame, for `draw_sprite`, or none while there is none.
+pub fn cut(open: editors.Editors) -> ?nekomata.Sheet
+  return none if open.sheet.version == 0
+  size := preview.SIZES[open.preview.size] as f32
+  return { image = open.sheet.recoloured.image, cell = $.vec2(size, size) }
+end
+
+-- Draws a sprite in the middle of a box, with each of its pixels as large as the others, or nothing where the sheet
+-- does not have it.
+pub fn draw_sprite(cut: ?nekomata.Sheet, number: usize, b: controls.Box, screen: !Target)
+  return unless sheet := cut
+  size := sheet.cell.x
+  return if number > cells(sheet.image, size)
+  side := b.w
+  side = b.h if b.h < b.w
+  side = (side / size) as u32 as f32 * size if side >= size
+  screen!.fill_sprite({
+    image    = sheet.sprite(number),
+    position = $.vec2(((b.x + (b.w - side) / 2.0) as u32) as f32, ((b.y + (b.h - side) / 2.0) as u32) as f32),
+    size     = $.vec2(side, side),
+    anchor   = $.vec2(0.0, 0.0),
+  })
+end
+
+-- In the drawer: why there are no sprites.
+pub fn draw(state: State, screen: !Target)
+  b := animation_layout.SHEET
+  controls.fill(screen!, b, theme.back())
+  controls.outline(screen!, b, 1.0, theme.border())
+  if state == State.missing then
+    say(screen!, "no sprites.png", theme.text_muted())
+  elseif state == State.bad then
+    say(screen!, "sprites.png cannot be read", theme.danger())
+  end
+end
+
+fn say(screen: !Target, text: []u8, colour: $.Color)
+  controls.write_in(screen!, text, controls.inset(animation_layout.SHEET, 10.0), controls.LARGE, colour)
+end

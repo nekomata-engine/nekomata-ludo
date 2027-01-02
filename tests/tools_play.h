@@ -3,7 +3,7 @@
 
    - a script of hands, one after the other: POINT, CLICK, KEYS, TYPE, WAIT,
      DRAG, WHEEL;
-   - what the folder has: file_change, with ROOFTOPS and THE_LIBRARY;
+   - what the folder has: file_change, with ROOFTOPS and THE_LIBRARY, or CAT and THE_ANIM_LIBRARY;
    - what is drawn: filled, outlined, line_drawn, written, and in_frame for when;
    - what a place on the canvas shows at the end, sprites too: pixel_at;
    - what the folder has at the end: left_behind. */
@@ -123,6 +123,10 @@ extern const ludo_key undo[2];
 /* Eight frames. The sixth has Enter. */
 #define SET_DARK_BLUE(words) SELECT_DARK_BLUE, OPEN_HEX, TYPE(words), KEYS(enter), WAIT(1)
 
+/* The second tab. It shows in the second of its two frames, which is the first in which the
+   animations play. */
+#define OPEN_ANIMATION CLICK(200, 40)
+
 /* ---- The folder ----------------------------------------------------------------------- */
 
 /* The palette.ludo of ludo's example Rooftops, as it is there. */
@@ -136,6 +140,13 @@ const char *rooftops_with(const char *from, const char *to);
 
 /* Rooftops' palette.ludo with another dark blue, as another program saves it. */
 #define EDITED rooftops_with("colour = 0x1d2b53", "colour = 0x00aa55")
+
+/* The animation file of the cat in examples/animation: idle, walk and bonk. */
+const char *cat(void);
+const char *cat_with(const char *from, const char *to);
+
+#define CAT {.path = "animations/cat.ludo", .text = cat()}
+#define THE_ANIM_LIBRARY {.path = "libs/anim/anim.ludo", .text = "library anim\n"}
 
 #define PNG(name, rows) {.path = (name), .text = (rows)}
 
@@ -173,6 +184,11 @@ const char *rooftops_with(const char *from, const char *to);
             "bhhhbhhhhb......bhhhbhhhhb......\n"                                                   \
             "bhhhbhhhhb......bhhhbhhhhb......\n"                                                   \
             ".bbbbbbbb........bbbbbbbb.......\n"
+
+/* Four cells of 16 by 16, each of one colour: dark blue, peach, red and pink. */
+#define FOUR_ROW "bbbbbbbbbbbbbbbbhhhhhhhhhhhhhhhhrrrrrrrrrrrrrrrrpppppppppppppppp\n"
+#define FOUR_ROWS FOUR_ROW FOUR_ROW FOUR_ROW FOUR_ROW
+#define FOUR_SPRITES PICTURE FOUR_ROWS FOUR_ROWS FOUR_ROWS FOUR_ROWS
 
 /* Of the play before, in each of its two runs the same. */
 typedef struct left {

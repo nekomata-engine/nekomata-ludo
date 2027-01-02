@@ -1,6 +1,7 @@
 -- The selected palette slot's colour as six digits, which can be typed.
 
 use "../editors.ludo"
+use "../letters.ludo"
 use "../window/controls.ludo"
 use "../window/text_field.ludo"
 use "../window/theme.ludo"
@@ -13,7 +14,7 @@ use "./palette_layout.ludo"
 fn why_no_hex(text: []u8) -> ?string
   digits := digits_of(text)
   for byte in digits do
-    return "a colour has only digits 0 to 9 and a to f" if palette.digit_of(byte) > 15
+    return "a colour has only digits 0 to 9 and a to f" if letters.digit_of(byte) > 15
   end
   return "a colour has six digits at most" if digits.len > 6
   return none
@@ -28,7 +29,7 @@ end
 fn colour_of(digits: []u8) -> u32
   colour: u32 = 0
   for byte in digits do
-    colour = colour * 16 + palette.digit_of(byte) as u32
+    colour = colour * 16 + letters.digit_of(byte) as u32
   end
   colour
 end

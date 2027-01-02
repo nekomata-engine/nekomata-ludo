@@ -1,0 +1,105 @@
+-- The animations of one file as the tools have them in hand, and which names they may have. It knows nothing of
+-- files, of input or of drawing.
+--
+-- The two lists are the library's own, as in the file, so that its functions can play them as they stand: take a view
+-- of each. The names and the animation events are beside them, as the library's texts can only be written in a
+-- program's source. An item and its text have one place and have to move together.
+--
+-- The animation frames of the first animation come first, then those of the second, and so on, with none between two
+-- and none left over.
+--
+-- ludo's interpreter copies a struct that is passed or named, and this is a large one. What is called often takes
+-- the views that it needs.
+
+use "anim"
+use "../letters.ludo"
+use "../names.ludo"
+
+pub const MOST:         usize = 64
+pub const MOST_FRAMES:  usize = 1024 -- of all animations of a file
+pub const LONGEST_NAME: usize = names.LONGEST
+
+pub type Name = struct
+  text: TextBuf[LONGEST_NAME] = {}
+end
+
+pub type Animations = struct
+  animations:  [MOST]anim.Animation = { [_] = { name = "", first = 0, count = 0 } } -- their `name` is never used
+  names:       [MOST]Name = { [_] = {} }
+  count:       usize = 0
+  frames:      [MOST_FRAMES]anim.AnimationFrame = { [_] = { sprite = 1, ms = 1 } } -- nor is their `event`
+  events:      [MOST_FRAMES]Name = { [_] = {} } -- or nothing
+  frame_count: usize = 0
+end
+
+-- The animation of this name.
+pub fn find(a: Animations, name: []u8) -> ?usize
+  for i in 0..<a.count do
+    return i if letters.is_same(a.names[i].text.view(), name)
+  end
+  return none
+end
+
+pub fn length_ms(it: anim.Animation, frames: []anim.AnimationFrame) -> u64
+  total: u64 = 0
+  for i in it.first..<it.first + it.count do
+    total += frames[i].ms as u64
+  end
+  total
+end
+
+-- ---------------------------------------------------------------------------
+-- Names
+-- ---------------------------------------------------------------------------
+
+-- Each animation has a constant in the file, and each event has one: the name in capitals, and for an event
+-- `_EVENT` after it. So a name has small letters only, as in nekomata, and two can never have one constant.
+const EVENT_ENDING: string = "_event"
+
+fn capital(byte: u8) -> u8
+  return byte - 0x20 if byte >= 0x61 and byte <= 0x7a
+  byte
+end
+
+-- Whether this is the constant of the animation with this name.
+pub fn is_constant(text: []u8, name: []u8) -> bool
+  return false if text.len != name.len
+  for i in 0..<name.len do
+    return false if text[i] != capital(name[i])
+  end
+  true
+end
+
+-- The same for an event.
+pub fn is_event_constant(text: []u8, event: []u8) -> bool
+  return false if text.len != event.len + EVENT_ENDING.len
+  is_constant(text[0..<event.len], event) and is_constant(text[event.len..<text.len], EVENT_ENDING)
+end
+
+-- Why neither an animation nor an event can have this name, or nothing.
+pub fn why_no_name(name: []u8) -> ?string
+  return "a name has a letter at least" if name.len == 0
+  return "a name begins with a letter or _" if letters.is_digit(name[0])
+  for byte in name do
+    return "a name has only small letters, digits and _" unless letters.is_letter(byte) or letters.is_digit(byte)
+    return "a name has only small letters, digits and _" if byte >= 0x41 and byte <= 0x5a
+  end
+  return "a name has 40 letters at most" if name.len > LONGEST_NAME
+  return "_ alone is no name" if letters.is_same(name, "_")
+  return none
+end
+
+-- The same for an animation alone. That another may have it is for `find` to say, and for an event's constant
+-- `has_constant_of`.
+pub fn why_no_animation_name(name: []u8) -> ?string
+  if letters.is_same(name, "animations") or letters.is_same(name, "frames") then
+    return "the animation file itself uses this name"
+  end
+  why_no_name(name)
+end
+
+-- Whether an animation of this name would have the constant of this event.
+pub fn has_constant_of(name: []u8, event: []u8) -> bool
+  return false if name.len != event.len + EVENT_ENDING.len
+  letters.is_same(name[0..<event.len], event) and letters.is_same(name[event.len..<name.len], EVENT_ENDING)
+end

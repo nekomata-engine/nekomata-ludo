@@ -1,0 +1,88 @@
+-- The blocks of one row: each animation frame on the time axis, its animation event as a flag above it, and a line
+-- where the time is. ludo cannot clip a drawing to a box (ludo-lang/ludo#387), so each part is cut, or left out, here.
+
+use "anim"
+use "nekomata"
+use "../window/controls.ludo"
+use "../window/theme.ludo"
+use "./animation_sheet.ludo"
+use "./animations.ludo"
+use "./timeline.ludo"
+
+const FLAG_H: f32 = 12.0 -- above the blocks
+const UNDER:  f32 = 2.0
+
+-- `track` is the row's part with the time axis, and `events` are beside `frames`. `sheet` is what
+-- animation_sheet.ludo cut.
+pub fn draw(playing: []anim.Animation, frames: []anim.AnimationFrame, events: []animations.Name, number: usize,
+            t: timeline.Timeline, time: f64, sheet: ?nekomata.Sheet, track: controls.Box, screen: !Target)
+  it  := playing[number]
+  now := anim.frame_at(playing, frames, number, time)
+  x := timeline.block_x(t, it, frames, it.first)
+  for place in it.first..<it.first + it.count do
+    next := x + timeline.block_width(t, frames[place].ms)
+    left := whole(x)
+    break if left >= track.w
+    b: controls.Box = { x = track.x + left, y = track.y + FLAG_H, w = whole(next) - left - 1.0,
+                        h = track.h - FLAG_H - UNDER }
+    draw_block(frames[place], place == (now or frames.len), sheet, b, track, screen!)
+    draw_flag(events[place].text.view(), b.x, track, screen!) if events[place].text.len > 0
+    x = next
+  end
+  if place := now then
+    round := anim.round_ms(playing, frames, number, time) or 0.0
+    line: controls.Box = { x = track.x + whole(timeline.playhead_x(t, it, frames, place, round)) - 1.0, y = track.y,
+                           w = 2.0, h = track.h }
+    if seen := controls.common(line, track) then
+      controls.fill(screen!, seen, theme.danger())
+    end
+  end
+end
+
+fn whole(x: f64) -> f32
+  (x + 0.5) as i64 as f32
+end
+
+fn draw_block(it: anim.AnimationFrame, is_now: bool, sheet: ?nekomata.Sheet, b: controls.Box, track: controls.Box,
+              screen: !Target)
+  if seen := controls.common(b, track) then
+    edge: $.Color = theme.border()
+    edge = theme.accent() if is_now
+    controls.fill(screen!, seen, theme.surface())
+    controls.outline(screen!, seen, 1.0, edge)
+  end
+  text_x := b.x + 4.0
+  side := b.h - 4.0
+  if b.w >= side + 4.0 then
+    picture: controls.Box = { x = b.x + 2.0, y = b.y + 2.0, w = side, h = side }
+    animation_sheet.draw_sprite(sheet, it.sprite, picture, screen!) if controls.is_within(picture, track)
+    text_x += side
+  end
+  draw_words(it, text_x, b, track, screen!)
+end
+
+-- The sprite and its time, or the sprite alone where both have no room. A part of a number would be another one.
+fn draw_words(it: anim.AnimationFrame, x: f32, b: controls.Box, track: controls.Box, screen: !Target)
+  room: ![40]u8 = { [_] = 0 }
+  colour := theme.text()
+  y := b.y + (b.h - controls.SMALL) / 2.0
+  w := b.x + b.w - 2.0 - x
+  words := format(room!, "{} {}ms", it.sprite, it.ms)
+  words = format(room!, "{} {}", it.sprite, it.ms) if controls.width(words, controls.SMALL) > w
+  words = format(room!, "{}", it.sprite) if controls.width(words, controls.SMALL) > w
+  place: controls.Box = { x = x, y = y, w = controls.width(words, controls.SMALL), h = controls.SMALL }
+  return if place.w > w or not controls.is_within(place, track)
+  controls.write(screen!, words, x, y, controls.SMALL, colour)
+end
+
+fn draw_flag(event: []u8, x: f32, track: controls.Box, screen: !Target)
+  flag: controls.Box = { x = x, y = track.y + 1.0, w = 7.0, h = FLAG_H - 1.0 }
+  return if not controls.is_within(flag, track)
+  screen!.fill_triangle({
+    point_a = $.vec2(flag.x, flag.y), point_b = $.vec2(flag.x, flag.y + flag.h),
+    point_c = $.vec2(flag.x + flag.w, flag.y + flag.h / 2.0), paint = theme.accent(),
+  })
+  left := track.x + track.w - flag.x - 9.0
+  controls.write(screen!, controls.fitting(event, left, controls.SMALL), flag.x + 9.0, track.y + 2.0, controls.SMALL,
+                 theme.accent())
+end

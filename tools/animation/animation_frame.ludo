@@ -1,0 +1,26 @@
+-- What the Animation tab does in each frame beside its input and its drawing, while it is shown. tools.ludo makes these
+-- calls: `look` once a second and where it is needed at once, then the tab's input, and `finish`.
+
+use "../editors.ludo"
+use "./animation_band.ludo"
+use "./animation_editor.ludo"
+use "./animation_sheet.ludo"
+use "./animation_text.ludo"
+
+pub fn needs_look(open: editors.Editors) -> bool
+  animation_editor.needs_look(open.animation)
+end
+
+pub fn look(open: !editors.Editors, folder: $.storage.Folder)
+  animation_editor.look(open!.animation, folder, open!.message)
+  animation_sheet.look(open!.sheet, folder)
+end
+
+-- After all input, and after everything that can change the palette.
+pub fn finish(open: !editors.Editors, folder: $.storage.Folder)
+  look(open!, folder) if needs_look(open) -- the input has gone to another file, or to this tab for the first time
+  path := open.animation.file.path
+  animation_text.follow(open!.animation.text, folder, path.view())
+  animation_sheet.recolour(open!)
+  animation_band.play(open!.animation)
+end

@@ -1,0 +1,100 @@
+-- The Animation tab: what its input does, and how it looks.
+
+use "../editors.ludo"
+use "../open_file.ludo"
+use "../window/controls.ludo"
+use "../window/theme.ludo"
+use "./animation_band.ludo"
+use "./animation_editor.ludo"
+use "./animation_files.ludo"
+use "./animation_layout.ludo"
+use "./animation_rows.ludo"
+use "./animation_ruler.ludo"
+use "./animation_sheet.ludo"
+use "./animation_text.ludo"
+
+pub fn hear(open: !editors.Editors, w: !controls.Window)
+  animation_files.hear(open!, w)
+  if has_animations(open.animation.file.state) then
+    animation_band.hear(open!, w)
+    animation_rows.hear(open!, w)
+  end
+  animation_text.hear(open!, w)
+  hear_shortcuts(open!) if not w.is_typing
+end
+
+fn hear_shortcuts(open: !editors.Editors)
+  animation_files.hear_shortcuts(open!)
+  return if not has_animations(open.animation.file.state)
+  animation_band.hear_shortcuts(open!)
+  animation_rows.hear_shortcuts(open!)
+end
+
+-- It was read and understood, though there may be none in it.
+fn has_animations(state: open_file.State) -> bool
+  state == open_file.State.ready
+end
+
+-- ---------------------------------------------------------------------------
+-- Drawing
+-- ---------------------------------------------------------------------------
+
+pub fn draw(open: editors.Editors, w: controls.Window, screen: !Target)
+  controls.draw_panel(screen!, animation_layout.PANEL, "Animation editor")
+  draw_intro(open.animation, screen!)
+  animation_files.draw(open.animation.files, w, screen!)
+  if has_animations(open.animation.file.state) then
+    sheet := animation_sheet.cut(open)
+    animation_band.draw(open.animation, sheet, w, screen!)
+    animation_ruler.draw(open.animation.timeline, screen!)
+    animation_rows.draw(open.animation, sheet, screen!)
+  elseif open.animation.why.len > 0 then
+    draw_not_understood(open.animation.why.view(), screen!)
+  end
+  if animation_editor.has_file(open.animation) then
+    animation_sheet.draw(open.sheet.state, screen!)
+    animation_text.draw(open.animation.text, screen!)
+  end
+  controls.write_in(screen!, "PgUp/PgDn: file    up/down: animation    P: play, pause    Home: restart",
+                    animation_layout.HINT, controls.SMALL, theme.text_dim())
+end
+
+fn draw_intro(e: animation_editor.AnimationEditor, screen: !Target)
+  room: ![1100]u8 = { [_] = 0 }
+  if not animation_editor.has_file(e) then
+    if not e.files.is_listed then
+      say(screen!, "The folder could not be read", theme.danger())
+      return
+    end
+    say(screen!, "This folder has no animation files", theme.text_dim())
+    controls.write_in(screen!, "Each is a file such as animations/hero.ludo.", animation_layout.WHY, controls.SMALL,
+                      theme.text_dim())
+    return
+  end
+  path := e.file.path.view()
+  if e.file.is_unreadable or e.file.state == open_file.State.read_only then
+    say(screen!, format(room!, "{} is read-only", path), theme.danger())
+  elseif e.file.state == open_file.State.ready then
+    count := e.document.animations.count
+    words: string = "animations"
+    words = "animation" if count == 1
+    say(screen!, format(room!, "{} {} in {}", count, words, path), theme.text_dim())
+  end
+  if e.file.is_unreadable then
+    controls.write_in(screen!, "the file could not be read", animation_layout.WHY, controls.SMALL, theme.danger())
+  elseif not e.has_library then
+    controls.write_in(screen!, "Animation files will not compile: this game has no libs/anim.", animation_layout.WHY,
+                      controls.SMALL, theme.danger())
+  end
+end
+
+fn say(screen: !Target, text: []u8, colour: $.Color)
+  controls.write_large(screen!, text, animation_layout.INTRO, colour)
+end
+
+fn draw_not_understood(why: []u8, screen: !Target)
+  b := animation_layout.AREA
+  controls.write(screen!, "The tools do not understand this file, so they never write it:", b.x, b.y, controls.SMALL,
+                 theme.text_dim())
+  controls.write(screen!, why, b.x, b.y + 14.0, controls.SMALL, theme.danger())
+end
