@@ -21,7 +21,7 @@ const UNREADABLE: u64 = 0xffff_ffff_ffff_ffff
 
 pub type State = enum
   unread -- the folder was not looked at yet
-  missing -- it has no such file
+  missing -- it has no such file: the document has the first palette, once there is one
   read_only -- the file has something that the tools do not understand: they never write it
   ready
 end
@@ -31,6 +31,7 @@ pub type PaletteEditor = struct
   version:     u64 = NO_FILE -- of the file as it was last read or written
   document:    palette_document.Document = {} -- of a file that is read-only, what could be read
   why:         TextBuf[palette_file.LONGEST_REASON] = {} -- it is read-only
+  offered:     u32 = 0 -- the number of the art's colours that the first palette was made of
   not_saved:   bool = false -- the last write failed, so the file has not what the document has
   has_library: bool = false -- the game has nekomata, which its palette's file needs
   hex:         text_field.TextField = {}
@@ -63,6 +64,7 @@ pub fn look(e: !PaletteEditor, folder: $.storage.Folder, m: !message.Message)
   version := version_of(folder)
   return if version == e.version and e.state != State.unread
   is_first := e.state == State.unread
+  was_missing := e.state == State.missing
   was_unreadable := e.version == UNREADABLE
   is_dropping := has_unfinished(e)
   index := e.document.selected
@@ -71,7 +73,7 @@ pub fn look(e: !PaletteEditor, folder: $.storage.Folder, m: !message.Message)
   read(e!, folder)
   select(e!, name.view(), index)
   is_still_unreadable := was_unreadable and e.version == UNREADABLE
-  say_what_happened(e, is_dropping, m!) if not is_first and not is_still_unreadable
+  say_what_happened(e, was_missing, is_dropping, m!) if not is_first and not is_still_unreadable
 end
 
 -- Each text field of the tab belongs here.
@@ -80,7 +82,7 @@ pub fn has_open_field(e: PaletteEditor) -> bool
 end
 
 -- Whether there is something that the file does not have. A drag is a change that the document has begun.
-fn has_unfinished(e: PaletteEditor) -> bool
+pub fn has_unfinished(e: PaletteEditor) -> bool
   has_open_field(e) or e.document.is_changing or e.document.is_unsaved or e.not_saved
 end
 
@@ -124,12 +126,24 @@ fn select(e: !PaletteEditor, name: []u8, index: usize)
   end
 end
 
-fn say_what_happened(e: PaletteEditor, is_dropping: bool, m: !message.Message)
+-- Shows the first palette where there is no file. Nothing is written until the author changes it or asks
+-- for the file. There must be nothing unfinished.
+pub fn offer(e: !PaletteEditor, p: palette.Palette, number: u32)
+  index := e.document.selected
+  name := e.document.palette.slots[index].name
+  palette_document.open(e!.document, p, true)
+  e!.offered = number
+  select(e!, name.view(), index)
+end
+
+fn say_what_happened(e: PaletteEditor, was_missing: bool, is_dropping: bool, m: !message.Message)
   what: string = "palette.ludo was changed by another program and was read again."
   if e.version == NO_FILE then
     what = "palette.ludo was deleted by another program."
   elseif e.version == UNREADABLE then
     what = "palette.ludo can no longer be read."
+  elseif was_missing then
+    what = "palette.ludo was made by another program and was read."
   end
   message.say(m!, what)
   message.add(m!, "Your unfinished change is dropped.") if is_dropping
@@ -148,6 +162,7 @@ pub fn save(e: !PaletteEditor, folder: $.storage.Folder, m: !message.Message)
   e!.not_saved = true
   $.storage.write_file(folder, FILE, file.view()) rescue return
   e!.not_saved = false
+  e!.state = State.ready -- it may have been missing
   e!.version = version_of(folder)
 end
 

@@ -18,16 +18,18 @@ pub type Picture = struct
   path:    TextBuf[LONGEST_PATH] = {} -- a longer one is cut, and its file so never found
   version: u64 = 0
   state:   State = State.new
+  is_due:  bool = false -- it is to be read again, though it is as it was
 end
 
 pub type Art = struct
   image:     $.graphics.Image -- the picture that `read_next` read last
   pictures:  [MOST]Picture = { [_] = {} } -- in the order of their paths
   count:     usize = 0
-  news:      usize = 0 -- so many of them are new
+  news:      usize = 0 -- so many of them are to be read
   has_more:  bool = false -- than `MOST`, which are left out
   is_listed: bool = false -- the folder was looked at
   changes:   u32 = 0 -- one more each time that anything else here changed
+  losses:    u32 = 0 -- one more each time that a picture that was good is gone or has changed
 end
 
 -- Before the first frame, as every image is made.
@@ -45,6 +47,7 @@ pub fn look(a: !Art, folder: $.storage.Folder)
   before := a.pictures
   had := a.count
   changed := not a.is_listed
+  good := count_good(a)
   count: usize = 0
   has_more := false
   for i in 0..<files do
@@ -57,7 +60,11 @@ pub fn look(a: !Art, folder: $.storage.Folder)
     now: !Picture = { version = $.storage.file_version(folder, path) rescue 0 }
     now!.path.append(path)
     if was := find_in(before, had, now.path.view(), count) then
-      now!.state = before[was].state if before[was].version == now.version
+      if before[was].version == now.version then
+        now!.state = before[was].state
+        now!.is_due = before[was].is_due
+        good -= 1 if now.state == State.good
+      end
       changed = true if was != count or now.state == State.new
     else
       changed = true
@@ -65,6 +72,7 @@ pub fn look(a: !Art, folder: $.storage.Folder)
     a!.pictures[count] = now
     count += 1
   end
+  a!.losses += 1 if good > 0 -- those that were not found as they were
   a!.changes += 1 if changed or count != had or has_more != a.has_more
   a!.count = count
   a!.has_more = has_more
@@ -72,11 +80,31 @@ pub fn look(a: !Art, folder: $.storage.Folder)
   count_news(a!)
 end
 
+fn count_good(a: Art) -> usize
+  good: usize = 0
+  for i in 0..<a.count do
+    good += 1 if a.pictures[i].state == State.good
+  end
+  good
+end
+
 fn count_news(a: !Art)
   a!.news = 0
   for i in 0..<a.count do
-    a!.news += 1 if a.pictures[i].state == State.new
+    a!.news += 1 if is_to_be_read(a.pictures[i])
   end
+end
+
+fn is_to_be_read(p: Picture) -> bool
+  p.state == State.new or p.is_due
+end
+
+-- Makes news of the good ones too, which stay good until then.
+pub fn read_all_again(a: !Art)
+  for i in 0..<a.count do
+    a!.pictures[i].is_due = a.pictures[i].state == State.good
+  end
+  count_news(a!)
 end
 
 pub fn find(a: Art, path: []u8) -> ?usize
@@ -119,16 +147,18 @@ end
 -- Reading
 -- ---------------------------------------------------------------------------
 
--- Reads the first of the new pictures into `image`, and gives its number. There must be one.
+-- Reads the first of the pictures that are to be read into `image`, and gives its number. There must be one.
 pub fn read_next(a: !Art, folder: $.storage.Folder) -> usize
   i: usize = 0
-  while a.pictures[i].state != State.new do
+  while not is_to_be_read(a.pictures[i]) do
     i += 1
   end
+  was := a.pictures[i].state
   is_good := read(a!.image, a.pictures[i].path.view(), folder)
   a!.pictures[i].state = State.bad
   a!.pictures[i].state = State.good if is_good
-  a!.changes += 1
+  a!.pictures[i].is_due = false
+  a!.changes += 1 if a.pictures[i].state != was
   count_news(a!)
   i
 end

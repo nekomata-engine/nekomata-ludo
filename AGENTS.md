@@ -12,8 +12,9 @@ ludo at the same time.
   `palette_editor.ludo` is what the tab has open and saves it, `palette_layout.ludo` says where things are,
   `colours.ludo` has the maths of colours, `palette_tab.ludo` has the input and the drawing of the whole tab, and
   the other files have a part of it each, such as the dials or the preview of a sprite.
-  `tools/art.ludo` finds the game's PNGs and hears of their changes. `tools/editors.ludo` is the one value
-  with what every tab has open. The scripts in `tools/` are the repository's.
+  `tools/art.ludo` finds the game's PNGs and hears of their changes, and `tools/art_colours.ludo` counts their
+  colours. `tools/editors.ludo` is the one value with what every tab has open. The scripts in `tools/` are the
+  repository's.
 - `tests/`: `nekomata.ludo` is the library's own test program. `test_library.c` plays it and each mistake
   that stops with a message, and `test_reload.c` saves files while a game runs. `test_tools.c` plays the
   tools with scripted hands over a folder in memory, in the words of `tools_play.h`. Each `test_tools_*.c`

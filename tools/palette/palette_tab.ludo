@@ -4,6 +4,8 @@ use "../editors.ludo"
 use "../window/controls.ludo"
 use "../window/keys.ludo"
 use "../window/theme.ludo"
+use "./first_palette.ludo"
+use "./off_palette.ludo"
 use "./palette.ludo"
 use "./palette_dials.ludo"
 use "./palette_document.ludo"
@@ -28,6 +30,8 @@ pub fn hear(open: !editors.Editors, w: !controls.Window)
   palette_dials.hear(open!, w!)
   preview.hear(open!, w!)
   palette_greyscale.hear(open!, w)
+  first_palette.hear(open!, w)
+  off_palette.hear(open!, w)
   -- A field that a press opened in this frame has the keys from the next one on.
   hear_shortcuts(open!) if not w.is_typing and not palette_editor.has_open_field(open.palette)
   if i := slot_under(open.palette.document.palette.count, w) then
@@ -74,6 +78,8 @@ pub fn draw(open: editors.Editors, w: controls.Window, screen: !Target)
     palette_dials.draw(open.palette, w, screen!)
     palette_greyscale.draw(open.greyscale, w, screen!)
   end
+  first_palette.draw(open, w, screen!) if open.palette.state == palette_editor.State.missing
+  off_palette.draw(open, w, screen!)
   preview.draw(open.preview, w, screen!)
   draw_warning(screen!) if not open.palette.has_library
 end

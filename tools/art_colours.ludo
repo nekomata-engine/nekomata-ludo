@@ -1,0 +1,191 @@
+-- The colours of the game's PNGs, and how many pixels each has. See-through pixels do not count. It knows
+-- nothing of palettes.
+--
+-- tools.ludo keeps one value of it, and calls `go_on` in each frame in which there is work, which takes the
+-- next PNG or goes on with a large one. When it is through with all of them, `found` has what there is.
+-- While it works again, because a PNG changed, `found` still has what there was.
+
+use "./art.ludo"
+
+-- So many of the colours are kept in `found`, those that the most pixels have.
+pub const MOST: usize = 512
+
+-- So many pixels are gone through in a frame. ludo's interpreter is the slow one: it takes some 10 ms
+-- for them, and compiled they are nothing. A sheet of 1024 by 1024 takes half a second.
+const PIXELS: usize = 32768
+
+const ALPHA: u32 = 0xff000000
+const RGB:   u32 = 0xffffff
+
+-- A table with a colour where its number leads, or in the next free place.
+const PLACES: usize = 4096 -- a power of two
+const FULL:   usize = 3072
+
+pub type Found = struct
+  colours:  [MOST]u32 = { [_] = 0 } -- 0xrrggbb, the one that the most pixels have first
+  count:    usize = 0
+  total:    usize = 0 -- with those that had no place in `colours`
+  is_rough: bool = false -- there are more than `total`, of which each had few pixels
+  number:   u32 = 0 -- one more each time; 0 before the first
+end
+
+pub type ArtColours = struct
+  found:    Found = {}
+  changes:  u32 = 0 -- of the list of PNGs, when `found` was made
+  losses:   u32 = 0 -- of the list, when this was begun
+  is_going: bool = false -- through the PNG that was read last
+  next_row: usize = 0 -- of that PNG
+  colours:  [PLACES]u32 = { [_] = 0 } -- with an alpha of 255, or 0 where there is none
+  pixels:   [PLACES]u64 = { [_] = 0 }
+  count:    usize = 0
+  is_rough: bool = false
+end
+
+-- There must be work: the list has news or other changes, or a PNG is not gone through yet.
+pub fn go_on(c: !ArtColours, pngs: !art.Art, folder: $.storage.Folder)
+  begin_again(c!, pngs!) if c.losses != pngs.losses
+  if not c.is_going and pngs.news > 0 then
+    i := art.read_next(pngs!, folder)
+    c!.is_going = pngs.pictures[i].state == art.State.good
+    c!.next_row = 0
+  end
+  count_rows(c!, pngs.image) if c.is_going
+  if not c.is_going and pngs.news == 0 then
+    finish(c!)
+    c!.changes = pngs.changes
+  end
+end
+
+-- What a PNG gave that is gone or has changed cannot be taken out again, so all are read once more.
+fn begin_again(c: !ArtColours, pngs: !art.Art)
+  c!.losses = pngs.losses
+  c!.is_going = false
+  c!.is_rough = false
+  clear(c!)
+  art.read_all_again(pngs!)
+end
+
+fn clear(c: !ArtColours)
+  c!.count = 0
+  for i in 0..<PLACES do
+    c!.colours[i] = 0
+    c!.pixels[i] = 0
+  end
+end
+
+-- ---------------------------------------------------------------------------
+-- One PNG
+-- ---------------------------------------------------------------------------
+
+fn count_rows(c: !ArtColours, image: $.graphics.Image)
+  size := image.image_size()
+  across := size.x as usize
+  down   := size.y as usize
+  rows := (PIXELS + across - 1) / across
+  rows = down - c.next_row if rows > down - c.next_row
+  part := image.slice_image({ position = $.vec2(0.0, c.next_row as f32), size = $.vec2(size.x, rows as f32) })
+  c!.next_row += rows
+  c!.is_going = c.next_row < down
+  -- Neighbours are mostly of one colour, which is then looked up once.
+  colour: u32 = 0
+  run: u64 = 0
+  for pixel in part.read_pixels() do
+    if pixel | ALPHA == colour and pixel & ALPHA != 0 then
+      run += 1
+    elseif pixel & ALPHA != 0 then
+      add(c!, colour, run) if run > 0
+      colour = pixel | ALPHA
+      run = 1
+    end
+  end
+  add(c!, colour, run) if run > 0
+end
+
+fn add(c: !ArtColours, colour: u32, pixels: u64)
+  at := (colour as u64 * 0x9e3779b1 >> 16) as usize % PLACES
+  while c.colours[at] != 0 do
+    if c.colours[at] == colour then
+      c!.pixels[at] += pixels
+      return
+    end
+    at = (at + 1) % PLACES
+  end
+  c!.colours[at] = colour
+  c!.pixels[at] = pixels
+  c!.count += 1
+  forget_half(c!) if c.count == FULL
+end
+
+-- The half with the fewest pixels, so that a photograph leaves room for the colours of a sprite.
+fn forget_half(c: !ArtColours)
+  heap: ![PLACES]u64 = { [_] = 0 }
+  count: !usize = fill_heap(c, heap!)
+  clear(c!)
+  c!.is_rough = true
+  for _i in 0..<FULL / 2 do
+    it := take_most(heap!, count!)
+    add(c!, colour_in(it) | ALPHA, it >> 24)
+  end
+end
+
+-- ---------------------------------------------------------------------------
+-- All of them
+-- ---------------------------------------------------------------------------
+
+fn finish(c: !ArtColours)
+  heap: ![PLACES]u64 = { [_] = 0 }
+  left: !usize = fill_heap(c, heap!)
+  c!.found.total = left
+  c!.found.is_rough = c.is_rough
+  c!.found.count = 0
+  while left > 0 and c.found.count < MOST do
+    c!.found.colours[c.found.count] = colour_in(take_most(heap!, left!))
+    c!.found.count += 1
+  end
+  c!.found.number += 1
+end
+
+-- A heap has the largest at 0, and none is larger than the one at half its place. Each is a count of
+-- pixels and a colour in one number. Of two with as many pixels the colour that is less is the larger one,
+-- so that the order is the same each time.
+fn in_heap(colour: u32, pixels: u64) -> u64
+  pixels << 24 | (RGB - (colour & RGB)) as u64
+end
+
+fn colour_in(it: u64) -> u32
+  RGB - (it & RGB as u64) as u32
+end
+
+fn fill_heap(c: ArtColours, heap: ![PLACES]u64) -> usize
+  count: usize = 0
+  for i in 0..<PLACES do
+    continue if c.colours[i] == 0
+    heap![count] = in_heap(c.colours[i], c.pixels[i])
+    count += 1
+  end
+  for i in 0..<count / 2 do
+    sink(heap!, count / 2 - 1 - i, count)
+  end
+  count
+end
+
+fn take_most(heap: ![PLACES]u64, count: !usize) -> u64
+  most := heap[0]
+  count! = count - 1
+  heap![0] = heap[count]
+  sink(heap!, 0, count)
+  most
+end
+
+fn sink(heap: ![PLACES]u64, from: usize, count: usize)
+  at := from
+  it := heap[from]
+  while at * 2 + 1 < count do
+    child := at * 2 + 1
+    child += 1 if child + 1 < count and heap[child + 1] > heap[child]
+    break if heap[child] <= it
+    heap![at] = heap[child]
+    at = child
+  end
+  heap![at] = it
+end

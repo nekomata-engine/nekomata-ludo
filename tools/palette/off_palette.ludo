@@ -1,0 +1,152 @@
+-- The colours of the art that are off the palette: no slot has one of them as its painted colour. Each has a
+-- button that adds it.
+
+use "../art_colours.ludo"
+use "../editors.ludo"
+use "../window/controls.ludo"
+use "../window/message.ludo"
+use "../window/theme.ludo"
+use "./first_palette.ludo"
+use "./palette.ludo"
+use "./palette_document.ludo"
+use "./palette_editor.ludo"
+
+const TITLE:   controls.Box = { x = 594.0, y = 494.0, w = 216.0, h = 8.0 }
+const BACK:    controls.Box = { x = 814.0, y = 490.0, w = 24.0, h = 18.0 }
+const FORWARD: controls.Box = { x = 842.0, y = 490.0, w = 24.0, h = 18.0 }
+
+-- The buttons: two columns of five.
+const FIRST:     controls.Box = { x = 594.0, y = 512.0, w = 132.0, h = 26.0 }
+const ACROSS:    f32 = 140.0
+const DOWN:      f32 = 30.0
+const ON_A_PAGE: usize = 10
+
+pub type OffPalette = struct
+  colours:    [art_colours.MOST]u32 = { [_] = 0 } -- the one used most first
+  count:      usize = 0
+  page:       usize = 0
+  number:     u32 = 0 -- of the art's colours that these are of
+  total:      usize = 0 -- of those, in a slot or not
+  is_rough:   bool = false -- there are more than `total`
+  is_looking: bool = false -- the PNGs are gone through now
+end
+
+-- To be called when the art's colours are others or the palette changed. Of a file that is read-only not all
+-- slots may be known, so nothing is said to be off it.
+pub fn find(open: !editors.Editors, found: art_colours.Found)
+  open!.off.number = found.number
+  open!.off.total = found.total
+  open!.off.is_rough = found.is_rough
+  open!.off.count = 0
+  if open.palette.document.can_change then
+    painted: ![palette.MOST_SLOTS]u32 = { [_] = 0 } -- apart, as the whole palette is slow to look through
+    slots := open.palette.document.palette.count
+    for i in 0..<slots do
+      painted![i] = palette.painted_or_none(open.palette.document.palette.slots[i])
+    end
+    for i in 0..<found.count do
+      if not is_one_of(painted[0..<slots], found.colours[i]) then
+        open!.off.colours[open.off.count] = found.colours[i]
+        open!.off.count += 1
+      end
+    end
+  end
+  open!.off.page = pages(open.off) - 1 if open.off.page >= pages(open.off)
+end
+
+fn is_one_of(colours: []u32, colour: u32) -> bool
+  for one in colours do
+    return true if one == colour
+  end
+  false
+end
+
+fn pages(off: OffPalette) -> usize
+  return 1 if off.count == 0
+  return (off.count + ON_A_PAGE - 1) / ON_A_PAGE
+end
+
+fn on_page(off: OffPalette) -> usize
+  left := off.count - off.page * ON_A_PAGE
+  return ON_A_PAGE if left > ON_A_PAGE
+  left
+end
+
+fn button(i: usize) -> controls.Box
+  { x = FIRST.x + (i % 2) as f32 * ACROSS, y = FIRST.y + (i / 2) as f32 * DOWN, w = FIRST.w, h = FIRST.h }
+end
+
+fn is_full(e: palette_editor.PaletteEditor) -> bool
+  e.document.palette.count == palette.MOST_SLOTS
+end
+
+-- ---------------------------------------------------------------------------
+-- The tab's calls
+-- ---------------------------------------------------------------------------
+
+pub fn hear(open: !editors.Editors, w: controls.Window)
+  return if not w.released or open.off.count == 0
+  for i in 0..<on_page(open.off) do
+    add(open!, open.off.colours[open.off.page * ON_A_PAGE + i]) if controls.is_clicked(w, button(i))
+  end
+  open!.off.page -= 1 if controls.is_clicked(w, BACK) and open.off.page > 0
+  open!.off.page += 1 if controls.is_clicked(w, FORWARD) and open.off.page + 1 < pages(open.off)
+end
+
+-- At the end, as it was painted.
+fn add(open: !editors.Editors, colour: u32)
+  return if not palette_editor.may_change(open.palette, open!.message)
+  if is_full(open.palette) then
+    message.say(open!.message, "A palette has 256 slots at most.")
+    return
+  end
+  at := open.palette.document.palette.count
+  name := first_palette.name_for(colour, at + 1)
+  if _taken := palette.find(open.palette.document.palette, name.view()) then
+    name = palette.free_name(open.palette.document.palette, at + 1)
+  end
+  palette_document.put_slot(open!.palette.document, at, { name = name, painted = colour, colour = colour })
+end
+
+pub fn draw(open: editors.Editors, w: controls.Window, screen: !Target)
+  off := open.off
+  draw_title(off, screen!)
+  return if off.count == 0
+  if pages(off) > 1 then
+    controls.draw_button(screen!, w, BACK, "<", { is_off = off.page == 0 })
+    controls.draw_button(screen!, w, FORWARD, ">", { is_off = off.page + 1 == pages(off) })
+  end
+  is_off := is_full(open.palette)
+  for i in 0..<on_page(off) do
+    draw_add(screen!, w, button(i), off.colours[off.page * ON_A_PAGE + i], is_off)
+  end
+end
+
+fn draw_title(off: OffPalette, screen: !Target)
+  room: ![80]u8 = { [_] = 0 }
+  if off.is_looking then
+    say(screen!, "looking for colours ...")
+  elseif off.total > art_colours.MOST and off.count > 0 then
+    say(screen!, format(room!, "over {} off the palette", off.count))
+  elseif off.count == 1 then
+    say(screen!, "1 colour off the palette")
+  elseif off.count > 1 then
+    say(screen!, format(room!, "{} colours off the palette", off.count))
+  end
+end
+
+fn say(screen: !Target, text: []u8)
+  controls.write(screen!, text, TITLE.x, TITLE.y, controls.SMALL, theme.text_dim())
+end
+
+fn draw_add(screen: !Target, w: controls.Window, b: controls.Box, colour: u32, is_off: bool)
+  room:   ![16]u8 = { [_] = 0 }
+  digits: ![6]u8 = { [_] = 0 }
+  palette.put_hex(digits!, colour)
+  words: $.Color = theme.text()
+  words = theme.text_muted() if is_off
+  controls.draw_button(screen!, w, b, "", { is_off = is_off })
+  words = theme.on_accent() if not is_off and controls.is_held(w, b)
+  controls.fill(screen!, { x = b.x + 3.0, y = b.y + 3.0, w = 40.0, h = b.h - 6.0 }, palette.colour_of(colour))
+  controls.write(screen!, format(room!, "add {}", digits), b.x + 48.0, b.y + 9.0, controls.SMALL, words)
+end

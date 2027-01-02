@@ -1,6 +1,7 @@
 -- What the editors have open, in one value: each tab is handed the whole of it, so that one can use
 -- what another has, unsaved changes too. tools.ludo keeps it.
 
+use "./palette/off_palette.ludo"
 use "./palette/palette_editor.ludo"
 use "./palette/palette_greyscale.ludo"
 use "./palette/preview.ludo"
@@ -11,5 +12,6 @@ pub type Editors = struct
   message:   message.Message = {}
   palette:   palette_editor.PaletteEditor = {}
   greyscale: palette_greyscale.Greyscale = {} -- apart from `palette`, which starts afresh with its file
+  off:       off_palette.OffPalette = {}
   preview:   preview.Preview -- `preview.make` gives it, as its images are made before the first frame
 end
