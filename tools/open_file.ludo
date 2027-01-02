@@ -1,0 +1,177 @@
+-- The file that an editor has open, whatever is in it: whether it may be written, and whether the disk has another.
+-- Here the folder is looked at and written to, and the author is told of what happened to the file.
+--
+-- An editor has an `OpenFile` beside what it read from it. It calls `look` once a second, and right before each
+-- `write`, and reads what `look` gives. `open` goes to another file.
+--
+-- The file on the disk always wins: `look` takes what another program did to it, and nothing is written over
+-- that. But a file that cannot be read for a while is no other file: what was read stays.
+
+use "./window/message.ludo"
+
+pub const LONGEST_PATH: usize = 1024 -- in bytes; a name has 255 letters at most on every system
+
+-- What stands for a file's version where it has none. ludo gives neither.
+const NO_FILE:    u64 = 0
+const UNREADABLE: u64 = 0xffff_ffff_ffff_ffff -- and nothing of it was ever read
+
+pub type State = enum
+  unread -- the folder was not looked at yet
+  missing -- it has no such file
+  read_only -- the file has something that the tools do not understand: they never write it
+  ready
+end
+
+pub type OpenFile = struct
+  path:          TextBuf[LONGEST_PATH] = {} -- from the folder
+  state:         State = State.unread -- as the file was when it could be read last
+  is_unreadable: bool = false -- since then, and nothing can be changed until it is again
+  version:       u64 = NO_FILE -- as it was last read or written
+  is_not_saved:  bool = false -- the last write failed, so the file has not what the editor has
+end
+
+-- None of it was read yet: that is for the next `look`.
+pub fn of(path: []u8) -> OpenFile
+  $.assert(path.len <= LONGEST_PATH, "open_file: the path is too long")
+  f: !OpenFile = {}
+  f!.path.append(path)
+  f
+end
+
+-- Goes to another file. What was not written is no longer wanted: an author's finished changes are to be written
+-- before.
+pub fn open(f: !OpenFile, path: []u8)
+  f! = of(path)
+end
+
+-- The folder is to be looked at now.
+pub fn is_unread(f: OpenFile) -> bool
+  f.state == State.unread
+end
+
+-- It is known that there is no file.
+pub fn is_missing(f: OpenFile) -> bool
+  f.state == State.missing and not f.is_unreadable
+end
+
+-- A file that is missing is made by it.
+pub fn may_write(f: OpenFile) -> bool
+  (f.state == State.ready or f.state == State.missing) and not f.is_unreadable
+end
+
+-- Gives what the file has now where that is not what the editor has: at first, and when another program changed
+-- it, made it or deleted it. Of a file that is missing that is nothing, and `is_missing` is true. The editor starts
+-- afresh with it: what the author had not finished or not saved is dropped, which is said where `has_unfinished`.
+--
+-- The file is read-only then, until the editor calls `understand`.
+--
+-- Otherwise all goes on. While the file cannot be read, what the editor has can be looked at only, so `may_write`
+-- is to be asked after each look.
+--
+-- The folder comes first because ludo ends a view at the next mark on what was passed first, and an editor marks
+-- itself while it reads.
+pub fn look(folder: $.storage.Folder, f: !OpenFile, has_unfinished: bool, m: !message.Message) -> ?[]u8
+  version := version_of(folder, f.path.view())
+  return none if version == f.version and f.state != State.unread and not f.is_unreadable
+  if version == UNREADABLE then
+    lose_sight(f!, m!)
+    return none
+  end
+  return take("", f!, NO_FILE, has_unfinished, m!) if version == NO_FILE
+  -- The version was taken before, so that a change in between is found the next time.
+  bytes := $.storage.read_file(folder, f.path.view()) rescue err then
+    lose_sight(f!, m!) if err != $.storage.FileError.missing
+    return none
+  end
+  return take(bytes, f!, version, has_unfinished, m!)
+end
+
+fn take(bytes: []u8, f: !OpenFile, version: u64, has_unfinished: bool, m: !message.Message) -> ?[]u8
+  f!.is_unreadable = false
+  if version == f.version and f.state != State.unread then
+    say(m!, f, "can be read again.")
+    return none
+  end
+  say_what_happened(f, version, has_unfinished, m!) if f.state != State.unread
+  f!.version = version
+  f!.is_not_saved = false
+  f!.state = State.read_only
+  f!.state = State.missing if version == NO_FILE
+  return bytes
+end
+
+-- The editor understood all that `look` gave it, and so can write the file whole.
+pub fn understand(f: !OpenFile)
+  f!.state = State.ready if f.state == State.read_only
+end
+
+-- After a `look` in the same frame that gave nothing. A write that fails is not tried again by itself: the next
+-- change writes the whole file, and so this one with it.
+pub fn write(f: !OpenFile, folder: $.storage.Folder, bytes: []u8)
+  f!.is_not_saved = true
+  return if not may_write(f)
+  $.storage.write_file(folder, f.path.view(), bytes) rescue return
+  f!.is_not_saved = false
+  f!.state = State.ready -- it may have been missing
+  f!.version = version_of(folder, f.path.view())
+end
+
+-- To be called where the author wants a change that cannot be.
+pub fn say_why_not(f: OpenFile, m: !message.Message)
+  say(m!, f, "is read-only. Nothing can be changed here.") if f.is_unreadable or f.state == State.read_only
+end
+
+fn version_of(folder: $.storage.Folder, path: []u8) -> u64
+  version := $.storage.file_version(folder, path) rescue err then
+    return NO_FILE if err == $.storage.FileError.missing
+    return UNREADABLE
+  end
+  version
+end
+
+-- The file is there and cannot be read, or the whole folder cannot. It is tried again at each look.
+fn lose_sight(f: !OpenFile, m: !message.Message)
+  return if f.is_unreadable
+  f!.is_unreadable = true
+  if f.state == State.unread then
+    f!.state = State.read_only
+    f!.version = UNREADABLE
+  else
+    say(m!, f, "can no longer be read.")
+  end
+end
+
+-- ---------------------------------------------------------------------------
+-- What the author is told
+-- ---------------------------------------------------------------------------
+
+-- `f` is as it was before.
+fn say_what_happened(f: OpenFile, version: u64, has_unfinished: bool, m: !message.Message)
+  what: string = "was changed by another program and was read again."
+  if f.version == UNREADABLE then
+    what = "can be read again."
+  elseif version == NO_FILE then
+    what = "was deleted by another program."
+  elseif f.version == NO_FILE then
+    what = "was made by another program and was read."
+  end
+  say(m!, f, what)
+  message.add(m!, "Your unfinished change is dropped.") if has_unfinished
+end
+
+const LONGEST_SAID: usize = 56 -- of a path, so that the longest message has room for it
+
+fn say(m: !message.Message, f: OpenFile, what: string)
+  path := f.path.view()
+  if path.len <= LONGEST_SAID then
+    message.say(m!, path)
+  else
+    from := path.len - LONGEST_SAID + 3
+    while from < path.len and path[from] & 0xc0 == 0x80 do -- in the middle of a letter
+      from += 1
+    end
+    message.say(m!, "...")
+    m!.text.append(path[from..<path.len])
+  end
+  message.add(m!, what)
+end

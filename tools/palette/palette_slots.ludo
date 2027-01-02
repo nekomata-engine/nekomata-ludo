@@ -71,8 +71,8 @@ fn hear_drag(open: !editors.Editors, w: !controls.Window)
   return if not open.palette.is_dragging
   w!.is_taken = true
   to := target(open.palette, w) or open.palette.document.selected
-  if not open.palette.document.is_changing then -- it was undone, or nothing may be changed
-    return if w.held and not open.palette.document.can_change and to == open.palette.document.selected
+  if not open.palette.document.changes.is_changing then -- it was undone, or nothing may be changed
+    return if w.held and not open.palette.document.changes.can_change and to == open.palette.document.selected
     _ = palette_editor.may_change(open.palette, open!.message) if to != open.palette.document.selected
     open!.palette.is_dragging = false
     return
@@ -88,7 +88,7 @@ end
 pub fn hear_shortcuts(open: !editors.Editors)
   return if palette_editor.is_empty(open.palette) or not keys.is_alt_down()
   is_going := open.palette.run.kind == palette_run.Kind.key
-  return if open.palette.document.is_changing != is_going
+  return if open.palette.document.changes.is_changing != is_going
   from  := open.palette.document.selected
   count := open.palette.document.palette.count
   row   := palette_layout.columns(count)
@@ -114,7 +114,7 @@ pub fn hear(open: !editors.Editors, w: !controls.Window)
 end
 
 pub fn draw(e: palette_editor.PaletteEditor, w: controls.Window, screen: !Target)
-  is_fixed := not e.document.can_change
+  is_fixed := not e.document.changes.can_change
   controls.draw_button(screen!, w, palette_layout.ADD, "Add", { is_off = is_fixed or palette_editor.is_full(e) })
   controls.draw_button(screen!, w, palette_layout.INSERT, "Insert", { is_off = is_fixed or palette_editor.is_full(e) })
   controls.draw_button(screen!, w, palette_layout.DELETE, "Delete", { is_off = is_fixed or has_one(e) })

@@ -39,7 +39,7 @@ end
 pub fn hear(e: !palette_editor.PaletteEditor, w: controls.Window) -> bool
   return false if e.run.kind == Kind.none
   e!.run.frames += 1
-  return false if e.document.is_changing and not is_over(e, w)
+  return false if e.document.changes.is_changing and not is_over(e, w)
   e!.run = {}
   palette_document.finish_change(e!.document) -- nothing, where it was undone
   true

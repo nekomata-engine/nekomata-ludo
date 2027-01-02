@@ -18,6 +18,8 @@ ludo at the same time.
   `palette_tab.ludo` has the input and the drawing of the whole tab, and the other files have a part of it each,
   such as the dials. `palette_run.ludo` says when a run of wheel turns or of a held key ends. `preview.ludo` says
   which sprite is shown, `preview_colours.ludo` colours it, and `preview_view.ludo` draws it.
+  `tools/open_file.ludo` has what every editor does with its file: it finds what another program did to it, writes
+  it and tells the author. `tools/changes.ludo` has what undo keeps. Both know nothing of palettes.
   `tools/art.ludo` finds the game's PNGs and hears of their changes, and `tools/art_colours.ludo` counts their
   colours. `tools/editors.ludo` is the one value with what every tab has open. The scripts in `tools/` are the
   repository's: `check-window.py` plays the tools and a game in two real windows, for `make window-check`.
@@ -41,8 +43,9 @@ ludo at the same time.
   A function gets in when a real game needs it. A call that can only be a mistake stops with a message that
   names the function, and has a row in `test_library.c`
 - **add to the tools** → a control knows nothing of what it stands for. Input changes what is open, drawing
-  changes nothing. A change to a palette is a command in `palette_document.ludo`. Each feature has a file of its own
-  where it can, as `palette_hex.ludo` has, and a play in `tests/`. What an author sees of it goes in `docs/palette-tab.md`
+  changes nothing. A new editor takes `tools/open_file.ludo` and `tools/changes.ludo`, as the Palette tab
+  does. A change to a palette is a command in `palette_document.ludo`. Each feature has a file of its own where it can,
+  as `palette_hex.ludo` has, and a play in `tests/`. What an author sees of it goes in `docs/palette-tab.md`
 - **change a library** → raise its version line if that version has a tag. Never edit a game's copy
 - **look for a ticket** → they are in this repository; the palette editor is nekomata-engine/nekomata-ludo#2.
   Its spec, and tickets for the language, are in `ludo-lang/ludo`. Write issue numbers in full, as the
