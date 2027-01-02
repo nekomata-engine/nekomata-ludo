@@ -1,0 +1,24 @@
+-- The window's controls by themselves, with two tabs, a button and a button that is off. test_tools.c
+-- plays this beside a copy of the tools, and has the script of the hands.
+
+use "./tools/window/controls.ludo"
+
+const TABS: [2]string = { "One", "Twenty" }
+const GO:   controls.Box = { x = 100.0, y = 100.0, w = 200.0, h = 36.0 }
+const OFF:  controls.Box = { x = 100.0, y = 200.0, w = 40.0, h = 36.0 }
+
+persist window: !controls.Window = {}
+persist tab:    !usize = 0
+
+$.assert(controls.width("blå", 8.0) == 24.0, "a letter of two bytes is one letter wide")
+$.assert(controls.fitting("blåbær", 39.0, 8.0).len == 5, "a letter is never cut in two")
+$.assert(controls.fitting("blå", 24.0, 8.0).len == 4, "what fits is whole")
+
+frame(screen: !Target, scratch: !Scratch)
+  controls.hear(window!)
+  tab! = controls.choose_tab(window, TABS, tab)
+  $.print("go") if controls.is_clicked(window, GO)
+  controls.draw_tabs(screen!, window, TABS, tab)
+  controls.draw_button(screen!, window, GO, "Go", {})
+  controls.draw_button(screen!, window, OFF, "Too long", { is_off = true })
+end

@@ -1,0 +1,9 @@
+-- Text that is made while the tools run, which ludo has as bytes.
+
+pub fn is_same(a: []u8, b: []u8) -> bool
+  return false if a.len != b.len
+  for i in 0..<a.len do
+    return false if a[i] != b[i]
+  end
+  true
+end

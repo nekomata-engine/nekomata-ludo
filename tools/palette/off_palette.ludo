@@ -1,0 +1,148 @@
+-- The colours of the art that are off the palette: no palette slot has one of them as its painted colour.
+-- Each has a button that adds it.
+
+use "../art_colours.ludo"
+use "../editors.ludo"
+use "../window/controls.ludo"
+use "../window/theme.ludo"
+use "./first_palette.ludo"
+use "./palette.ludo"
+use "./palette_document.ludo"
+use "./palette_editor.ludo"
+use "./palette_layout.ludo"
+
+pub type OffPalette = struct
+  colours:    [art_colours.MOST]u32 = { [_] = 0 } -- the one used most first
+  count:      usize = 0
+  page:       usize = 0
+  number:     u32 = 0 -- of the art's colours that these are of
+  total:      usize = 0 -- of those, in a slot or not
+  is_rough:   bool = false -- there are more than `total`
+  is_looking: bool = false -- the PNGs are gone through now
+  is_stale:   bool = false -- the palette is another than these were found with
+end
+
+-- Once in each frame, after everything that can change the palette.
+pub fn follow(open: !editors.Editors, found: art_colours.Found)
+  find(open!, found) if open.off_palette.is_stale or open.off_palette.number != found.number
+end
+
+-- Of a file that is read-only not all slots may be known, so nothing is said to be off it.
+fn find(open: !editors.Editors, found: art_colours.Found)
+  open!.off_palette.is_stale = false
+  open!.off_palette.number = found.number
+  open!.off_palette.total = found.total
+  open!.off_palette.is_rough = found.is_rough
+  open!.off_palette.count = 0
+  if open.palette.state != palette_editor.State.read_only then
+    painted: ![palette.MOST_SLOTS]u32 = { [_] = 0 } -- apart, as the whole palette is slow to look through
+    slots := open.palette.document.palette.count
+    for i in 0..<slots do
+      painted![i] = palette.painted_or_none(open.palette.document.palette.slots[i])
+    end
+    for i in 0..<found.count do
+      if not is_one_of(painted[0..<slots], found.colours[i]) then
+        open!.off_palette.colours[open.off_palette.count] = found.colours[i]
+        open!.off_palette.count += 1
+      end
+    end
+  end
+  open!.off_palette.page = pages(open.off_palette) - 1 if open.off_palette.page >= pages(open.off_palette)
+end
+
+fn is_one_of(colours: []u32, colour: u32) -> bool
+  for one in colours do
+    return true if one == colour
+  end
+  false
+end
+
+fn pages(listed: OffPalette) -> usize
+  return 1 if listed.count == 0
+  return (listed.count + palette_layout.ADD_COLOURS - 1) / palette_layout.ADD_COLOURS
+end
+
+fn on_page(listed: OffPalette) -> usize
+  left := listed.count - listed.page * palette_layout.ADD_COLOURS
+  return palette_layout.ADD_COLOURS if left > palette_layout.ADD_COLOURS
+  left
+end
+
+-- ---------------------------------------------------------------------------
+-- The tab's calls
+-- ---------------------------------------------------------------------------
+
+pub fn hear(open: !editors.Editors, w: controls.Window)
+  return if not w.released or open.off_palette.count == 0
+  page := open.off_palette.page
+  for i in 0..<on_page(open.off_palette) do
+    if controls.is_clicked(w, palette_layout.add_colour(i)) then
+      add(open!, open.off_palette.colours[page * palette_layout.ADD_COLOURS + i])
+    end
+  end
+  if controls.is_clicked(w, palette_layout.OFF_PALETTE_BACK) and page > 0 then
+    open!.off_palette.page = page - 1
+  elseif controls.is_clicked(w, palette_layout.OFF_PALETTE_FORWARD) and page + 1 < pages(open.off_palette) then
+    open!.off_palette.page = page + 1
+  end
+end
+
+-- At the end, as it was painted. An edit from outside may have brought it just now: then it is that slot.
+fn add(open: !editors.Editors, colour: u32)
+  if slot := palette.find_painted(open.palette.document.palette, colour) then
+    open!.palette.document.selected = slot
+    return
+  end
+  return if not palette_editor.may_add(open.palette, open!.message)
+  at := open.palette.document.palette.count
+  name := first_palette.name_for(colour, at + 1)
+  if _taken := palette.find(open.palette.document.palette, name.view()) then
+    name = palette.free_name(open.palette.document.palette, at + 1)
+  end
+  palette_document.put_slot(open!.palette.document, at, { name = name, painted = colour, colour = colour })
+end
+
+pub fn draw(open: editors.Editors, w: controls.Window, screen: !Target)
+  listed := open.off_palette
+  draw_title(listed, screen!)
+  return if listed.count == 0
+  first := listed.page * palette_layout.ADD_COLOURS
+  if pages(listed) > 1 then
+    is_last := listed.page + 1 == pages(listed)
+    controls.draw_button(screen!, w, palette_layout.OFF_PALETTE_BACK, "<", { is_off = listed.page == 0 })
+    controls.draw_button(screen!, w, palette_layout.OFF_PALETTE_FORWARD, ">", { is_off = is_last })
+  end
+  is_off := palette_editor.is_full(open.palette) or not open.palette.document.can_change
+  for i in 0..<on_page(listed) do
+    draw_add(screen!, w, palette_layout.add_colour(i), listed.colours[first + i], is_off)
+  end
+end
+
+fn draw_title(listed: OffPalette, screen: !Target)
+  room: ![80]u8 = { [_] = 0 }
+  if listed.is_looking then
+    say(screen!, "looking for colours ...")
+  elseif listed.total > art_colours.MOST and listed.count > 0 then
+    say(screen!, format(room!, "over {} off the palette", listed.count))
+  elseif listed.count == 1 then
+    say(screen!, "1 colour off the palette")
+  elseif listed.count > 1 then
+    say(screen!, format(room!, "{} colours off the palette", listed.count))
+  end
+end
+
+fn say(screen: !Target, text: []u8)
+  controls.write_in(screen!, text, palette_layout.OFF_PALETTE, controls.SMALL, theme.text_dim())
+end
+
+fn draw_add(screen: !Target, w: controls.Window, b: controls.Box, colour: u32, is_off: bool)
+  room:   ![16]u8 = { [_] = 0 }
+  digits: ![6]u8 = { [_] = 0 }
+  palette.put_hex(digits!, colour)
+  words: $.Color = theme.text()
+  words = theme.text_muted() if is_off
+  controls.draw_button(screen!, w, b, "", { is_off = is_off })
+  words = theme.on_accent() if not is_off and controls.is_held(w, b)
+  controls.fill(screen!, { x = b.x + 3.0, y = b.y + 3.0, w = 40.0, h = b.h - 6.0 }, palette.colour_of(colour))
+  controls.write(screen!, format(room!, "add {}", digits), b.x + 48.0, b.y + 9.0, controls.SMALL, words)
+end

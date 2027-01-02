@@ -1,0 +1,163 @@
+-- The preview's input and its drawing. A press on a pixel selects its palette slot.
+
+use "../art.ludo"
+use "../editors.ludo"
+use "../window/controls.ludo"
+use "../window/theme.ludo"
+use "./palette.ludo"
+use "./palette_layout.ludo"
+use "./preview.ludo"
+
+-- ---------------------------------------------------------------------------
+-- Input
+-- ---------------------------------------------------------------------------
+
+pub fn hear(open: !editors.Editors, w: !controls.Window)
+  return if not preview.is_open(open.preview)
+  way := way_of(w, palette_layout.PNG)
+  open!.preview.step = way if way != preview.Step.stay
+  way = way_of(w, palette_layout.SIZE)
+  size := open.preview.size
+  if way == preview.Step.back and size > 0 then
+    preview.choose_size(open!.preview, size - 1)
+  elseif way == preview.Step.next and size + 1 < preview.SIZES.len then
+    preview.choose_size(open!.preview, size + 1)
+  end
+  return if open.preview.sprite == 0
+  way = way_of(w, palette_layout.SPRITE)
+  preview.go(open!.preview, way) if way != preview.Step.stay
+  pick(open!, w, palette_layout.BEFORE)
+  pick(open!, w, palette_layout.AFTER)
+end
+
+-- Which of a row's two arrows was clicked.
+fn way_of(w: controls.Window, row: controls.Box) -> preview.Step
+  return preview.Step.back if controls.is_clicked(w, palette_layout.back_arrow(row))
+  return preview.Step.next if controls.is_clicked(w, palette_layout.forward_arrow(row))
+  preview.Step.stay
+end
+
+-- The pixel's slot by its painted colour, in both pictures. The palette may be another than the one that
+-- these were made with in the frame before.
+fn pick(open: !editors.Editors, w: controls.Window, picture: controls.Box)
+  b := shown_in(open.preview, picture)
+  return if not controls.is_pressed(w, b)
+  zoom := preview.zoom(open.preview)
+  x := (w.pointer.x - b.x) as usize / zoom
+  y := (w.pointer.y - b.y) as usize / zoom
+  pixels := preview.cell(open.preview).read_pixels()
+  pixel := pixels[y * preview.SIZES[open.preview.size] + x]
+  return if pixel & preview.ALPHA == 0
+  if slot := palette.find_painted(open.palette.document.palette, pixel & 0xffffff) then
+    open!.palette.document.selected = slot
+  end
+end
+
+-- ---------------------------------------------------------------------------
+-- Drawing
+-- ---------------------------------------------------------------------------
+
+-- The cell, in whole pixels of the window and in the middle of its place.
+fn shown_in(p: preview.Preview, picture: controls.Box) -> controls.Box
+  side := preview.SIZES[p.size] * preview.zoom(p)
+  controls.inset(picture, ((palette_layout.PICTURE_SIDE - side) / 2) as f32)
+end
+
+pub fn draw(p: preview.Preview, w: controls.Window, screen: !Target)
+  draw_skipped(p, screen!)
+  if not preview.is_open(p) then
+    say(screen!, "This folder has no PNG.", "Those in libs/ do not count.") if p.state == preview.State.no_png
+    say(screen!, "None of the PNGs can be used.", "") if p.state == preview.State.none_good
+    return
+  end
+  draw_png(p, w, screen!)
+  if p.sprite == 0 then
+    if preview.cells(p) == 0 then
+      say(screen!, "This PNG is smaller than a cell.", "Choose a smaller cell below.")
+    else
+      say(screen!, "This PNG draws nothing.", "")
+    end
+    return
+  end
+  controls.write_in(screen!, "as painted", palette_layout.BEFORE_CAPTION, controls.SMALL, theme.text_dim())
+  controls.write_in(screen!, "with the palette", palette_layout.AFTER_CAPTION, controls.SMALL, theme.text_dim())
+  draw_picture(p, preview.cell(p), shown_in(p, palette_layout.BEFORE), screen!)
+  draw_picture(p, p.after, shown_in(p, palette_layout.AFTER), screen!)
+  room: ![40]u8 = { [_] = 0 }
+  draw_row(screen!, w, palette_layout.SPRITE, "<", ">", false, false)
+  controls.write_in_middle(screen!, format(room!, "sprite {}", p.sprite), palette_layout.SPRITE, controls.LARGE,
+                           theme.text())
+end
+
+fn draw_picture(p: preview.Preview, picture: $.graphics.Image, b: controls.Box, screen: !Target)
+  draw_image(screen!, p.ground, b)
+  draw_image(screen!, picture, b)
+  draw_image(screen!, p.marks, b)
+  controls.outline(screen!, controls.inset(b, -1.0), 1.0, theme.border())
+end
+
+fn draw_image(screen: !Target, image: $.graphics.Image, b: controls.Box)
+  screen!.fill_sprite({ image = image, position = $.vec2(b.x, b.y), size = $.vec2(b.w, b.h),
+                        anchor = $.vec2(0.0, 0.0) })
+end
+
+fn draw_row(screen: !Target, w: controls.Window, row: controls.Box, back: string, forward: string,
+            is_first: bool, is_last: bool)
+  controls.draw_button(screen!, w, palette_layout.back_arrow(row), back, { is_off = is_first })
+  controls.draw_button(screen!, w, palette_layout.forward_arrow(row), forward, { is_off = is_last })
+end
+
+fn draw_png(p: preview.Preview, w: controls.Window, screen: !Target)
+  room: ![40]u8 = { [_] = 0 }
+  draw_row(screen!, w, palette_layout.PNG, "<", ">", false, false)
+  controls.write_in_middle(screen!, ending(p.path.view(), 22), palette_layout.PNG, controls.SMALL, theme.text())
+  draw_row(screen!, w, palette_layout.SIZE, "-", "+", p.size == 0, p.size + 1 == preview.SIZES.len)
+  cell := format(room!, "cell {}", preview.SIZES[p.size])
+  controls.write_in_middle(screen!, cell, palette_layout.SIZE, controls.LARGE,
+                           theme.text())
+end
+
+-- So many bytes at most of its end, where the file's own name is.
+fn ending(path: []u8, most: usize) -> []u8
+  from: usize = 0
+  from = path.len - most if path.len > most
+  while from < path.len and not controls.begins_letter(path[from]) do
+    from += 1
+  end
+  path[from..<path.len]
+end
+
+fn say(screen: !Target, first: []u8, second: []u8)
+  b := palette_layout.BEFORE
+  controls.write(screen!, first, b.x, b.y, controls.SMALL, theme.text_dim())
+  controls.write(screen!, second, b.x, b.y + 14.0, controls.SMALL, theme.text_dim())
+end
+
+-- What is not read, and why: two lines, and one more where there are too many PNGs.
+fn draw_skipped(p: preview.Preview, screen: !Target)
+  room: ![80]u8 = { [_] = 0 }
+  line: u32 = 0
+  if p.bad + p.long > 0 then
+    say_skipped(screen!, 0, why_skipped(room!, p.bad, p.long))
+    say_skipped(screen!, 1, ending(p.skipped.view(), 34))
+    line = 2
+  end
+  if p.has_more then
+    say_skipped(screen!, line, format(room!, "only the first {} PNGs are read", art.MOST))
+  end
+end
+
+-- In 34 letters, so that it fits.
+fn why_skipped(room: ![80]u8, bad: usize, long: usize) -> []u8
+  return format(room!, "skipped, as {} cannot be read:", bad) if long == 0
+  paths: string = "paths"
+  paths = "path" if long == 1
+  return format(room!, "{} unreadable, {} {} too long:", bad, long, paths) if bad > 0
+  return "skipped: 1 path is too long:" if long == 1
+  format(room!, "skipped: {} paths are too long:", long)
+end
+
+fn say_skipped(screen: !Target, line: u32, text: []u8)
+  b := palette_layout.SKIPPED
+  controls.write(screen!, text, b.x, b.y + line as f32 * palette_layout.SKIPPED_LINE_H, controls.SMALL, theme.danger())
+end

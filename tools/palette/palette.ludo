@@ -1,0 +1,149 @@
+-- A palette as the tools have it in hand: its palette slots, and which names they may have. It knows
+-- nothing of files, of input or of drawing.
+
+use "../letters.ludo"
+
+pub const MOST_SLOTS: usize = 256
+pub const LONGEST_NAME: usize = 40 -- in letters; the column beside the swatches has room for no more
+
+-- The library has a type with this name too, but its `name` can only be written in a program's source.
+pub type PaletteSlot = struct
+  name:    TextBuf[LONGEST_NAME] = {}
+  painted: ?u32 = none -- 0xrrggbb, as the PNGs have it
+  colour:  u32 = 0
+  id:      u32 = 0 -- which slot it is, wherever it goes and whatever its name: the document gives it
+end
+
+pub type Palette = struct
+  slots: [MOST_SLOTS]PaletteSlot = { [_] = {} }
+  count: usize = 0
+end
+
+pub fn is_same_palette(a: Palette, b: Palette) -> bool
+  return false if a.count != b.count
+  for i in 0..<a.count do
+    return false if a.slots[i].colour != b.slots[i].colour
+    return false if painted_or_none(a.slots[i]) != painted_or_none(b.slots[i])
+    return false if not letters.is_same(a.slots[i].name.view(), b.slots[i].name.view())
+  end
+  true
+end
+
+-- Or 0xffffffff, which no colour is.
+pub fn painted_or_none(slot: PaletteSlot) -> u32
+  slot.painted or 0xffffffff
+end
+
+-- The slot of this name.
+pub fn find(p: Palette, name: []u8) -> ?usize
+  for i in 0..<p.count do
+    return i if letters.is_same(p.slots[i].name.view(), name)
+  end
+  return none
+end
+
+-- The slot that a colour of the PNGs belongs to: the first that has it as its painted one.
+pub fn find_painted(p: Palette, rgb: u32) -> ?usize
+  for i in 0..<p.count do
+    return i if painted_or_none(p.slots[i]) == rgb
+  end
+  return none
+end
+
+-- ---------------------------------------------------------------------------
+-- Names
+-- ---------------------------------------------------------------------------
+
+-- Every keyword of ludo (chapter 1 of its specification, 2.3 and 2.4).
+const KEYWORDS: [38]string = {
+  "and", "as", "break", "const", "continue", "defer", "do", "else", "elseif", "end", "extern", "false",
+  "fn", "for", "frame", "if", "impl", "in", "library", "match", "not", "or", "persist", "pub", "rescue",
+  "return", "then", "true", "type", "unless", "unsafe", "use", "while", "distinct", "enum", "interface",
+  "numeric", "struct",
+}
+
+pub fn is_letter(byte: u8) -> bool
+  lower := byte | 0x20
+  lower >= 0x61 and lower <= 0x7a or byte == 0x5f -- a to z, A to Z and _
+end
+
+pub fn is_digit(byte: u8) -> bool
+  byte >= 0x30 and byte <= 0x39
+end
+
+-- Why a name cannot begin with this, or nothing: no more letters could make it right.
+pub fn why_no_beginning(name: []u8) -> ?string
+  return "a name begins with a letter or _" if name.len > 0 and is_digit(name[0])
+  for byte in name do
+    return "a name has only letters a to z, digits and _" unless is_letter(byte) or is_digit(byte)
+  end
+  return "a name has 40 letters at most" if name.len > LONGEST_NAME
+  return none
+end
+
+-- Why a slot cannot have this name, or nothing. ludo makes a function of it. That another slot may
+-- have it already is for `find` to say.
+pub fn why_no_name(name: []u8) -> ?string
+  return "a name has a letter at least" if name.len == 0
+  if reason := why_no_beginning(name) then
+    return reason
+  end
+  return "_ alone is no name" if letters.is_same(name, "_")
+  for word in KEYWORDS do
+    return "this name is a word of ludo's own" if letters.is_same(name, word)
+  end
+  if letters.is_same(name, "SLOTS") or letters.is_same(name, "nekomata") then
+    return "palette.ludo itself uses this name"
+  end
+  return none
+end
+
+-- The same for the slot at `slot`, which can keep the name that it has.
+pub fn why_no_new_name(p: Palette, slot: usize, name: []u8) -> ?string
+  if taken := find(p, name) then
+    return "another colour has this name" if taken != slot
+  end
+  why_no_name(name)
+end
+
+-- `colour_` and this number, or the next one that no slot has.
+pub fn free_name(p: Palette, number: usize) -> TextBuf[LONGEST_NAME]
+  free := number
+  while _taken := find(p, numbered_name(free).view()) do
+    free += 1
+  end
+  numbered_name(free)
+end
+
+pub fn numbered_name(number: usize) -> TextBuf[LONGEST_NAME]
+  name: !TextBuf[LONGEST_NAME] = {}
+  room: ![LONGEST_NAME]u8 = { [_] = 0 }
+  name!.append(format(room!, "colour_{}", number))
+  name
+end
+
+-- ---------------------------------------------------------------------------
+-- Colours
+-- ---------------------------------------------------------------------------
+
+pub fn colour_of(rgb: u32) -> $.Color
+  $.rgb8((rgb >> 16 & 0xff) as u8, (rgb >> 8 & 0xff) as u8, (rgb & 0xff) as u8)
+end
+
+const DIGITS: string = "0123456789abcdef"
+
+-- What a digit counts, in hex too, or 99 where it is none.
+pub fn digit_of(byte: u8) -> u8
+  return byte - 0x30 if is_digit(byte)
+  lower := byte | 0x20
+  return lower - 0x61 + 10 if lower >= 0x61 and lower <= 0x66
+  99
+end
+
+-- Its six digits. ludo's `format` writes numbers in decimal only.
+pub fn put_hex(out: ![6]u8, rgb: u32)
+  for i in 0..<out.len do
+    shift := (out.len - 1 - i) as u32 * 4
+    out![i] = DIGITS[(rgb >> shift & 15) as usize]
+  end
+end

@@ -1,0 +1,303 @@
+-- A palette's commands and its history. test_tools_change.c plays this beside a copy of the tools.
+
+use "./tools/letters.ludo"
+use "./tools/palette/palette.ludo"
+use "./tools/palette/palette_document.ludo"
+
+-- Three palette slots, with the colours 1, 2 and 3.
+fn make(d: !palette_document.Document, can_change: bool)
+  p: !palette.Palette = {}
+  p!.count = 3
+  for i in 0..<p.count do
+    p!.slots[i].name.append("c")
+    p!.slots[i].colour = i as u32 + 1
+  end
+  palette_document.open(d!, p, can_change)
+end
+
+fn colour(d: palette_document.Document, slot: usize) -> u32
+  d.palette.slots[slot].colour
+end
+
+-- What the window does at the end of a frame.
+fn end_frame(d: !palette_document.Document, h: !palette_document.History)
+  palette_document.keep(d!, h!) if palette_document.needs_history(d)
+end
+
+-- In a frame of its own, as `undo` is too.
+fn set(d: !palette_document.Document, h: !palette_document.History, slot: usize, to: u32)
+  palette_document.set_colour(d!, slot, to)
+  end_frame(d!, h!)
+end
+
+-- Whether it is now to be saved.
+fn undo(d: !palette_document.Document, h: !palette_document.History) -> bool
+  d!.is_unsaved = false
+  palette_document.undo(d!)
+  end_frame(d!, h!)
+  d.is_unsaved
+end
+
+fn each_change_is_a_step(d: !palette_document.Document, h: !palette_document.History)
+  make(d!, true)
+  end_frame(d!, h!)
+  $.assert(not d.is_unsaved and not undo(d!, h!), "at first there is nothing to save or to undo")
+  set(d!, h!, 1, 20)
+  $.assert(colour(d, 1) == 20 and d.is_unsaved, "a colour is set, and is to be saved")
+  d!.selected = 2
+  set(d!, h!, 2, 30)
+  d!.selected = 0
+  $.assert(undo(d!, h!), "the last one is undone, which is to be saved")
+  $.assert(colour(d, 2) == 3 and colour(d, 1) == 20, "and only that")
+  $.assert(d.selected == 2, "and its slot is shown")
+  $.assert(undo(d!, h!) and colour(d, 1) == 2, "then the first")
+  $.assert(not undo(d!, h!) and colour(d, 1) == 2, "and then there is none")
+end
+
+fn no_change_is_no_step(d: !palette_document.Document, h: !palette_document.History)
+  make(d!, true)
+  set(d!, h!, 1, 2)
+  $.assert(not d.is_unsaved and not undo(d!, h!), "it has that colour already, so there is no step")
+end
+
+-- A drag.
+fn many_commands_are_one_step(d: !palette_document.Document, h: !palette_document.History)
+  make(d!, true)
+  $.assert(palette_document.begin_change(d!), "a change begins")
+  $.assert(not palette_document.begin_change(d!), "and only one at a time")
+  for i in 0 as u32..<100 do
+    set(d!, h!, 0, 100 + i)
+    set(d!, h!, 1, 200 + i)
+  end
+  $.assert(colour(d, 0) == 199 and not d.is_unsaved, "it shows, and is not to be saved before it ends")
+  palette_document.finish_change(d!)
+  $.assert(d.is_unsaved, "then it is")
+  end_frame(d!, h!)
+  $.assert(undo(d!, h!) and colour(d, 0) == 1 and colour(d, 1) == 2, "it is one step, with all that it did")
+  $.assert(not undo(d!, h!), "and no more than one")
+end
+
+fn a_change_can_come_to_nothing(d: !palette_document.Document, h: !palette_document.History)
+  make(d!, true)
+  _ = palette_document.begin_change(d!)
+  set(d!, h!, 0, 50)
+  set(d!, h!, 0, 1)
+  palette_document.finish_change(d!)
+  $.assert(not d.is_unsaved and not undo(d!, h!), "there and back is no step")
+  _ = palette_document.begin_change(d!)
+  set(d!, h!, 0, 50)
+  palette_document.drop_change(d!)
+  palette_document.finish_change(d!)
+  $.assert(colour(d, 0) == 1 and not d.is_unsaved, "a dropped one is gone")
+  set(d!, h!, 1, 20)
+  _ = palette_document.begin_change(d!)
+  set(d!, h!, 0, 50)
+  $.assert(not undo(d!, h!) and colour(d, 0) == 1, "undo drops the one that is under way, which was never saved")
+  $.assert(not d.is_changing and colour(d, 1) == 20, "and not the step before it")
+  $.assert(undo(d!, h!) and colour(d, 1) == 2, "which comes next")
+end
+
+-- No change is without a step of its own.
+fn a_second_change_in_a_frame_waits(d: !palette_document.Document, h: !palette_document.History)
+  make(d!, true)
+  end_frame(d!, h!)
+  palette_document.set_colour(d!, 0, 50)
+  palette_document.set_colour(d!, 1, 60)
+  $.assert(colour(d, 1) == 2, "it is not taken")
+  palette_document.undo(d!)
+  end_frame(d!, h!)
+  $.assert(colour(d, 0) == 1, "undo in the same frame takes back the first")
+end
+
+fn the_oldest_steps_are_forgotten(d: !palette_document.Document, h: !palette_document.History)
+  make(d!, true)
+  for i in 0 as u32..<70 do
+    set(d!, h!, 0, 100 + i)
+  end
+  steps: u32 = 0
+  while undo(d!, h!) do
+    steps += 1
+  end
+  $.assert(steps == 64 and colour(d, 0) == 105, "the last 64 are kept")
+end
+
+fn a_read_only_palette_takes_nothing(d: !palette_document.Document, h: !palette_document.History)
+  make(d!, false)
+  $.assert(not palette_document.begin_change(d!), "no change begins")
+  set(d!, h!, 0, 50)
+  $.assert(colour(d, 0) == 1 and not d.is_unsaved, "and nothing is changed")
+end
+
+fn another_palette_has_no_history(d: !palette_document.Document, h: !palette_document.History)
+  make(d!, true)
+  set(d!, h!, 0, 50)
+  _ = palette_document.begin_change(d!)
+  d!.selected = 1
+  make(d!, true)
+  $.assert(not d.is_unsaved and d.selected == 0 and not d.is_changing, "it starts afresh")
+  $.assert(not undo(d!, h!) and colour(d, 0) == 1, "with nothing to undo")
+end
+
+fn is_named(d: palette_document.Document, slot: usize, name: []u8) -> bool
+  letters.is_same(d.palette.slots[slot].name.view(), name)
+end
+
+-- a, b and c, with the colours 1, 2 and 3. Each has been painted.
+fn make_named(d: !palette_document.Document, h: !palette_document.History, count: usize)
+  p: !palette.Palette = {}
+  names: [7]string = { "a", "b", "c", "d", "e", "f", "g" }
+  p!.count = count
+  for i in 0..<p.count do
+    p!.slots[i].name.append(names[i])
+    p!.slots[i].colour = i as u32 + 1
+    p!.slots[i].painted = i as u32 + 1
+  end
+  palette_document.open(d!, p, true)
+  end_frame(d!, h!)
+end
+
+fn is_as_made(d: palette_document.Document) -> bool
+  d.palette.count == 3 and is_named(d, 0, "a") and is_named(d, 1, "b") and is_named(d, 2, "c") and
+    colour(d, 0) == 1 and colour(d, 1) == 2 and colour(d, 2) == 3
+end
+
+fn a_slot_is_added_after_another(d: !palette_document.Document, h: !palette_document.History)
+  make_named(d!, h!, 3)
+  palette_document.add_slot_after(d!, 0)
+  end_frame(d!, h!)
+  $.assert(d.palette.count == 4 and d.selected == 1 and d.is_unsaved, "there is one more, selected and to be saved")
+  $.assert(colour(d, 1) == 1 and is_named(d, 1, "colour_2"), "with the colour before it and the name of its place")
+  painted := d.palette.slots[1].painted or 99
+  $.assert(painted == 99, "and no painted colour")
+  $.assert(is_named(d, 0, "a") and is_named(d, 2, "b") and is_named(d, 3, "c"), "the others follow it")
+  palette_document.add_slot_after(d!, 0)
+  end_frame(d!, h!)
+  $.assert(is_named(d, 1, "colour_3") and is_named(d, 2, "colour_2"), "a name that is taken is passed over")
+  $.assert(undo(d!, h!) and undo(d!, h!) and is_as_made(d) and d.selected == 0, "each is a step")
+end
+
+fn a_slot_is_deleted(d: !palette_document.Document, h: !palette_document.History)
+  make_named(d!, h!, 3)
+  d!.selected = 1
+  palette_document.delete_selected(d!)
+  end_frame(d!, h!)
+  $.assert(d.palette.count == 2 and is_named(d, 0, "a") and is_named(d, 1, "c"), "it is gone")
+  $.assert(d.selected == 1 and d.is_unsaved, "the next one is selected")
+  palette_document.delete_selected(d!)
+  end_frame(d!, h!)
+  $.assert(d.palette.count == 1 and d.selected == 0, "or the last one")
+  d!.is_unsaved = false
+  palette_document.delete_selected(d!)
+  end_frame(d!, h!)
+  $.assert(d.palette.count == 1 and is_named(d, 0, "a") and not d.is_unsaved, "one slot stays")
+  $.assert(undo(d!, h!) and undo(d!, h!) and is_as_made(d) and d.selected == 1, "each is a step")
+end
+
+fn a_palette_is_full(d: !palette_document.Document, h: !palette_document.History)
+  make_named(d!, h!, 1)
+  for i in 1..<palette.MOST_SLOTS do
+    palette_document.add_slot_after(d!, i - 1)
+    end_frame(d!, h!)
+  end
+  $.assert(d.palette.count == 256 and is_named(d, 255, "colour_256"), "256 slots")
+  d!.is_unsaved = false
+  palette_document.add_slot_after(d!, 255)
+  end_frame(d!, h!)
+  $.assert(d.palette.count == 256 and d.selected == 255 and not d.is_unsaved, "and no more")
+end
+
+fn a_slot_is_moved(d: !palette_document.Document, h: !palette_document.History)
+  make_named(d!, h!, 3)
+  palette_document.move_selected(d!, 2)
+  end_frame(d!, h!)
+  $.assert(is_named(d, 0, "b") and is_named(d, 1, "c") and is_named(d, 2, "a"), "to the end")
+  $.assert(d.selected == 2 and colour(d, 2) == 1, "it stays selected, and takes its colour along")
+  palette_document.move_selected(d!, 1)
+  end_frame(d!, h!)
+  $.assert(is_named(d, 0, "b") and is_named(d, 1, "a") and is_named(d, 2, "c"), "and back by one")
+  d!.is_unsaved = false
+  palette_document.move_selected(d!, 1)
+  end_frame(d!, h!)
+  $.assert(not d.is_unsaved, "to where it is, is no change")
+  $.assert(undo(d!, h!) and undo(d!, h!) and is_as_made(d) and d.selected == 0, "each is a step")
+end
+
+fn a_slot_is_renamed(d: !palette_document.Document, h: !palette_document.History)
+  make_named(d!, h!, 3)
+  d!.selected = 1
+  palette_document.rename_selected(d!, "sky")
+  end_frame(d!, h!)
+  $.assert(is_named(d, 1, "sky") and colour(d, 1) == 2 and d.is_unsaved, "it has the name")
+  $.assert(undo(d!, h!) and is_as_made(d), "which is a step")
+end
+
+-- The colours are worked out apart from the tools, from OKLab's published numbers.
+fn a_ramp_goes_between_two_slots(d: !palette_document.Document, h: !palette_document.History)
+  UP:   [5]u32 = { 0x7e2553, 0x9f5959, 0xc08957, 0xe0ba4c, 0xffec27 }
+  GREY: [5]u32 = { 0x000000, 0x222222, 0x636363, 0xaeaeae, 0xffffff }
+  $.assert(makes_ramp(d!, h!, 1, 5, UP), "evenly spaced")
+  $.assert(makes_ramp(d!, h!, 5, 1, UP), "and the same from the other end")
+  $.assert(makes_ramp(d!, h!, 1, 5, GREY), "from black to white it is greys of even lightness")
+end
+
+-- From the slot `from`, which is selected, to `to`, in a palette of seven whose slots 1 and 5 have the
+-- first colour and the last. All others are 7 at first.
+fn makes_ramp(d: !palette_document.Document, h: !palette_document.History, from: usize, to: usize,
+              wanted: [5]u32) -> bool
+  make_named(d!, h!, 7)
+  for i in 0..<7 as usize do
+    d!.palette.slots[i].colour = 7
+  end
+  d!.palette.slots[1].colour = wanted[0]
+  d!.palette.slots[5].colour = wanted[4]
+  d!.selected = from
+  before := d.palette
+  palette_document.make_ramp(d!, to)
+  end_frame(d!, h!)
+  $.assert(d.selected == from and d.is_unsaved, "the selected slot stays so, and the ramp is to be saved")
+  $.assert(colour(d, 0) == 7 and colour(d, 6) == 7, "what is outside stays")
+  for i in 0..<wanted.len do
+    return false if colour(d, 1 + i) != wanted[i]
+  end
+  names_and_painted_stay: !palette.Palette = d.palette
+  for i in 2 as usize..<5 do
+    names_and_painted_stay!.slots[i].colour = 7
+  end
+  $.assert(palette.is_same_palette(names_and_painted_stay, before), "and so do names and painted colours")
+  d!.is_unsaved = false
+  palette_document.make_ramp(d!, to)
+  end_frame(d!, h!)
+  $.assert(not d.is_unsaved, "again it changes nothing")
+  $.assert(undo(d!, h!) and palette.is_same_palette(d.palette, before) and not undo(d!, h!), "it is one step")
+  true
+end
+
+fn a_ramp_needs_a_slot_between(d: !palette_document.Document, h: !palette_document.History)
+  make_named(d!, h!, 3)
+  for to in 0..<2 as usize do
+    palette_document.make_ramp(d!, to)
+    end_frame(d!, h!)
+    $.assert(is_as_made(d) and not d.is_unsaved, "nothing is between a slot and itself, or its neighbour")
+  end
+end
+
+persist document: !palette_document.Document = {}
+persist history:  !palette_document.History = {}
+
+each_change_is_a_step(document!, history!)
+no_change_is_no_step(document!, history!)
+many_commands_are_one_step(document!, history!)
+a_change_can_come_to_nothing(document!, history!)
+a_second_change_in_a_frame_waits(document!, history!)
+the_oldest_steps_are_forgotten(document!, history!)
+a_read_only_palette_takes_nothing(document!, history!)
+another_palette_has_no_history(document!, history!)
+a_slot_is_added_after_another(document!, history!)
+a_slot_is_deleted(document!, history!)
+a_palette_is_full(document!, history!)
+a_slot_is_moved(document!, history!)
+a_slot_is_renamed(document!, history!)
+a_ramp_goes_between_two_slots(document!, history!)
+a_ramp_needs_a_slot_between(document!, history!)
+
+$.print("a palette's history is as it should be")

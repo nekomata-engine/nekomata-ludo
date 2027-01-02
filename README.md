@@ -5,9 +5,10 @@ A library with what a game needs around its rules, written in
 sprites by number, players and their devices, prompts that show the right key, a pause menu, saves, and a
 palette that code and sprites follow.
 
+With it comes a tools window, also written in ludo, which changes a game's palette while the game runs.
+
 It is an experiment beside [nekomata](https://github.com/nekomata-engine/nekomata), the engine whose
-games are written in Lua, and takes its names from there. Its tools, a palette editor first, will be built
-in this repository too.
+games are written in Lua, and takes its names from there.
 
 Two games use it. Play them in your browser:
 [Rooftops](https://ludo-lang.github.io/ludo/rooftops/) and
@@ -20,11 +21,37 @@ write `use "nekomata"`. [`nekomata.ludo`](libs/nekomata/nekomata.ludo) begins wi
 all that a game may name. The copy is yours: it changes only when you copy the folder again. Its version is
 in a line of that file.
 
+## Change a game's palette
+
+Clone this repository, and give the tools the folder that has your game's `palette.ludo`:
+
+```sh
+ludo tool tools.ludo my_game/
+```
+
+The tab *Palette* shows each colour with its name. Click one and turn its dials, or type its hex value. Each
+change is saved at once, and on Linux a game that runs beside the tools takes it on, in its code and in its
+sprites alike. The PNGs are never written. A game without a `palette.ludo` gets a first palette from their
+colours.
+
+![The Palette tab on Rooftops, with its dark blue changed to green](docs/palette-tab.png)
+
+[The Palette tab](docs/palette-tab.md) describes all of it: colour ramps, greyscale, the preview of a sprite, adding
+and renaming colours, and your text editor at the same time.
+
 ## Work on it
 
 `make check` runs the tests on Linux on x86-64, interpreted and compiled. It needs git, make and a C
 compiler that has ASan, such as gcc. The first run fetches ludo, at the commit that
 [`LUDO_COMMIT`](LUDO_COMMIT) names, into `.deps/ludo`.
+
+`make tools-test` plays the tools' tests alone, and `make tools-test TEST=play_tools_NAME` those of
+`tests/test_tools_NAME.c`.
+
+`make window-check` recolours Rooftops, ludo's example, from the tools while it runs, both in real windows. It
+finishes in seconds once ludo is built with its window. For that it needs CMake and some headers, which
+`.deps/ludo/tools/build-sdl3.sh --packages` lists for Debian and Ubuntu, and besides them
+`xvfb libxtst6 mesa-vulkan-drivers`.
 
 `make format` formats the C files of the tests. It needs [uv](https://docs.astral.sh/uv/).
 

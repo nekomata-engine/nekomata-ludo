@@ -1,0 +1,80 @@
+-- The preview against the running game: each cell that it shows with the palette has the pixels that the
+-- library gives a game for the same sheet and slots. test_tools_preview.c plays this beside a copy of the
+-- tools, over a folder with the sheets.
+
+use "nekomata"
+use "./tools/art.ludo"
+use "./tools/editors.ludo"
+use "./tools/palette/preview.ludo"
+use "./tools/palette/preview_colours.ludo"
+
+extern folder project
+
+-- Dark blue and the two skin colours are changed. The second red is never used, as the first has its
+-- pixels, and white is for code only.
+const SLOTS: [7]nekomata.PaletteSlot = {
+  { name = "white",                         colour = 0x1d2b53 },
+  { name = "dark_blue", painted = 0x1d2b53, colour = 0xf0a050 },
+  { name = "red",       painted = 0xff004d, colour = 0x00e436 },
+  { name = "red_again", painted = 0xff004d, colour = 0x123456 },
+  { name = "pink",      painted = 0xff77a8, colour = 0xff77a8 },
+  { name = "peach",     painted = 0xffccaa, colour = 0x1d2b53 },
+  { name = "black",     painted = 0x000000, colour = 0xffffff },
+}
+
+-- The library takes an image that a game declares. One that was made has the same pixels.
+persist declared: !$.graphics.Image = $.graphics.create_pixel_image($.vec2(1.0, 1.0))
+persist in_game:  !nekomata.Recoloured = nekomata.recoloured(declared, SLOTS)
+persist open:     !editors.Editors = { preview = preview.make(none) }
+persist pngs:     !art.Art = art.make()
+
+-- With the slots from `first` on as they are painted.
+fn slots_from(first: usize) -> [SLOTS.len]nekomata.PaletteSlot
+  slots: ![SLOTS.len]nekomata.PaletteSlot = SLOTS
+  for i in first..<slots.len do
+    slots![i].colour = slots[i].painted or slots[i].colour
+  end
+  slots
+end
+
+fn is_as_in_the_game(e: !editors.Editors, game: nekomata.Recoloured) -> bool
+  sheet: nekomata.Sheet = { image = game.image, cell = $.vec2(16.0, 16.0) }
+  want := nekomata.sprite(sheet, e.preview.sprite).read_pixels()
+  have := e.preview.after.read_pixels()
+  return false if have.len != want.len
+  for i in 0..<want.len do
+    return false if have[i] != want[i]
+  end
+  true
+end
+
+art.look(pngs!, project)
+while pngs.news > 0 do
+  _ = art.read_next(pngs!, project)
+end
+preview.turn(open!.preview, pngs, project)
+compared: !u32 = 0
+for _png in 0..<pngs.count do
+  $.assert(art.read(declared!, open.preview.path.view(), project), "the game has the sheet too")
+  for changed in 0..<SLOTS.len + 1 do
+    slots := slots_from(changed)
+    -- Another picture of a declared image has another version, which is the game's to hear of.
+    in_game!.version = 0
+    in_game!.follow(declared, slots)
+    open!.palette.document.palette.count = slots.len
+    for i in 0..<slots.len do
+      open!.palette.document.palette.slots[i].painted = slots[i].painted
+      open!.palette.document.palette.slots[i].colour = slots[i].colour
+    end
+    for _cell in 0 as u32..<2 do
+      preview_colours.recolour(open!)
+      $.assert(is_as_in_the_game(open!, in_game), "the preview has the game's pixels")
+      compared! += 1
+      preview.go(open!.preview, preview.Step.next)
+    end
+  end
+  open!.preview.step = preview.Step.next
+  preview.turn(open!.preview, pngs, project)
+end
+room: ![80]u8 = { [_] = 0 }
+$.print(format(room!, "{} cells are as they are in the game", compared))

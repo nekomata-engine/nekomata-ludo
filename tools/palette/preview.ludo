@@ -1,0 +1,266 @@
+-- The preview: a cell of one of the folder's PNGs, twice, as it was painted and with the palette. Here is
+-- which PNG and which cell of it are shown. Arrows go to others, and the size of a cell is chosen, as no PNG
+-- says it. preview_colours.ludo makes the picture with the palette, and preview_view.ludo has the input and the
+-- drawing.
+
+use "nekomata"
+use "../art.ludo"
+use "../letters.ludo"
+use "./palette.ludo"
+use "./palette_layout.ludo"
+
+pub const SIZES: [11]usize = { 8, 12, 16, 20, 24, 32, 40, 48, 64, 96, 128 }
+const FIRST_SIZE: usize = 2 -- cells of 16, until another is chosen
+
+pub const ALPHA: u32 = 0xff000000
+
+pub type Step = enum
+  stay
+  next
+  back -- to the one before
+end
+
+pub type Preview = struct
+  -- Made before the first frame, and never freed: these follow whatever is shown.
+  sheet:  $.graphics.Image -- the whole PNG, as painted
+  ground: $.graphics.Image -- squares, which a see-through pixel lets through
+  after:  $.graphics.Image -- the cell with the palette
+  marks:  $.graphics.Image -- over off-palette pixels, as large as the picture on the window
+
+  path:    TextBuf[art.LONGEST_PATH] = {} -- of the PNG that is shown, or nothing
+  version: u64 = 0
+  at:      usize = 0 -- its number in the list
+  sprite:  usize = 0 -- the cell's number, from 1 as the library counts them; 0 when none draws anything
+  size:    usize = FIRST_SIZE -- in `SIZES`
+  x:       usize = 0 -- the corner of the cell that was gone to, which another size keeps to
+  y:       usize = 0
+
+  left:        TextBuf[art.LONGEST_PATH] = {} -- of the PNG that was shown until it could not be read, or nothing
+  left_sprite: usize = 0 -- of that one
+
+  step:    Step = Step.stay -- to another PNG, asked for in this frame
+  changes: u32 = 0 -- of the list, when it was last looked at
+  state:   State = State.unknown
+  bad:     usize = 0 -- so many PNGs cannot be read
+  long:    usize = 0 -- and so many have a path that is too long
+  skipped: TextBuf[art.LONGEST_PATH] = {} -- the first of those that cannot be read, or else of the others
+  has_more: bool = false -- PNGs than the tools look at
+
+  known:       Known = {}
+  is_stale:    bool = false -- another cell is shown than `after` was made of
+  is_unkept:   bool = false -- another size was chosen, which the next start is to have
+end
+
+pub type State = enum
+  unknown -- the folder was not looked at yet
+  no_png
+  none_good -- to be shown
+  shown
+end
+
+-- The palette that the picture was made with.
+pub type Known = struct
+  painted: [palette.MOST_SLOTS]u32 = { [_] = 0 } -- as `painted_or_none` has it
+  colours: [palette.MOST_SLOTS]u32 = { [_] = 0 }
+  count:   usize = 0
+end
+
+-- Before the first frame. `kept` is what `keep` wrote at an earlier start.
+pub fn make(kept: ?[]u8) -> Preview
+  p: !Preview = { sheet = image(), ground = image(), after = image(), marks = image() }
+  if size := nekomata.entry(kept, 0) then
+    for i in 0..<SIZES.len do
+      p!.size = i if SIZES[i] == size[0] as usize
+    end
+  end
+  p
+end
+
+fn image() -> $.graphics.Image
+  $.graphics.create_pixel_image($.vec2(1.0, 1.0))
+end
+
+-- In one of ludo's slots for saved bytes, which keeps what it had where it refuses this.
+pub fn keep(p: !Preview, save: $.storage.Slot)
+  return if not p.is_unkept
+  p!.is_unkept = false
+  bytes: ![nekomata.ENTRY_SIZE]u8 = { [_] = 0 }
+  nekomata.put_entry(bytes!, 0, SIZES[p.size] as u32, 0)
+  _ = save.write(bytes)
+end
+
+-- ---------------------------------------------------------------------------
+-- Which PNG
+-- ---------------------------------------------------------------------------
+
+pub fn needs_turn(p: Preview, changes: u32) -> bool
+  p.changes != changes or p.step != Step.stay
+end
+
+-- Shows what is to be shown now: another PNG after an arrow, the same one read again where it changed,
+-- and the next where it is gone or cannot be read. That may only be for as long as it is saved, so it comes
+-- back by itself when it can be read again and the author did not go to another.
+pub fn turn(p: !Preview, a: art.Art, folder: $.storage.Folder)
+  step := p.step
+  p!.step = Step.stay
+  p!.changes = a.changes
+  sum_up(p!, a)
+  p!.left.clear() if step != Step.stay
+  return if come_back(p!, a, folder)
+  from := p.at
+  if i := art.find(a, p.path.view()) then
+    p!.at = i
+    if step == Step.stay then
+      return if a.pictures[i].state == art.State.new -- it is read in a moment
+      return if a.pictures[i].state == art.State.good and a.pictures[i].version == p.version
+      return if open(p!, a, i, folder)
+    end
+    from = i + 1
+    from = i + a.count - 1 if step == Step.back
+  end
+  if p.left.len == 0 and step == Step.stay then
+    p!.left = p.path
+    p!.left_sprite = p.sprite
+  end
+  for n in 0..<a.count do
+    i := (from + n) % a.count
+    i = (from + a.count - n) % a.count if step == Step.back
+    return if a.pictures[i].state == art.State.good and open(p!, a, i, folder)
+  end
+  p!.path.clear()
+  p!.version = 0
+  p!.sprite = 0
+end
+
+fn come_back(p: !Preview, a: art.Art, folder: $.storage.Folder) -> bool
+  return false if p.left.len == 0
+  i := art.find(a, p.left.view()) or a.count
+  return false if i == a.count or a.pictures[i].state != art.State.good
+  p!.path = p.left
+  p!.sprite = p.left_sprite
+  p!.left.clear()
+  open(p!, a, i, folder)
+end
+
+fn sum_up(p: !Preview, a: art.Art)
+  p!.bad = 0
+  p!.long = 0
+  p!.skipped.clear()
+  p!.has_more = a.has_more
+  for i in 0..<a.count do
+    if a.pictures[i].state == art.State.bad then
+      p!.skipped = a.pictures[i].path if p.bad == 0
+      p!.bad += 1
+    elseif a.pictures[i].state == art.State.too_long then
+      p!.skipped = a.pictures[i].path if p.bad == 0 and p.long == 0
+      p!.long += 1
+    end
+  end
+  p!.state = State.unknown
+  p!.state = State.no_png if a.is_listed and a.count == 0
+  p!.state = State.none_good if a.count > 0 and p.bad + p.long == a.count
+end
+
+-- The cell stays the same one where the PNG does.
+fn open(p: !Preview, a: art.Art, i: usize, folder: $.storage.Folder) -> bool
+  path := a.pictures[i].path.view()
+  return false if not art.read(p!.sheet, path, folder)
+  is_again := letters.is_same(p.path.view(), path)
+  from: usize = 1
+  from = p.sprite if is_again and p.sprite > 0
+  p!.path.clear()
+  p!.path.append(path)
+  p!.version = a.pictures[i].version
+  p!.at = i
+  show_from(p!, from, Step.next)
+  keep_corner(p!) if not is_again or p.sprite != from
+  true
+end
+
+pub fn is_open(p: Preview) -> bool
+  p.version != 0
+end
+
+-- ---------------------------------------------------------------------------
+-- Which cell
+-- ---------------------------------------------------------------------------
+
+fn columns(p: Preview) -> usize
+  p.sheet.image_size().x as usize / SIZES[p.size]
+end
+
+-- Whole cells only, as the library has them.
+pub fn cells(p: Preview) -> usize
+  columns(p) * (p.sheet.image_size().y as usize / SIZES[p.size])
+end
+
+-- The first cell that draws something, from this one on and round the end.
+fn show_from(p: !Preview, sprite: usize, way: Step)
+  count := cells(p)
+  p!.is_stale = true
+  p!.sprite = 0
+  return if count == 0
+  pixels := p.sheet.read_pixels()
+  for n in 0..<count do
+    at := (sprite - 1 + n) % count
+    at = (sprite - 1 + count - n) % count if way == Step.back
+    if draws(pixels, p.sheet.image_size().x as usize, at, columns(p), SIZES[p.size]) then
+      p!.sprite = at + 1
+      return
+    end
+  end
+end
+
+-- To another cell. One is shown already.
+pub fn go(p: !Preview, way: Step)
+  count := cells(p)
+  from := p.sprite % count + 1
+  from = (p.sprite + count - 2) % count + 1 if way == Step.back
+  show_from(p!, from, way)
+  keep_corner(p!)
+end
+
+fn keep_corner(p: !Preview)
+  return if p.sprite == 0
+  p!.x = (p.sprite - 1) % columns(p) * SIZES[p.size]
+  p!.y = (p.sprite - 1) / columns(p) * SIZES[p.size]
+end
+
+fn draws(pixels: []u32, across: usize, at: usize, columns: usize, size: usize) -> bool
+  from := at / columns * size * across + at % columns * size
+  for y in 0..<size do
+    for x in 0..<size do
+      return true if pixels[from + y * across + x] & ALPHA != 0
+    end
+  end
+  false
+end
+
+-- Its pixels on the sheet.
+pub fn cell(p: Preview) -> $.graphics.Image
+  at := p.sprite - 1
+  size := SIZES[p.size] as f32
+  p.sheet.slice_image({
+    position = $.vec2((at % columns(p)) as f32 * size, (at / columns(p)) as f32 * size),
+    size     = $.vec2(size, size),
+  })
+end
+
+-- The cell that has the corner of the one that was gone to: a few sizes there and back end where they
+-- began.
+pub fn choose_size(p: !Preview, size: usize)
+  p!.size = size
+  p!.left_sprite = 0 -- the number of a cell of another size
+  p!.is_unkept = true
+  from: usize = 1
+  if p.x / SIZES[size] < columns(p) then
+    from = p.y / SIZES[size] * columns(p) + p.x / SIZES[size] + 1
+  end
+  from = 1 if from > cells(p)
+  show_from(p!, from, Step.next)
+end
+
+-- On the window, a pixel of the cell is a square of so many.
+pub fn zoom(p: Preview) -> usize
+  palette_layout.PICTURE_SIDE / SIZES[p.size]
+end

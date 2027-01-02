@@ -1,0 +1,265 @@
+-- The maths of colours: red, green and blue, hue, saturation and value, and lightness, which is how
+-- bright a colour looks. A colour is 0xrrggbb, as in palette.ludo. It knows nothing of palettes.
+--
+-- Lightness is that of OKLab, https://bottosson.github.io/posts/oklab/. All numbers are nekomata's.
+
+use "precise"
+
+-- ---------------------------------------------------------------------------
+-- Roots, which ludo has none of but the square one
+-- ---------------------------------------------------------------------------
+
+-- Newton's method, from above the root, for as long as a step is lower than the last.
+fn cube_root(x: f64) -> f64
+  return 0.0 if x <= 0.0
+  root := precise.max(x, 1.0)
+  while true do
+    following := (2.0 * root + x / (root * root)) / 3.0
+    return root if following >= root
+    root = following
+  end
+  root
+end
+
+fn fifth_root(x: f64) -> f64
+  return 0.0 if x <= 0.0
+  root := precise.max(x, 1.0)
+  while true do
+    following := (4.0 * root + x / (root * root * root * root)) / 5.0
+    return root if following >= root
+    root = following
+  end
+  root
+end
+
+-- ---------------------------------------------------------------------------
+-- RGB
+-- ---------------------------------------------------------------------------
+
+-- Each from 0 to 1, or a little outside it where RGB has no such colour.
+type Rgb = struct
+  r: f64
+  g: f64
+  b: f64
+end
+
+fn unit_of(rgb: u32) -> Rgb
+  return { r = (rgb >> 16 & 0xff) as f64 / 255.0, g = (rgb >> 8 & 0xff) as f64 / 255.0,
+           b = (rgb & 0xff) as f64 / 255.0 }
+end
+
+fn byte_of(channel: f64) -> u32
+  precise.floor(precise.clamp(channel, 0.0, 1.0) * 255.0 + 0.5) as u32
+end
+
+fn pack(c: Rgb) -> u32
+  byte_of(c.r) << 16 | byte_of(c.g) << 8 | byte_of(c.b)
+end
+
+fn is_grey(rgb: u32) -> bool
+  rgb & 0xff == rgb >> 8 & 0xff and rgb & 0xff == rgb >> 16
+end
+
+-- ---------------------------------------------------------------------------
+-- HSV
+-- ---------------------------------------------------------------------------
+
+pub type Hsv = struct
+  h: f64 -- degrees, from 0 up to 360
+  s: f64 -- from 0 to 100, as v
+  v: f64
+end
+
+-- A grey has hue 0, and black saturation 0.
+fn hsv_of(c: Rgb) -> Hsv
+  most  := precise.max(precise.max(c.r, c.g), c.b)
+  range := most - precise.min(precise.min(c.r, c.g), c.b)
+  return { h = 0.0, s = 0.0, v = most * 100.0 } if range <= 0.0
+  sixth: f64 = (c.r - c.g) / range + 4.0
+  if most == c.r then
+    sixth = (c.g - c.b) / range
+    sixth += 6.0 if sixth < 0.0
+  elseif most == c.g then
+    sixth = (c.b - c.r) / range + 2.0
+  end
+  return { h = sixth * 60.0, s = range / most * 100.0, v = most * 100.0 }
+end
+
+fn unit_of_hsv(c: Hsv) -> Rgb
+  return { r = hsv_channel(c, 5.0), g = hsv_channel(c, 3.0), b = hsv_channel(c, 1.0) }
+end
+
+fn hsv_channel(c: Hsv, turned: f64) -> f64
+  place := (turned + c.h / 60.0) % 6.0
+  value := c.v / 100.0
+  value - value * (c.s / 100.0) * precise.clamp(precise.min(place, 4.0 - place), 0.0, 1.0)
+end
+
+-- ---------------------------------------------------------------------------
+-- OKLab
+-- ---------------------------------------------------------------------------
+
+-- A straight way between two of these passes through colours that look evenly far apart.
+pub type Lab = struct
+  l: f64 -- lightness, here from 0 to 1
+  a: f64 -- these two are the hue, and their length is how strong the colour is: both 0 are a grey
+  b: f64
+end
+
+fn to_linear(c: f64) -> f64
+  return c / 12.92 if c <= 0.04045
+  x     := (c + 0.055) / 1.055
+  fifth := fifth_root(x)
+  x * x * fifth * fifth -- x to the power of 2.4
+end
+
+fn from_linear(c: f64) -> f64
+  return c * 12.92 if c <= 0.0031308
+  root := precise.sqrt(c)
+  1.055 * precise.sqrt(root) * cube_root(root) - 0.055 -- c to the power of 1 / 2.4
+end
+
+fn lab_of_unit(c: Rgb) -> Lab
+  r := to_linear(c.r)
+  g := to_linear(c.g)
+  b := to_linear(c.b)
+  long   := cube_root(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b)
+  medium := cube_root(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b)
+  short  := cube_root(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b)
+  return { l = 0.2104542553 * long + 0.7936177850 * medium - 0.0040720468 * short,
+           a = 1.9779984951 * long - 2.4285922050 * medium + 0.4505937099 * short,
+           b = 0.0259040371 * long + 0.7827717662 * medium - 0.8086757660 * short }
+end
+
+-- In linear RGB, with only `part` of its strength.
+fn linear_of(c: Lab, part: f64) -> Rgb
+  a := c.a * part
+  b := c.b * part
+  long   := c.l + 0.3963377774 * a + 0.2158037573 * b
+  medium := c.l - 0.1055613458 * a - 0.0638541728 * b
+  short  := c.l - 0.0894841775 * a - 1.2914855480 * b
+  long   = long * long * long
+  medium = medium * medium * medium
+  short  = short * short * short
+  return { r = 4.0767416621 * long - 3.3077115913 * medium + 0.2309699292 * short,
+           g = -1.2684380046 * long + 2.6097574011 * medium - 0.3413193965 * short,
+           b = -0.0041960863 * long - 0.7034186147 * medium + 1.7076147010 * short }
+end
+
+-- The slack is the error of the conversion itself.
+fn is_shown(channel: f64) -> bool
+  channel >= -0.00001 and channel <= 1.00001
+end
+
+fn is_in_rgb(c: Rgb) -> bool
+  is_shown(c.r) and is_shown(c.g) and is_shown(c.b)
+end
+
+-- Where RGB has none that strong, the strongest that it has, with the same lightness and hue.
+fn unit_of_lab(c: Lab) -> Rgb
+  part: f64 = 1.0
+  if not is_in_rgb(linear_of(c, 1.0)) then
+    low:  f64 = 0.0
+    high: f64 = 1.0
+    for _ in 0 as u32..<32 do
+      middle := (low + high) / 2.0
+      if is_in_rgb(linear_of(c, middle)) then
+        low = middle
+      else
+        high = middle
+      end
+    end
+    part = low
+  end
+  found := linear_of(c, part)
+  return { r = from_linear(precise.clamp(found.r, 0.0, 1.0)), g = from_linear(precise.clamp(found.g, 0.0, 1.0)),
+           b = from_linear(precise.clamp(found.b, 0.0, 1.0)) }
+end
+
+pub fn lab_of(rgb: u32) -> Lab
+  lab_of_unit(unit_of(rgb))
+end
+
+-- Faded until RGB can show it, with its lightness and its hue.
+pub fn rgb_of(c: Lab) -> u32
+  pack(unit_of_lab(c))
+end
+
+-- On the straight way from one to the other, where `part` of it is behind: 0 is the one, 1 the other.
+pub fn between(from: Lab, to: Lab, part: f64) -> Lab
+  return { l = from.l + (to.l - from.l) * part, a = from.a + (to.a - from.a) * part,
+           b = from.b + (to.b - from.b) * part }
+end
+
+-- ---------------------------------------------------------------------------
+-- A colour as its dials show it
+-- ---------------------------------------------------------------------------
+
+pub type Part = enum
+  red -- these three from 0 to 255
+  green
+  blue
+  hue -- from 0 up to 360
+  saturation -- these three from 0 to 100
+  value
+  lightness
+end
+
+-- 0xrrggbb forgets what the dials need: a grey has no hue, and black no saturation. So they are kept
+-- beside it, and turning one down and up again brings the colour back.
+pub type Parts = struct
+  rgb: u32 = 0
+  hsv: Hsv = { h = 0.0, s = 0.0, v = 0.0 }
+  lab: Lab = { l = 0.0, a = 0.0, b = 0.0 } -- as strong as it was, also where RGB cannot show that
+end
+
+-- With nothing remembered.
+pub fn parts_of(rgb: u32) -> Parts
+  unit := unit_of(rgb)
+  return { rgb = rgb, hsv = hsv_of(unit), lab = lab_of_unit(unit) }
+end
+
+pub fn value_of(p: Parts, part: Part) -> f64
+  match part do
+    red then return (p.rgb >> 16) as f64 end
+    green then return (p.rgb >> 8 & 0xff) as f64 end
+    blue then return (p.rgb & 0xff) as f64 end
+    hue then return p.hsv.h end
+    saturation then return p.hsv.s end
+    value then return p.hsv.v end
+    lightness then return p.lab.l * 100.0 end
+  end
+end
+
+-- The colour with another value there. Red, green and blue make one with nothing remembered.
+pub fn with_part(p: Parts, part: Part, value: f64) -> Parts
+  match part do
+    red then return parts_of(p.rgb & 0x00ffff | byte_of(value / 255.0) << 16) end
+    green then return parts_of(p.rgb & 0xff00ff | byte_of(value / 255.0) << 8) end
+    blue then return parts_of(p.rgb & 0xffff00 | byte_of(value / 255.0)) end
+    hue then return parts_of_hsv({ h = value, s = p.hsv.s, v = p.hsv.v }) end
+    saturation then return parts_of_hsv({ h = p.hsv.h, s = value, v = p.hsv.v }) end
+    value then return parts_of_hsv({ h = p.hsv.h, s = p.hsv.s, v = value }) end
+    lightness then return with_lightness(p, value / 100.0) end
+  end
+end
+
+-- Black has no strength of its own: lightness brings it back as strong as its hue and saturation get.
+fn parts_of_hsv(hsv: Hsv) -> Parts
+  rgb := pack(unit_of_hsv(hsv))
+  strong: !Hsv = hsv
+  strong!.v = 100.0 if rgb == 0
+  lab: !Lab = lab_of_unit(unit_of_hsv(strong))
+  lab!.l = lab_of(rgb).l
+  return { rgb = rgb, hsv = hsv, lab = lab }
+end
+
+fn with_lightness(p: Parts, l: f64) -> Parts
+  lab: Lab = { l = l, a = p.lab.a, b = p.lab.b }
+  unit := unit_of_lab(lab)
+  rgb  := pack(unit)
+  hsv: !Hsv = hsv_of(unit)
+  hsv!.h = p.hsv.h if is_grey(rgb)
+  hsv!.s = p.hsv.s if rgb == 0
+  return { rgb = rgb, hsv = hsv, lab = lab }
+end

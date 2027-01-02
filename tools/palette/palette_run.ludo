@@ -1,0 +1,60 @@
+-- A run: changes that come one after the other by themselves, such as the notches of the wheel over a dial
+-- and the repeats of a held key. All of a run is one change, and so one step of undo and one write.
+--
+-- It is over after a pause, when the key is let go, or when the author does anything else. `hear` finds
+-- that out before the tab's input, so that what is done next is a change of its own in the same frame.
+
+use "../window/controls.ludo"
+use "../window/keys.ludo"
+use "./palette_dials.ludo"
+use "./palette_document.ludo"
+use "./palette_editor.ludo"
+
+const PAUSE: u32 = 30 -- frames, half a second
+
+pub type Kind = enum
+  none
+  wheel -- over the dial `which`
+  key -- with Alt: the one that the editor's `repeat` has
+end
+
+pub type Run = struct
+  kind:   Kind = Kind.none
+  which:  usize = 0
+  frames: u32 = 0 -- since it last went on
+end
+
+-- Begins a run, or goes on with this one. False where no change can begin. A change that is under way
+-- without a run, such as a drag, has to end first.
+pub fn go_on(e: !palette_editor.PaletteEditor, kind: Kind, which: usize) -> bool
+  if e.run.kind == Kind.none and not palette_document.begin_change(e!.document) then
+    return false
+  end
+  e!.run = { kind = kind, which = which }
+  true
+end
+
+-- Once in each frame, before the tab's input. True when the run was finished, and then its step is to be
+-- kept before another change can begin.
+pub fn hear(e: !palette_editor.PaletteEditor, w: controls.Window) -> bool
+  return false if e.run.kind == Kind.none
+  e!.run.frames += 1
+  return false if e.document.is_changing and not is_over(e, w)
+  e!.run = {}
+  palette_document.finish_change(e!.document) -- nothing, where it was undone
+  true
+end
+
+fn is_over(e: palette_editor.PaletteEditor, w: controls.Window) -> bool
+  return true if w.pressed or $.input.pointer_pressed($.input.PointerButton.right)
+  is_scrolled := $.input.scroll().y != 0.0
+  if e.run.kind == Kind.key then
+    return is_scrolled or keys.is_arrow_pressed() or not keys.is_alt_down() or not $.input.key_down(e.repeat.key)
+  end
+  return true if e.run.frames >= PAUSE or keys.is_alt_down() and keys.is_arrow_pressed()
+  return false if not is_scrolled
+  if under := palette_dials.dial_under(w) then
+    return under != e.run.which
+  end
+  false
+end

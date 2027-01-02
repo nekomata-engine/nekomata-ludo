@@ -1,0 +1,44 @@
+-- Two dials by themselves, which stand for nothing: one goes to 100 in hundredths, with 5 for its round
+-- numbers, and one to 9. test_tools_dials.c plays this beside a copy of the tools, and has the script of
+-- the hands. Each line that it prints is the dial's place in the row and what was done to it.
+
+use "./tools/window/controls.ludo"
+use "./tools/window/dial.ludo"
+
+persist window: !controls.Window = {}
+persist dials:  !dial.Dials = {}
+persist values: ![2]f64 = { 50.0, 4.0 }
+
+fn row(values: [2]f64) -> [2]dial.Dial
+  return {
+    { x = 100.0, y = 100.0, name = "many", scale = { most = 100.0, step = 5.0, per_unit = 100.0 },
+      value = values[0], colour = $.rgb8(255, 0, 0) },
+    { x = 200.0, y = 100.0, name = "few", scale = { most = 9.0, step = 3.0 }, value = values[1],
+      colour = $.rgb8(0, 255, 0) },
+  }
+end
+
+-- In hundredths.
+fn say(which: usize, what: string, value: f64)
+  room: ![64]u8 = { [_] = 0 }
+  $.print(format(room!, "{} {} {}", which, what, (value * 100.0 + 0.5) as u32))
+end
+
+frame(screen: !Target, scratch: !Scratch)
+  controls.hear(window!)
+  if dial.hear(dials!, window!, row(values)) then
+    say(dials.which, "begun", dials.value) if dials.has_begun
+    if dials.has_turned then
+      values![dials.which] = dials.value
+      say(dials.which, "turned", dials.value)
+    end
+    say(dials.which, "reset", 0.0) if dials.is_reset
+    say(dials.which, "ended", values[dials.which]) if dials.has_ended
+  end
+  -- As an undo in the middle of a drag.
+  dial.let_go(dials!) if $.input.key_pressed($.input.Key.z)
+  controls.keep_pointer(window)
+  $.print("below") if controls.is_clicked(window, { x = 0.0, y = 0.0, w = 400.0, h = 400.0 })
+  dial.draw(dials, screen!, row(values))
+  controls.write(screen!, dials.field.why.view(), 10.0, 300.0, controls.SMALL, $.rgb8(255, 0, 0))
+end

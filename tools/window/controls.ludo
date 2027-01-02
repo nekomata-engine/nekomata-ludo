@@ -1,0 +1,251 @@
+-- What every editor's tab is made of: boxes, words, tabs, buttons and swatches. It knows nothing of
+-- what they stand for.
+--
+-- A control is a box, which the tab keeps in its layout, and two calls with it: one in the tab's
+-- input, such as `is_clicked`, and one in its drawing, such as `draw_button`.
+
+use "./theme.ludo"
+
+-- Text sizes at which ludo's font is sharp. A letter is as wide as it is high.
+pub const LARGE: f32 = 16.0
+pub const SMALL: f32 = 8.0
+
+-- On the canvas, in whole pixels.
+pub type Box = struct
+  x: f32 = 0.0
+  y: f32 = 0.0
+  w: f32 = 0.0
+  h: f32 = 0.0
+end
+
+-- ---------------------------------------------------------------------------
+-- The pointer
+-- ---------------------------------------------------------------------------
+
+-- What the controls hear in this frame.
+pub type Window = struct
+  pointer:  $.vec2 = $.vec2(0.0, 0.0)
+  began:    $.vec2 = $.vec2(0.0, 0.0) -- where the press that is held, or was just let go, began
+  is_over:  bool = false -- the pointer is over the window
+  pressed:  bool = false
+  held:     bool = false
+  released: bool = false
+  is_taken:  bool = false -- by one control, which hears the pointer alone in this frame
+  is_kept:   bool = false -- by a drag that goes on past the window's edge: the cursor is hidden and stays
+  is_typing: bool = false -- into a text field, so that a letter is no shortcut
+end
+
+-- Once in each frame, before any control is asked.
+pub fn hear(w: !Window)
+  w!.pointer = $.input.pointer_position()
+  w!.is_over = $.input.pointer_over()
+  w!.pressed = $.input.pointer_pressed($.input.PointerButton.left)
+  w!.held = $.input.pointer_down($.input.PointerButton.left)
+  w!.released = $.input.pointer_released($.input.PointerButton.left)
+  w!.began = w.pointer if w.pressed
+  w!.is_taken = false
+  w!.is_kept = false
+  w!.is_typing = false
+end
+
+-- Once in each frame, after every control was asked. ludo may refuse to keep it, and then is asked
+-- again. A drag that is gone in whatever way lets the cursor go here.
+pub fn keep_pointer(w: Window)
+  $.input.request_pointer_lock() if w.is_kept and not $.input.pointer_locked()
+  $.input.release_pointer_lock() if not w.is_kept and $.input.pointer_locked()
+end
+
+fn has(b: Box, at: $.vec2) -> bool
+  at.x >= b.x and at.x < b.x + b.w and at.y >= b.y and at.y < b.y + b.h
+end
+
+-- Whether or not another control has taken the pointer.
+pub fn is_under_pointer(w: Window, b: Box) -> bool
+  w.is_over and has(b, w.pointer)
+end
+
+-- The pointer is over it. While the button is down, only the control on which that began counts.
+pub fn is_hovered(w: Window, b: Box) -> bool
+  return false if w.is_taken or not is_under_pointer(w, b)
+  has(b, w.began) or not w.held and not w.released
+end
+
+pub fn is_pressed(w: Window, b: Box) -> bool
+  w.pressed and is_hovered(w, b)
+end
+
+pub fn is_held(w: Window, b: Box) -> bool
+  w.held and is_hovered(w, b)
+end
+
+-- Pressed and let go on it. What is let go elsewhere, or pressed elsewhere, is no click.
+pub fn is_clicked(w: Window, b: Box) -> bool
+  w.released and is_hovered(w, b)
+end
+
+-- ---------------------------------------------------------------------------
+-- Boxes and words
+-- ---------------------------------------------------------------------------
+
+pub fn fill(screen: !Target, b: Box, colour: $.Color)
+  screen!.fill_rect({ position = $.vec2(b.x, b.y), size = $.vec2(b.w, b.h), paint = colour })
+end
+
+-- Inside the box's edge, where ludo's own strokes lie half outside.
+pub fn outline(screen: !Target, b: Box, thickness: f32, colour: $.Color)
+  half := thickness / 2.0
+  screen!.stroke_rect({ position = $.vec2(b.x + half, b.y + half), size = $.vec2(b.w - thickness, b.h - thickness),
+                        thickness = thickness, paint = colour })
+end
+
+pub fn inset(b: Box, by: f32) -> Box
+  { x = b.x + by, y = b.y + by, w = b.w - by * 2.0, h = b.h - by * 2.0 }
+end
+
+pub fn write(screen: !Target, text: []u8, x: f32, y: f32, size: f32, colour: $.Color)
+  screen!.fill_text({ text = text, font = $.graphics.default_font, font_size = size, position = $.vec2(x, y),
+                      anchor = $.vec2(0.0, 0.0), paint = colour })
+end
+
+pub fn begins_letter(byte: u8) -> bool
+  byte & 0xc0 != 0x80 -- the others go on with the letter before them
+end
+
+pub fn width(text: []u8, size: f32) -> f32
+  letters: u32 = 0
+  for byte in text do
+    letters += 1 if begins_letter(byte)
+  end
+  letters as f32 * size
+end
+
+-- As much of the text as the room has place for, in whole letters.
+pub fn fitting(text: []u8, room: f32, size: f32) -> []u8
+  used: f32 = 0.0
+  for i in 0..<text.len do
+    if begins_letter(text[i]) then
+      used += size
+      return text[0..<i] if used > room
+    end
+  end
+  text
+end
+
+-- From the box's left top corner, and no wider than the box.
+pub fn write_in(screen: !Target, text: []u8, b: Box, size: f32, colour: $.Color)
+  write(screen!, fitting(text, b.w, size), b.x, b.y, size, colour)
+end
+
+pub fn write_in_middle(screen: !Target, text: []u8, b: Box, size: f32, colour: $.Color)
+  shown := fitting(text, b.w, size)
+  x := b.x + (b.w - width(shown, size)) / 2.0
+  y := b.y + (b.h - size) / 2.0
+  write(screen!, shown, x as i32 as f32, y as i32 as f32, size, colour) -- whole, for sharp letters
+end
+
+const TITLE_H: f32 = 24.0
+
+pub fn draw_panel(screen: !Target, b: Box, title: []u8)
+  strip: Box = { x = b.x, y = b.y, w = b.w, h = TITLE_H }
+  fill(screen!, strip, theme.surface())
+  write(screen!, title, b.x + 10.0, b.y + 4.0, LARGE, theme.text())
+  outline(screen!, strip, 1.0, theme.border())
+  outline(screen!, b, 1.0, theme.border())
+end
+
+-- ---------------------------------------------------------------------------
+-- Buttons and tabs
+-- ---------------------------------------------------------------------------
+
+pub type Button = struct
+  is_on:  bool = false -- it stands for a choice, and that is the one in use
+  is_off: bool = false -- it cannot be used now, which the input has to ask for itself
+end
+
+pub fn draw_button(screen: !Target, w: Window, b: Box, text: []u8, button: Button)
+  down := button.is_on or not button.is_off and is_held(w, b)
+  ground: $.Color = theme.surface()
+  ground = theme.accent() if down
+  edge: $.Color = theme.border()
+  edge = theme.accent() if down or not button.is_off and is_hovered(w, b)
+  colour: $.Color = theme.text()
+  colour = theme.text_muted() if button.is_off
+  colour = theme.on_accent() if down
+  fill(screen!, b, ground)
+  outline(screen!, b, 1.0, edge)
+  write_in_middle(screen!, text, b, LARGE, colour)
+end
+
+const TABS_AT: f32 = 20.0 -- from the window's left and top
+const TAB_H:   f32 = 36.0
+const TAB_GAP: f32 = 4.0
+
+-- The tab at `i` of those with these names, from the window's left.
+fn tab_box(names: []string, i: usize) -> Box
+  x: f32 = TABS_AT
+  for before in 0..<i do
+    x += width(names[before], LARGE) + 20.0 + TAB_GAP
+  end
+  { x = x, y = TABS_AT, w = width(names[i], LARGE) + 20.0, h = TAB_H }
+end
+
+-- The tab that is open after this frame's input.
+pub fn choose_tab(w: Window, names: []string, open: usize) -> usize
+  for i in 0..<names.len do
+    return i if is_clicked(w, tab_box(names, i))
+  end
+  open
+end
+
+pub fn draw_tabs(screen: !Target, w: Window, names: []string, open: usize)
+  for i in 0..<names.len do
+    draw_button(screen!, w, tab_box(names, i), names[i], { is_on = i == open })
+  end
+end
+
+-- ---------------------------------------------------------------------------
+-- Swatches
+-- ---------------------------------------------------------------------------
+
+pub type Swatch = struct
+  colour:      $.Color
+  band:        ?$.Color = none -- at the right; without one there is a stroke through it
+  is_selected: bool = false
+  is_target:   bool = false -- what is dragged would land here
+  has_name:    bool = true -- there is room for one below
+end
+
+const AROUND: f32 = 6.0 -- a swatch, in its cell
+const NAME_H: f32 = 14.0
+
+-- A swatch is pressed anywhere in its cell, so that there is nothing between two.
+pub fn draw_swatch(screen: !Target, w: Window, cell: Box, name: []u8, swatch: Swatch)
+  b: !Box = inset(cell, AROUND)
+  b!.h = b.h - NAME_H if swatch.has_name
+  band_w: f32 = (b.w / 4.0) as i32 as f32
+  band_w = 3.0 if band_w < 3.0
+  fill(screen!, b, swatch.colour)
+  draw_band(screen!, { x = b.x + b.w - band_w, y = b.y, w = band_w, h = b.h }, swatch.band)
+  if swatch.is_target then
+    outline(screen!, b, 5.0, theme.accent())
+  elseif swatch.is_selected then
+    outline(screen!, b, 3.0, theme.selection())
+  elseif is_hovered(w, cell) then
+    outline(screen!, b, 3.0, theme.accent())
+  else
+    outline(screen!, b, 1.0, theme.border())
+  end
+  return if not swatch.has_name
+  write(screen!, fitting(name, b.w, SMALL), b.x, b.y + b.h + 4.0, SMALL, theme.text_dim())
+end
+
+-- A box of a colour, or one that says that there is none.
+pub fn draw_band(screen: !Target, b: Box, colour: ?$.Color)
+  if c := colour then
+    fill(screen!, b, c)
+  else
+    fill(screen!, b, theme.surface())
+    screen!.stroke_line({ point_a = $.vec2(b.x, b.y + b.h), point_b = $.vec2(b.x + b.w, b.y), thickness = 1.0,
+                          paint = theme.text_muted() })
+  end
+end

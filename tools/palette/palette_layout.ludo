@@ -1,0 +1,127 @@
+-- Where the parts of the Palette tab are, on the canvas of 1280 by 720. The places are nekomata's.
+
+use "../window/controls.ludo"
+
+pub const PANEL: controls.Box = { x = 20.0, y = 70.0, w = 1240.0, h = 630.0 }
+
+-- What the tab has open, and below it why it is read-only.
+pub const INTRO: controls.Box = { x = 30.0, y = 99.0, w = 850.0, h = 16.0 }
+pub const WHY:   controls.Box = { x = 30.0, y = 119.0, w = 850.0, h = 8.0 }
+
+-- Beside it, for as long as the file has not what the tab shows.
+pub const NOT_SAVED: controls.Box = { x = 890.0, y = 99.0, w = 360.0, h = 16.0 }
+
+-- ---------------------------------------------------------------------------
+-- The swatches
+-- ---------------------------------------------------------------------------
+
+const GRID_X: usize = 36
+const GRID_Y: usize = 130
+const GRID_W: usize = 534
+const GRID_H: usize = 530
+
+pub fn columns(slots: usize) -> usize
+  return 4 if slots <= 16
+  return 8 if slots <= 64
+  16
+end
+
+-- With more columns a swatch has no room for letters.
+pub fn has_names(slots: usize) -> bool
+  columns(slots) <= 8
+end
+
+-- The cell of palette slot `i` of so many. Cells touch, and differ by a pixel where the grid does not divide.
+pub fn cell(slots: usize, i: usize) -> controls.Box
+  across := columns(slots)
+  down   := (slots + across - 1) / across
+  column := i % across
+  row    := i / across
+  x := GRID_X + column * GRID_W / across
+  y := GRID_Y + row * GRID_H / down
+  return {
+    x = x as f32, y = y as f32,
+    w = (GRID_X + (column + 1) * GRID_W / across - x) as f32,
+    h = (GRID_Y + (row + 1) * GRID_H / down - y) as f32,
+  }
+end
+
+-- ---------------------------------------------------------------------------
+-- The middle: the first palette's button, the preview, greyscale and the colours that are off the palette
+-- ---------------------------------------------------------------------------
+
+-- The first palette, and what it was made of in the place of `WHY`.
+pub const MAKE: controls.Box = { x = 594.0, y = 99.0, w = 272.0, h = 30.0 }
+pub const FROM: controls.Box = { x = 30.0, y = 119.0, w = 560.0, h = 8.0 }
+
+pub const PICTURE_SIDE: usize = 128 -- of each of the preview's two
+pub const BEFORE: controls.Box = { x = 594.0, y = 160.0, w = 128.0, h = 128.0 }
+pub const AFTER:  controls.Box = { x = 738.0, y = 160.0, w = 128.0, h = 128.0 }
+pub const BEFORE_CAPTION: controls.Box = { x = 594.0, y = 146.0, w = 128.0, h = 8.0 }
+pub const AFTER_CAPTION:  controls.Box = { x = 738.0, y = 146.0, w = 128.0, h = 8.0 }
+
+-- Three rows with an arrow at each end: the cell, the PNG, and the size of a cell.
+pub const SPRITE: controls.Box = { x = 594.0, y = 300.0, w = 272.0, h = 30.0 }
+pub const PNG:    controls.Box = { x = 594.0, y = 400.0, w = 272.0, h = 30.0 }
+pub const SIZE:   controls.Box = { x = 594.0, y = 440.0, w = 272.0, h = 30.0 }
+const ARROW_W: f32 = 40.0
+
+pub fn back_arrow(row: controls.Box) -> controls.Box
+  { x = row.x, y = row.y, w = ARROW_W, h = row.h }
+end
+
+pub fn forward_arrow(row: controls.Box) -> controls.Box
+  { x = row.x + row.w - ARROW_W, y = row.y, w = ARROW_W, h = row.h }
+end
+
+pub const GREYSCALE: controls.Box = { x = 594.0, y = 354.0, w = 272.0, h = 36.0 }
+
+-- Which PNGs are not read: three lines.
+pub const SKIPPED: controls.Box = { x = 594.0, y = 473.0, w = 272.0, h = 26.0 }
+pub const SKIPPED_LINE_H: f32 = 9.0
+
+pub const OFF_PALETTE:         controls.Box = { x = 594.0, y = 504.0, w = 216.0, h = 8.0 }
+pub const OFF_PALETTE_BACK:    controls.Box = { x = 814.0, y = 500.0, w = 24.0, h = 18.0 }
+pub const OFF_PALETTE_FORWARD: controls.Box = { x = 842.0, y = 500.0, w = 24.0, h = 18.0 }
+
+pub const ADD_COLOURS: usize = 10 -- buttons that each add one: two columns of five
+
+pub fn add_colour(i: usize) -> controls.Box
+  { x = 594.0 + (i % 2) as f32 * 140.0, y = 522.0 + (i / 2) as f32 * 30.0, w = 132.0, h = 26.0 }
+end
+
+-- ---------------------------------------------------------------------------
+-- The column of the selected palette slot, 360 wide
+-- ---------------------------------------------------------------------------
+
+pub const NUMBER:   controls.Box = { x = 890.0, y = 126.0, w = 360.0, h = 16.0 }
+pub const NAME:     controls.Box = { x = 884.0, y = 145.0, w = 366.0, h = 18.0 }
+pub const COLOUR:   controls.Box = { x = 890.0, y = 164.0, w = 170.0, h = 90.0 }
+pub const PAINTED:  controls.Box = { x = 1080.0, y = 164.0, w = 170.0, h = 90.0 }
+pub const UNDER_A_BOX: f32 = 4.0 -- from a box to the words below it
+pub const WHY_NAME: controls.Box = { x = 890.0, y = 272.0, w = 360.0, h = 8.0 } -- is refused
+
+pub const HEX_LABEL: controls.Box = { x = 890.0, y = 305.0, w = 50.0, h = 16.0 }
+pub const HEX:       controls.Box = { x = 950.0, y = 298.0, w = 120.0, h = 30.0 }
+pub const RGB:       controls.Box = { x = 1094.0, y = 298.0, w = 76.0, h = 30.0 }
+pub const HSV:       controls.Box = { x = 1172.0, y = 298.0, w = 76.0, h = 30.0 }
+-- The hex value or a dial's number is refused. Only one of the two is open at a time.
+pub const WHY_VALUE: controls.Box = { x = 890.0, y = 334.0, w = 360.0, h = 8.0 }
+
+pub const DIALS:   usize = 4
+pub const DIALS_Y: f32 = 402.0 -- of their middles
+
+pub fn dial_x(i: usize) -> f32
+  934.0 + i as f32 * 90.0
+end
+
+pub const RESET:  controls.Box = { x = 890.0, y = 514.0, w = 260.0, h = 36.0 }
+pub const ADD:    controls.Box = { x = 890.0, y = 560.0, w = 113.0, h = 36.0 }
+pub const INSERT: controls.Box = { x = 1013.0, y = 560.0, w = 113.0, h = 36.0 }
+pub const DELETE: controls.Box = { x = 1136.0, y = 560.0, w = 113.0, h = 36.0 }
+
+-- Two lines.
+pub const WARNING: controls.Box = { x = 890.0, y = 614.0, w = 360.0, h = 24.0 }
+
+-- Below all of it: what the mouse and the keys do.
+pub const HINT: controls.Box = { x = 30.0, y = 676.0, w = 800.0, h = 8.0 }

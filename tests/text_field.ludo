@@ -1,0 +1,42 @@
+-- The text field by itself, with letters for a rule: no z, and no fewer than two in the end.
+-- test_tools_change.c plays this beside a copy of the tools, and has the script of the hands.
+
+use "./tools/window/controls.ludo"
+use "./tools/window/text_field.ludo"
+
+const BOX:    controls.Box = { x = 100.0, y = 100.0, w = 200.0, h = 30.0 }
+const BUTTON: controls.Box = { x = 100.0, y = 200.0, w = 200.0, h = 30.0 }
+const UNDER:  controls.Box = { x = 90.0, y = 90.0, w = 220.0, h = 50.0 }
+
+persist window: !controls.Window = {}
+persist field:  !text_field.TextField = {}
+
+fn has_z(text: []u8) -> bool
+  for byte in text do
+    return true if byte == 0x7a
+  end
+  false
+end
+
+frame(screen: !Target, scratch: !Scratch)
+  controls.hear(window!)
+  if field.is_open then
+    text_field.hear(field!, window!, BOX)
+    while text_field.take_letter(field!) do
+      text_field.refuse(field!, "no z") if has_z(field.text.view())
+    end
+    if field.is_entered and field.text.len < 2 then
+      text_field.complain(field!, "too short")
+    elseif field.is_entered then
+      $.print(field.text.view())
+      text_field.close(field!)
+    end
+  elseif controls.is_pressed(window, BOX) then
+    text_field.open(field!, "blå", controls.LARGE)
+  end
+  $.print("button") if controls.is_pressed(window, BUTTON)
+  $.print("under") if controls.is_pressed(window, UNDER)
+  $.print("a shortcut") if $.input.key_pressed($.input.Key.a) and not window.is_typing
+  text_field.draw(field, screen!, BOX)
+  controls.write(screen!, field.why.view(), 100.0, 140.0, controls.SMALL, $.rgb8(255, 0, 0))
+end

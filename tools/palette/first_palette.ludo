@@ -1,0 +1,133 @@
+-- The first palette of a game that has no palette.ludo: the colours of its PNGs, or Pico-8's. It is shown
+-- as any other, and the first change or the button here makes the file.
+
+use "../art.ludo"
+use "../art_colours.ludo"
+use "../editors.ludo"
+use "../window/controls.ludo"
+use "../window/theme.ludo"
+use "./off_palette.ludo"
+use "./palette.ludo"
+use "./palette_document.ludo"
+use "./palette_editor.ludo"
+use "./palette_layout.ludo"
+
+type Usual = struct
+  name:   string
+  colour: u32
+end
+
+-- Pico-8's sixteen, with the names that nekomata gives them, in ludo's spelling of grey.
+const PICO_8: [16]Usual = {
+  { name = "black",       colour = 0x000000 },
+  { name = "dark_blue",   colour = 0x1d2b53 },
+  { name = "dark_purple", colour = 0x7e2553 },
+  { name = "dark_green",  colour = 0x008751 },
+  { name = "brown",       colour = 0xab5236 },
+  { name = "dark_grey",   colour = 0x5f574f },
+  { name = "light_grey",  colour = 0xc2c3c7 },
+  { name = "white",       colour = 0xfff1e8 },
+  { name = "red",         colour = 0xff004d },
+  { name = "orange",      colour = 0xffa300 },
+  { name = "yellow",      colour = 0xffec27 },
+  { name = "green",       colour = 0x00e436 },
+  { name = "blue",        colour = 0x29adff },
+  { name = "indigo",      colour = 0x83769c },
+  { name = "pink",        colour = 0xff77a8 },
+  { name = "peach",       colour = 0xffccaa },
+}
+
+-- ---------------------------------------------------------------------------
+-- Making it
+-- ---------------------------------------------------------------------------
+
+-- The name that a colour of the art gets as palette slot `number`, the first of which is 1: Pico-8's for it, or
+-- that number. The palette may have this name already.
+pub fn name_for(colour: u32, number: usize) -> TextBuf[palette.LONGEST_NAME]
+  for usual in PICO_8 do
+    if usual.colour == colour then
+      name: !TextBuf[palette.LONGEST_NAME] = {}
+      name!.append(usual.name)
+      return name
+    end
+  end
+  palette.numbered_name(number)
+end
+
+fn make(found: art_colours.Found) -> palette.Palette
+  p: !palette.Palette = {}
+  while p.count < found.count and p.count < palette.MOST_SLOTS do
+    colour := found.colours[p.count]
+    p!.slots[p.count] = { name = name_for(colour, p.count + 1), painted = colour, colour = colour }
+    p!.count += 1
+  end
+  return p if p.count > 0
+  for usual in PICO_8 do
+    p!.slots[p.count].name.append(usual.name)
+    p!.slots[p.count].colour = usual.colour
+    p!.count += 1
+  end
+  p
+end
+
+-- Once in each frame, before the tab's input. While there is no file, the palette follows the colours of the
+-- art. What the author has begun, or could not save, stays.
+pub fn follow(open: !editors.Editors, found: art_colours.Found)
+  return if open.palette.offered == found.number or found.number == 0
+  return if not palette_editor.is_missing(open.palette) or palette_editor.has_unfinished(open.palette)
+  palette_editor.offer(open!.palette, make(found), found.number)
+end
+
+-- ---------------------------------------------------------------------------
+-- The tab's calls
+-- ---------------------------------------------------------------------------
+
+fn is_offered(e: palette_editor.PaletteEditor) -> bool
+  palette_editor.is_missing(e) and not palette_editor.is_empty(e)
+end
+
+pub fn hear(open: !editors.Editors, w: controls.Window)
+  return if not controls.is_clicked(w, palette_layout.MAKE) or not is_offered(open.palette)
+  palette_document.save_as_it_is(open!.palette.document)
+end
+
+-- While there is no file.
+pub fn draw(open: editors.Editors, w: controls.Window, screen: !Target)
+  room: ![80]u8 = { [_] = 0 }
+  if not is_offered(open.palette) then
+    say(screen!, "Looking for the colours of its PNGs ...")
+    return
+  end
+  controls.draw_button(screen!, w, palette_layout.MAKE, "Make the file", {})
+  -- In the 70 letters that fit beside the button.
+  if open.preview.has_more then
+    say_of_the_first(screen!, open.off_palette)
+  elseif open.off_palette.total == 0 then
+    say(screen!, "No PNG gives a colour: these are Pico-8's sixteen, for code only.")
+  elseif open.off_palette.is_rough then
+    say(screen!, format(room!, "Its PNGs have over {} colours: these are the {} used most.", open.off_palette.total,
+                        palette.MOST_SLOTS))
+  elseif open.off_palette.total > palette.MOST_SLOTS then
+    say(screen!, format(room!, "Its PNGs have {} colours: these are the {} used most.", open.off_palette.total,
+                        palette.MOST_SLOTS))
+  else
+    say(screen!, "These are the colours of its PNGs. The first change makes the file.")
+  end
+end
+
+-- The same, where there are more PNGs than are read.
+fn say_of_the_first(screen: !Target, listed: off_palette.OffPalette)
+  room: ![80]u8 = { [_] = 0 }
+  if listed.total == 0 then
+    say(screen!, format(room!, "Its first {} PNGs give no colour: these are Pico-8's sixteen.", art.MOST))
+  elseif listed.total > palette.MOST_SLOTS then
+    say(screen!, format(room!, "Its first {} PNGs have more colours: these are the {} used most.", art.MOST,
+                        palette.MOST_SLOTS))
+  else
+    say(screen!, format(room!, "These are the colours of its first {} PNGs. A change makes the file.", art.MOST))
+  end
+end
+
+fn say(screen: !Target, text: []u8)
+  controls.write_in(screen!, text, palette_layout.FROM, controls.SMALL, theme.text_dim())
+end

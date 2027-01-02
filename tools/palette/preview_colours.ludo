@@ -1,0 +1,119 @@
+-- The preview's picture with the palette, and the marks over pixels that are off it.
+
+use "../editors.ludo"
+use "../window/theme.ludo"
+use "./palette.ludo"
+use "./preview.ludo"
+
+const RGB: u32 = 0xffffff
+
+-- Once in each frame, after everything that can change the palette or the cell. It goes through the
+-- pixels only after such a change.
+pub fn recolour(open: !editors.Editors)
+  return if open.preview.sprite == 0
+  return if not open.preview.is_stale and is_known(open.preview.known, open.palette.document.palette)
+  learn(open!.preview.known, open.palette.document.palette)
+  open!.preview.is_stale = false
+  paint(open!.preview)
+end
+
+fn is_known(known: preview.Known, now: palette.Palette) -> bool
+  return false if known.count != now.count
+  for i in 0..<now.count do
+    return false if known.colours[i] != now.slots[i].colour
+    return false if known.painted[i] != palette.painted_or_none(now.slots[i])
+  end
+  true
+end
+
+fn learn(known: !preview.Known, now: palette.Palette)
+  known!.count = now.count
+  for i in 0..<now.count do
+    known!.colours[i] = now.slots[i].colour
+    known!.painted[i] = palette.painted_or_none(now.slots[i])
+  end
+end
+
+-- The palette slot that a pixel belongs to: the first that has its colour as the painted one.
+fn slot_of(known: preview.Known, pixel: u32) -> ?usize
+  return none if pixel & preview.ALPHA == 0
+  for i in 0..<known.count do
+    return i if known.painted[i] == pixel & RGB
+  end
+  return none
+end
+
+fn paint(p: !preview.Preview)
+  size := preview.SIZES[p.size]
+  from := preview.cell(p).read_pixels()
+  paint_ground(p!.ground, size)
+  side := size as f32
+  p!.after.resize_image($.vec2(side, side)) if p.after.image_size().x != side
+  after: ![]u32 = p!.after.get_pixels()
+  seen: !Seen = {}
+  for i in 0..<from.len do
+    after![i] = from[i]
+    if slot := slot_again(seen!, p.known, from[i]) then
+      after![i] = from[i] & preview.ALPHA | p.known.colours[slot]
+    end
+  end
+  zoom := preview.zoom(p)
+  across := size * zoom
+  marks_side := across as f32
+  p!.marks.resize_image($.vec2(marks_side, marks_side)) if p.marks.image_size().x != marks_side
+  marks: ![]u32 = p!.marks.get_pixels()
+  for i in 0..<marks.len do
+    marks![i] = 0
+  end
+  return if p.known.count == 0 -- without a palette nothing is off it
+  for i in 0..<from.len do
+    continue if from[i] & preview.ALPHA == 0
+    if _slot := slot_again(seen!, p.known, from[i]) then
+      continue
+    end
+    mark(marks!, i % size, i / size, zoom, across)
+  end
+end
+
+-- Neighbours are mostly of one colour, which is then looked up once.
+type Seen = struct
+  pixel: u32 = 0
+  slot:  ?usize = none
+end
+
+fn slot_again(seen: !Seen, known: preview.Known, pixel: u32) -> ?usize
+  if pixel != seen.pixel then
+    seen!.pixel = pixel
+    seen!.slot = slot_of(known, pixel)
+  end
+  seen.slot
+end
+
+fn paint_ground(ground: !$.graphics.Image, size: usize)
+  return if ground.image_size().x == size as f32
+  ground!.resize_image($.vec2(size as f32, size as f32))
+  pixels: ![]u32 = ground!.get_pixels()
+  for i in 0..<pixels.len do
+    pixels![i] = pixel_of(theme.surface())
+    pixels![i] = pixel_of(theme.surface_high()) if (i % size + i / size) % 2 == 1
+  end
+end
+
+fn pixel_of(colour: $.Color) -> u32
+  preview.ALPHA | colour.r as u32 << 16 | colour.g as u32 << 8 | colour.b as u32
+end
+
+-- A cross over a pixel, or all of it where a cross would have no room.
+fn mark(marks: ![]u32, x: usize, y: usize, zoom: usize, across: usize)
+  reach := zoom / 8 -- to each side of its two strokes
+  colour := pixel_of(theme.danger())
+  for down in 0..<zoom do
+    for right in 0..<zoom do
+      slash := right + down + 1
+      is_on := zoom < 3
+      is_on = true if right <= down + reach and down <= right + reach
+      is_on = true if slash <= zoom + reach and zoom <= slash + reach
+      marks![(y * zoom + down) * across + x * zoom + right] = colour if is_on
+    end
+  end
+end
