@@ -1,0 +1,244 @@
+-- A line of text that can be typed into. It knows nothing of what the text stands for: the tab that
+-- has it says what is refused, letter by letter, and what becomes of the text in the end. The tab's
+-- input for a field that is open:
+--
+--     text_field.hear(field!, w!, BOX)
+--     while text_field.take_letter(field!) do
+--       if reason := why_not(field.text.view()) then text_field.refuse(field!, reason) end
+--     end
+--     if field.is_entered then ... text_field.close(field!) end
+--
+-- While it is open, the keys and the mouse over its box are its own (controls.Window). Escape closes
+-- it, and so does a press elsewhere, which then does what it does there.
+
+use "./controls.ludo"
+use "./keys.ludo"
+use "./theme.ludo"
+
+pub const LONGEST_TEXT: usize = 64
+pub const LONGEST_REASON: usize = 96
+
+const BLINK: u32 = 30 -- frames that the caret is shown, and as many that it is not
+
+pub type TextField = struct
+  is_open:     bool = false
+  is_entered:  bool = false -- in this frame, by Enter. It stays open until it is closed.
+  text:        TextBuf[LONGEST_TEXT] = {}
+  why:         TextBuf[LONGEST_REASON] = {} -- the last thing was refused, until the next
+  size:        f32 = controls.LARGE -- of its letters
+  caret:       usize = 0 -- in bytes, and never inside a letter
+  is_selected: bool = false -- all of the text, so that typing replaces it
+  before:      TextBuf[LONGEST_TEXT] = {} -- the last letter
+  caret_before:    usize = 0
+  selected_before: bool = false
+  taken:       usize = 0 -- of what was typed in this frame, in bytes
+  repeat:      keys.Repeat = {}
+  frames:      u32 = 0 -- since the caret last moved
+end
+
+-- ---------------------------------------------------------------------------
+-- Input
+-- ---------------------------------------------------------------------------
+
+-- With a text that is all selected. Its keys are heard from the next frame on.
+pub fn open(f: !TextField, text: []u8, size: f32)
+  f! = {}
+  f!.is_open = true
+  f!.text.append(text)
+  f!.size = size
+  f!.caret = f.text.len
+  f!.is_selected = text.len > 0
+end
+
+pub fn close(f: !TextField)
+  f!.is_open = false
+  f!.is_entered = false
+  f!.why.clear()
+end
+
+-- Once in each frame. It does nothing while the field is closed.
+pub fn hear(f: !TextField, w: !controls.Window, b: controls.Box)
+  f!.is_entered = false
+  f!.taken = 0
+  return if not f.is_open
+  w!.is_typing = true
+  is_over := controls.is_under_pointer(w, b)
+  if $.input.key_pressed($.input.Key.escape) or w.pressed and not is_over then
+    close(f!)
+    return
+  end
+  w!.is_taken = true if is_over
+  f!.frames += 1
+  if w.pressed then
+    go_to(f!, caret_at(f, b, w.pointer.x))
+  end
+  hear_keys(f!)
+  f!.is_entered = $.input.key_pressed($.input.Key.enter) or $.input.key_pressed($.input.Key.keypad_enter)
+end
+
+fn hear_keys(f: !TextField)
+  text := f.text
+  if keys.is_struck(f!.repeat, $.input.Key.left) then
+    go_to(f!, before(text.view(), f.caret))
+  end
+  if keys.is_struck(f!.repeat, $.input.Key.right) then
+    go_to(f!, after(text.view(), f.caret))
+  end
+  go_to(f!, 0) if $.input.key_pressed($.input.Key.home)
+  go_to(f!, text.len) if $.input.key_pressed($.input.Key.end_key)
+  if keys.is_struck(f!.repeat, $.input.Key.backspace) then
+    remove(f!, before(text.view(), f.caret), f.caret)
+  end
+  if keys.is_struck(f!.repeat, $.input.Key.delete) then
+    remove(f!, f.caret, after(f.text.view(), f.caret))
+  end
+end
+
+fn go_to(f: !TextField, caret: usize)
+  f!.caret = caret
+  f!.is_selected = false
+  f!.frames = 0
+end
+
+-- Puts the next letter of what was typed in this frame into the text, and is false when there is no
+-- more.
+pub fn take_letter(f: !TextField) -> bool
+  return false if not f.is_open or is_command()
+  typed := $.input.text()
+  return false if f.taken >= typed.len
+  next := after(typed, f.taken)
+  f!.before = f.text
+  f!.caret_before = f.caret
+  f!.selected_before = f.is_selected
+  remove(f!, f.caret, f.caret)
+  if f.text.len + next - f.taken <= LONGEST_TEXT then
+    text := f.text
+    f!.text.clear()
+    f!.text.append(text.view()[0..<f.caret])
+    f!.text.append(typed[f.taken..<next])
+    f!.text.append(text.view()[f.caret..<text.len])
+    f!.caret += next - f.taken
+  end
+  f!.taken = next
+  true
+end
+
+-- Control and a letter is a shortcut. With the right Alt it is a letter, on a keyboard that needs both.
+fn is_command() -> bool
+  keys.is_control_down() and not $.input.key_down($.input.Key.right_alt)
+end
+
+-- Takes the last letter out again.
+pub fn refuse(f: !TextField, reason: []u8)
+  f!.text = f.before
+  f!.caret = f.caret_before
+  f!.is_selected = f.selected_before
+  complain(f!, reason)
+end
+
+-- Says what is wrong with the text, and leaves it.
+pub fn complain(f: !TextField, reason: []u8)
+  f!.why.clear()
+  f!.why.append(reason)
+end
+
+-- From `from` up to `to`, or all of it where that is selected.
+fn remove(f: !TextField, from: usize, to: usize)
+  text := f.text
+  f!.why.clear()
+  f!.text.clear()
+  if f.is_selected then
+    go_to(f!, 0)
+  else
+    f!.text.append(text.view()[0..<from])
+    f!.text.append(text.view()[to..<text.len])
+    go_to(f!, from)
+  end
+end
+
+-- ---------------------------------------------------------------------------
+-- Letters
+-- ---------------------------------------------------------------------------
+
+-- Where the letter before this place begins.
+fn before(text: []u8, at: usize) -> usize
+  place := at
+  while place > 0 do
+    place -= 1
+    return place if controls.begins_letter(text[place])
+  end
+  0
+end
+
+-- Where the letter at this place ends.
+fn after(text: []u8, at: usize) -> usize
+  place := at
+  while place < text.len do
+    place += 1
+    return place if place == text.len or controls.begins_letter(text[place])
+  end
+  text.len
+end
+
+fn room_in(b: controls.Box, size: f32) -> f32
+  b.w - inset(size) * 2.0
+end
+
+-- Where the part of the text begins that is shown: a text that is too long for the box goes left
+-- until the caret is in it.
+fn first_shown(f: TextField, b: controls.Box) -> usize
+  first: usize = 0
+  while controls.width(f.text.view()[first..<f.caret], f.size) > room_in(b, f.size) do
+    first = after(f.text.view(), first)
+  end
+  first
+end
+
+-- The place between two letters that is nearest to `x` on the canvas.
+fn caret_at(f: TextField, b: controls.Box, x: f32) -> usize
+  place := first_shown(f, b)
+  left: f32 = b.x + inset(f.size) + f.size / 2.0
+  while x >= left and place < f.text.len do
+    place = after(f.text.view(), place)
+    left += f.size
+  end
+  place
+end
+
+-- ---------------------------------------------------------------------------
+-- Drawing
+-- ---------------------------------------------------------------------------
+
+-- From the box's left to the text.
+pub fn inset(size: f32) -> f32
+  4.0 + size / 4.0
+end
+
+-- The field while it is open. Closed, it is the tab's own text, with `draw_closed` around it.
+pub fn draw(f: TextField, screen: !Target, b: controls.Box)
+  return if not f.is_open
+  x := b.x + inset(f.size)
+  y := b.y + (b.h - f.size) / 2.0
+  first := first_shown(f, b)
+  text  := controls.fitting(f.text.view()[first..<f.text.len], room_in(b, f.size), f.size)
+  controls.fill(screen!, b, theme.back())
+  controls.outline(screen!, b, 1.0, theme.accent())
+  colour: $.Color = theme.text()
+  if f.is_selected then
+    controls.fill(screen!, { x = x, y = y - 2.0, w = controls.width(text, f.size), h = f.size + 4.0 }, theme.accent())
+    colour = theme.on_accent()
+  end
+  controls.write(screen!, text, x, y, f.size, colour)
+  if not f.is_selected and f.frames / BLINK % 2 == 0 then
+    left := x + controls.width(text[0..<f.caret - first], f.size)
+    controls.fill(screen!, { x = left - 1.0, y = y - 2.0, w = 2.0, h = f.size + 4.0 }, theme.accent())
+  end
+end
+
+-- What shows that there is a field to open.
+pub fn draw_closed(screen: !Target, w: controls.Window, b: controls.Box)
+  edge: $.Color = theme.border()
+  edge = theme.accent() if controls.is_hovered(w, b)
+  controls.fill(screen!, b, theme.surface())
+  controls.outline(screen!, b, 1.0, edge)
+end

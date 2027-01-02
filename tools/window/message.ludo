@@ -1,0 +1,55 @@
+-- A passing message, at the window's bottom right: something was refused, or happened by itself.
+-- There is one for all tabs, and a new one takes the place of the one before.
+
+use "./controls.ludo"
+use "./theme.ludo"
+
+const LONGEST: usize = 144
+const FRAMES:  u32 = 240 -- four seconds, for a line of small letters or two
+
+pub const PLACE: controls.Box = { x = 840.0, y = 644.0, w = 410.0, h = 50.0 } -- of three lines at most
+const INSET:  f32 = 10.0
+const LINE_H: f32 = 12.0
+
+pub type Message = struct
+  text:   TextBuf[LONGEST] = {}
+  frames: u32 = 0 -- it is still shown for so many
+end
+
+pub fn say(m: !Message, text: []u8)
+  m!.text.clear()
+  m!.text.append(text)
+  m!.frames = FRAMES
+end
+
+-- Once in each frame, before anything can say something.
+pub fn pass(m: !Message)
+  m!.frames -= 1 if m.frames > 0
+end
+
+pub fn draw(m: Message, screen: !Target)
+  return if m.frames == 0
+  controls.fill(screen!, PLACE, theme.surface_high())
+  controls.outline(screen!, PLACE, 1.0, theme.accent())
+  text := m.text.view()
+  from: usize = 0
+  y := PLACE.y + INSET
+  while from < text.len do
+    line := first_line(text[from..<text.len], PLACE.w - INSET * 2.0)
+    controls.write(screen!, line, PLACE.x + INSET, y, controls.SMALL, theme.text())
+    from += line.len
+    from += 1 if from < text.len and text[from] == 0x20
+    y += LINE_H
+  end
+end
+
+-- As many whole words as the room has place for.
+fn first_line(text: []u8, room: f32) -> []u8
+  fits := controls.fitting(text, room, controls.SMALL)
+  return fits if fits.len == text.len or text[fits.len] == 0x20
+  for i in 0..<fits.len do
+    at := fits.len - 1 - i
+    return text[0..<at] if text[at] == 0x20
+  end
+  fits
+end

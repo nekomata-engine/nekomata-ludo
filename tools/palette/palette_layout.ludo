@@ -8,6 +8,9 @@ pub const PANEL: controls.Box = { x = 20.0, y = 70.0, w = 1240.0, h = 630.0 }
 pub const INTRO: controls.Box = { x = 30.0, y = 99.0, w = 850.0, h = 16.0 }
 pub const WHY:   controls.Box = { x = 30.0, y = 119.0, w = 850.0, h = 8.0 }
 
+-- Beside it, for as long as the file has not what the tab shows.
+pub const NOT_SAVED: controls.Box = { x = 890.0, y = 99.0, w = 360.0, h = 16.0 }
+
 -- ---------------------------------------------------------------------------
 -- The swatches
 -- ---------------------------------------------------------------------------
@@ -52,8 +55,6 @@ pub const NAME:    controls.Box = { x = 890.0, y = 150.0, w = 360.0, h = 8.0 }
 pub const COLOUR:  controls.Box = { x = 890.0, y = 164.0, w = 170.0, h = 90.0 }
 pub const PAINTED: controls.Box = { x = 1080.0, y = 164.0, w = 170.0, h = 90.0 }
 pub const UNDER_A_BOX: f32 = 4.0 -- from a box to the words below it
-pub const HEX:     controls.Box = { x = 890.0, y = 298.0, w = 50.0, h = 30.0 }
-pub const HEX_VALUE: controls.Box = { x = 950.0, y = 298.0, w = 120.0, h = 30.0 }
 
 -- Two lines.
 pub const WARNING: controls.Box = { x = 890.0, y = 614.0, w = 360.0, h = 24.0 }

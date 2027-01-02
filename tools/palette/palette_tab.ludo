@@ -2,18 +2,32 @@
 
 use "../editors.ludo"
 use "../window/controls.ludo"
+use "../window/keys.ludo"
 use "../window/theme.ludo"
 use "./palette.ludo"
+use "./palette_document.ludo"
 use "./palette_editor.ludo"
+use "./palette_hex.ludo"
 use "./palette_layout.ludo"
 
 -- ---------------------------------------------------------------------------
 -- Input
 -- ---------------------------------------------------------------------------
 
-pub fn hear(open: !editors.Editors, w: controls.Window)
-  if i := slot_under(open.palette.palette.count, w) then
-    open!.palette.selected = i if w.pressed
+-- First what can have the keys or the mouse for itself, then the rest.
+pub fn hear(open: !editors.Editors, w: !controls.Window)
+  palette_hex.hear(open!, w!)
+  hear_shortcuts(open!) if not w.is_typing
+  if i := slot_under(open.palette.document.palette.count, w) then
+    open!.palette.document.selected = i if w.pressed
+  end
+end
+
+fn hear_shortcuts(open: !editors.Editors)
+  if keys.is_control_down() and $.input.key_pressed($.input.Key.z) then
+    if palette_editor.may_change(open.palette, open!.message) then
+      palette_document.undo(open!.palette.document)
+    end
   end
 end
 
@@ -30,12 +44,14 @@ end
 -- ---------------------------------------------------------------------------
 
 pub fn draw(open: editors.Editors, w: controls.Window, screen: !Target)
-  e := open.palette
   controls.draw_panel(screen!, palette_layout.PANEL, "Palette editor")
-  draw_intro(screen!, e)
-  draw_swatches(screen!, w, e)
-  draw_selected(screen!, e.palette.slots[e.selected], e) if not palette_editor.is_empty(e)
-  draw_warning(screen!) if not e.has_library
+  draw_intro(screen!, open.palette)
+  draw_swatches(screen!, w, open.palette)
+  if not palette_editor.is_empty(open.palette) then
+    draw_selected(screen!, palette_editor.selected_slot(open.palette), open.palette)
+    palette_hex.draw(open.palette, w, screen!)
+  end
+  draw_warning(screen!) if not open.palette.has_library
 end
 
 fn write_at(screen: !Target, b: controls.Box, text: []u8, size: f32, colour: $.Color)
@@ -44,6 +60,7 @@ end
 
 fn draw_intro(screen: !Target, e: palette_editor.PaletteEditor)
   room: ![80]u8 = { [_] = 0 }
+  write_at(screen!, palette_layout.NOT_SAVED, "not saved", controls.LARGE, theme.danger()) if e.not_saved
   match e.state do
     unread then return end
     missing then
@@ -55,20 +72,20 @@ fn draw_intro(screen: !Target, e: palette_editor.PaletteEditor)
     end
     ready then
       slots: string = "slots"
-      slots = "slot" if e.palette.count == 1
-      text := format(room!, "{} {} in palette.ludo", e.palette.count, slots)
+      slots = "slot" if e.document.palette.count == 1
+      text := format(room!, "{} {} in palette.ludo", e.document.palette.count, slots)
       write_at(screen!, palette_layout.INTRO, text, controls.LARGE, theme.text_dim())
     end
   end
 end
 
 fn draw_swatches(screen: !Target, w: controls.Window, e: palette_editor.PaletteEditor)
-  slots := e.palette.count
+  slots := e.document.palette.count
   for i in 0..<slots do
-    slot := e.palette.slots[i]
+    slot := e.document.palette.slots[i]
     controls.draw_swatch(screen!, w, palette_layout.cell(slots, i), slot.name.view(), {
       colour = palette.colour_of(slot.colour), band = painted_of(slot),
-      is_selected = i == e.selected, has_name = palette_layout.has_names(slots),
+      is_selected = i == e.document.selected, has_name = palette_layout.has_names(slots),
     })
   end
 end
@@ -83,7 +100,7 @@ end
 -- The column beside the swatches.
 fn draw_selected(screen: !Target, slot: palette.Slot, e: palette_editor.PaletteEditor)
   room: ![40]u8 = { [_] = 0 }
-  number := format(room!, "slot {} of {}", e.selected + 1, e.palette.count)
+  number := format(room!, "slot {} of {}", e.document.selected + 1, e.document.palette.count)
   write_at(screen!, palette_layout.NUMBER, number, controls.LARGE, theme.text())
   write_at(screen!, palette_layout.NAME, slot.name.view(), controls.SMALL, theme.text())
   draw_colour(screen!, palette_layout.COLOUR, palette.colour_of(slot.colour), "colour")
@@ -92,11 +109,6 @@ fn draw_selected(screen: !Target, slot: palette.Slot, e: palette_editor.PaletteE
   else
     draw_colour(screen!, palette_layout.PAINTED, none, "not painted")
   end
-  digits: ![6]u8 = { [_] = 0 }
-  palette.put_hex(digits!, slot.colour)
-  controls.write(screen!, "hex", palette_layout.HEX.x, palette_layout.HEX.y + 7.0, controls.LARGE, theme.text())
-  controls.write(screen!, digits, palette_layout.HEX_VALUE.x + 8.0, palette_layout.HEX_VALUE.y + 7.0,
-                 controls.LARGE, theme.text())
 end
 
 fn draw_colour(screen: !Target, b: controls.Box, colour: ?$.Color, caption: []u8)

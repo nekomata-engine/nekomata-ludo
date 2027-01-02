@@ -2,7 +2,11 @@
 --
 -- A command is a function here that changes the palette as `set_colour` does: between `begin_change`
 -- and `finish_change`. What is between the two is one step of undo, so a drag begins one itself, gives
--- as many commands as it likes, and finishes it when it ends.
+-- as many commands as it likes in as many frames, and finishes it when it ends.
+--
+-- The steps are in a value of their own. They are large, and ludo's interpreter copies all of a
+-- `persist` in each frame that marks it, as input marks what is open. So the document only notes what
+-- the history is to do, and `keep` does it once, after the input of a frame that needs it.
 
 use "./palette.ludo"
 
@@ -19,25 +23,34 @@ pub type Document = struct
   can_change:  bool = false
   is_changing: bool = false
   is_unsaved:  bool = false -- a change was finished, and nobody has tried to write it yet
-  before:      Step = {} -- of the change that is under way
-  steps:       [MOST_STEPS]Step = { [_] = {} } -- what each finished change began with, in a ring
-  next:        usize = 0 -- the place of the next one
-  count:       usize = 0
+  before:      Step = {} -- of the change that is under way, or was finished in this frame
+  is_new:      bool = true -- these are for `keep`
+  is_finished: bool = false
+  is_undoing:  bool = false
+end
+
+-- What each finished change began with, in a ring.
+pub type History = struct
+  steps: [MOST_STEPS]Step = { [_] = {} }
+  next:  usize = 0 -- the place of the next one
+  count: usize = 0
 end
 
 -- Another palette, with no history.
 pub fn open(d: !Document, p: palette.Palette, can_change: bool)
+  d! = {}
   d!.palette = p
-  d!.selected = 0
   d!.can_change = can_change
-  d!.is_changing = false
-  d!.is_unsaved = false
-  d!.count = 0
 end
 
--- False where one is under way already, or where the palette cannot be changed.
+-- ---------------------------------------------------------------------------
+-- Changes
+-- ---------------------------------------------------------------------------
+
+-- False where one is under way already, where one was finished in this frame, and where the palette
+-- cannot be changed.
 pub fn begin_change(d: !Document) -> bool
-  return false if d.is_changing or not d.can_change
+  return false if d.is_changing or d.is_finished or not d.can_change
   d!.before.palette = d.palette
   d!.before.selected = d.selected
   d!.is_changing = true
@@ -45,15 +58,12 @@ pub fn begin_change(d: !Document) -> bool
 end
 
 -- Makes a step of it. One that left the palette as it was is none, and is not to be saved.
-pub fn finish_change(d: !Document) -> bool
-  return false if not d.is_changing
+pub fn finish_change(d: !Document)
+  return if not d.is_changing
   d!.is_changing = false
-  return false if palette.is_same_palette(d.before.palette, d.palette)
-  d!.steps[d.next] = d.before
-  d!.next = (d.next + 1) % MOST_STEPS
-  d!.count += 1 if d.count < MOST_STEPS
+  return if palette.is_same_palette(d.before.palette, d.palette)
+  d!.is_finished = true
   d!.is_unsaved = true
-  true
 end
 
 -- As if it had not begun.
@@ -64,30 +74,46 @@ pub fn drop_change(d: !Document)
   d!.selected = d.before.selected
 end
 
--- Takes back the change that is under way, or else the last step. The slot that was selected then is
--- so again, which shows what was taken back. False where there is nothing.
-pub fn undo(d: !Document) -> bool
+-- Takes back the change that is under way, or else the last step, if there is one. The slot that was
+-- selected then is so again, which shows what was taken back.
+pub fn undo(d: !Document)
   if d.is_changing then
     drop_change(d!)
-    return true
+  else
+    d!.is_undoing = true
   end
-  return false if d.count == 0
-  d!.count -= 1
-  d!.next = (d.next + MOST_STEPS - 1) % MOST_STEPS
-  d!.palette = d.steps[d.next].palette
-  d!.selected = d.steps[d.next].selected
-  d!.is_unsaved = true
-  true
+end
+
+pub fn needs_history(d: Document) -> bool
+  d.is_new or d.is_finished or d.is_undoing
+end
+
+pub fn keep(d: !Document, h: !History)
+  h!.count = 0 if d.is_new
+  if d.is_finished then
+    h!.steps[h.next] = d.before
+    h!.next = (h.next + 1) % MOST_STEPS
+    h!.count += 1 if h.count < MOST_STEPS
+  end
+  if d.is_undoing and h.count > 0 then
+    h!.count -= 1
+    h!.next = (h.next + MOST_STEPS - 1) % MOST_STEPS
+    d!.palette = h.steps[h.next].palette
+    d!.selected = h.steps[h.next].selected
+    d!.is_unsaved = true
+  end
+  d!.is_new = false
+  d!.is_finished = false
+  d!.is_undoing = false
 end
 
 -- ---------------------------------------------------------------------------
--- Commands. Each is false where it changed nothing.
+-- Commands
 -- ---------------------------------------------------------------------------
 
-pub fn set_colour(d: !Document, slot: usize, colour: u32) -> bool
-  return false if not d.can_change or d.palette.slots[slot].colour == colour
+pub fn set_colour(d: !Document, slot: usize, colour: u32)
   is_alone := begin_change(d!)
+  return if not d.is_changing
   d!.palette.slots[slot].colour = colour
-  _ = finish_change(d!) if is_alone
-  true
+  finish_change(d!) if is_alone
 end

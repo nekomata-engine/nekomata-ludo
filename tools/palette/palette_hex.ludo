@@ -1,0 +1,80 @@
+-- The selected slot's colour as six digits, which can be typed.
+
+use "../editors.ludo"
+use "../window/controls.ludo"
+use "../window/text_field.ludo"
+use "../window/theme.ludo"
+use "./palette.ludo"
+use "./palette_document.ludo"
+use "./palette_editor.ludo"
+
+const LABEL: controls.Box = { x = 890.0, y = 305.0, w = 50.0, h = 16.0 }
+const FIELD: controls.Box = { x = 950.0, y = 298.0, w = 120.0, h = 30.0 }
+const WHY:   controls.Box = { x = 890.0, y = 334.0, w = 360.0, h = 8.0 }
+
+-- Why a colour cannot begin with this, or nothing. Other programs write a # before one.
+fn why_no_hex(text: []u8) -> ?string
+  digits := digits_of(text)
+  for byte in digits do
+    return "a colour has only digits 0 to 9 and a to f" if palette.digit_of(byte) > 15
+  end
+  return "a colour has six digits at most" if digits.len > 6
+  return none
+end
+
+fn digits_of(text: []u8) -> []u8
+  return text[1..<text.len] if text.len > 0 and text[0] == 0x23
+  text
+end
+
+-- Of six digits.
+fn colour_of(digits: []u8) -> u32
+  colour: u32 = 0
+  for byte in digits do
+    colour = colour * 16 + palette.digit_of(byte) as u32
+  end
+  colour
+end
+
+pub fn hear(open: !editors.Editors, w: !controls.Window)
+  return if palette_editor.is_empty(open.palette)
+  if not open.palette.hex.is_open then
+    if controls.is_pressed(w, FIELD) and palette_editor.may_change(open.palette, open!.message) then
+      digits: ![6]u8 = { [_] = 0 }
+      palette.put_hex(digits!, palette_editor.selected_slot(open.palette).colour)
+      text_field.open(open!.palette.hex, digits, controls.LARGE)
+    end
+    return
+  end
+  text_field.hear(open!.palette.hex, w!, FIELD)
+  while text_field.take_letter(open!.palette.hex) do
+    if reason := why_no_hex(open.palette.hex.text.view()) then
+      text_field.refuse(open!.palette.hex, reason)
+    end
+  end
+  enter(open!.palette) if open.palette.hex.is_entered
+end
+
+fn enter(e: !palette_editor.PaletteEditor)
+  if digits_of(e.hex.text.view()).len < 6 then
+    text_field.complain(e!.hex, "a colour has six digits, such as f0a050")
+    return
+  end
+  colour := colour_of(digits_of(e.hex.text.view()))
+  palette_document.set_colour(e!.document, e.document.selected, colour)
+  text_field.close(e!.hex)
+end
+
+pub fn draw(e: palette_editor.PaletteEditor, w: controls.Window, screen: !Target)
+  controls.write(screen!, "hex", LABEL.x, LABEL.y, controls.LARGE, theme.text())
+  if e.hex.is_open then
+    text_field.draw(e.hex, screen!, FIELD)
+    controls.write(screen!, controls.fitting(e.hex.why.view(), WHY.w, controls.SMALL), WHY.x, WHY.y,
+                   controls.SMALL, theme.danger())
+    return
+  end
+  text_field.draw_closed(screen!, w, FIELD)
+  digits: ![6]u8 = { [_] = 0 }
+  palette.put_hex(digits!, palette_editor.selected_slot(e).colour)
+  controls.write(screen!, digits, FIELD.x + text_field.inset(controls.LARGE), LABEL.y, controls.LARGE, theme.text())
+end

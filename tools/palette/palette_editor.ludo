@@ -1,7 +1,10 @@
--- What the Palette tab has open: the folder's palette, whether it may be changed, and the slot that
--- is selected. Here the folder is looked at. Input and drawing are the tab's.
+-- What the Palette tab has open: the folder's palette, whether it may be changed, and whether the
+-- file has it. Here the folder is looked at and written to. Input and drawing are the tab's.
 
+use "../window/message.ludo"
+use "../window/text_field.ludo"
 use "./palette.ludo"
+use "./palette_document.ludo"
 use "./palette_file.ludo"
 
 pub const FILE: string = "palette.ludo"
@@ -16,21 +19,32 @@ end
 
 pub type PaletteEditor = struct
   state:       State = State.unread
-  palette:     palette.Palette = {} -- of a file that is read-only, what could be read
+  document:    palette_document.Document = {} -- of a file that is read-only, what could be read
   why:         TextBuf[palette_file.LONGEST_REASON] = {} -- it is read-only
+  not_saved:   bool = false -- the last write failed, so the file has not what the document has
   has_library: bool = false -- the game has nekomata, which its palette's file needs
-  selected:    usize = 0 -- a slot's index, where there is one
+  hex:         text_field.TextField = {}
 end
 
 pub fn is_empty(e: PaletteEditor) -> bool
-  e.palette.count == 0
+  e.document.palette.count == 0
+end
+
+-- There must be one.
+pub fn selected_slot(e: PaletteEditor) -> palette.Slot
+  e.document.palette.slots[e.document.selected]
+end
+
+-- To be asked before a field opens or a change begins. Says why where the answer is no.
+pub fn may_change(e: PaletteEditor, m: !message.Message) -> bool
+  return true if e.document.can_change
+  message.say(m!, "palette.ludo is read-only. Nothing can be changed here.") if e.state == State.read_only
+  false
 end
 
 pub fn look(e: !PaletteEditor, folder: $.storage.Folder)
+  e! = {}
   e!.has_library = has_library(folder)
-  e!.palette = {}
-  e!.selected = 0
-  e!.why.clear()
   bytes := $.storage.read_file(folder, FILE) rescue err then
     if err == $.storage.FileError.missing then
       e!.state = State.missing
@@ -40,8 +54,24 @@ pub fn look(e: !PaletteEditor, folder: $.storage.Folder)
     end
     return
   end
+  p: !palette.Palette = {}
+  is_ready := palette_file.read(bytes, p!, e!.why)
+  palette_document.open(e!.document, p, is_ready)
   e!.state = State.read_only
-  e!.state = State.ready if palette_file.read(bytes, e!.palette, e!.why)
+  e!.state = State.ready if is_ready
+end
+
+-- Once in each frame, after all input. Writes the file when a change was finished since the last time,
+-- an undone one too. A write that fails is not tried again by itself: the next change writes the
+-- whole palette, and so this one with it.
+pub fn save(e: !PaletteEditor, folder: $.storage.Folder)
+  return if not e.document.is_unsaved
+  e!.document.is_unsaved = false
+  file: !TextBuf[palette_file.LONGEST_FILE] = {}
+  palette_file.write(e.document.palette, file!)
+  e!.not_saved = true
+  $.storage.write_file(folder, FILE, file.view()) rescue return
+  e!.not_saved = false
 end
 
 fn has_library(folder: $.storage.Folder) -> bool

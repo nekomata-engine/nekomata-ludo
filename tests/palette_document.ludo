@@ -18,99 +18,135 @@ fn colour(d: palette_document.Document, slot: usize) -> u32
   d.palette.slots[slot].colour
 end
 
-fn each_change_is_a_step(d: !palette_document.Document)
-  make(d!, true)
-  $.assert(not palette_document.undo(d!), "nothing can be undone at first")
-  $.assert(not d.is_unsaved, "and nothing is to be saved")
-  $.assert(palette_document.set_colour(d!, 1, 20), "a colour is set")
-  $.assert(colour(d, 1) == 20 and d.is_unsaved, "and is to be saved")
-  d!.is_unsaved = false
-  d!.selected = 2
-  $.assert(palette_document.set_colour(d!, 2, 30), "another is set")
-  d!.is_unsaved = false
-  d!.selected = 0
-  $.assert(palette_document.undo(d!), "the last one is undone")
-  $.assert(colour(d, 2) == 3 and colour(d, 1) == 20, "and only that")
-  $.assert(d.is_unsaved and d.selected == 2, "which is to be saved, and is shown")
-  $.assert(palette_document.undo(d!) and colour(d, 1) == 2, "then the first")
-  $.assert(not palette_document.undo(d!), "and then there is none")
+-- What the window does at the end of a frame.
+fn end_frame(d: !palette_document.Document, h: !palette_document.History)
+  palette_document.keep(d!, h!) if palette_document.needs_history(d)
 end
 
-fn no_change_is_no_step(d: !palette_document.Document)
+-- In a frame of its own, as `undo` is too.
+fn set(d: !palette_document.Document, h: !palette_document.History, slot: usize, to: u32)
+  palette_document.set_colour(d!, slot, to)
+  end_frame(d!, h!)
+end
+
+-- Whether it is now to be saved.
+fn undo(d: !palette_document.Document, h: !palette_document.History) -> bool
+  d!.is_unsaved = false
+  palette_document.undo(d!)
+  end_frame(d!, h!)
+  d.is_unsaved
+end
+
+fn each_change_is_a_step(d: !palette_document.Document, h: !palette_document.History)
   make(d!, true)
-  $.assert(not palette_document.set_colour(d!, 1, 2), "it has that colour already")
-  $.assert(not d.is_unsaved and not palette_document.undo(d!), "so there is no step")
+  end_frame(d!, h!)
+  $.assert(not d.is_unsaved and not undo(d!, h!), "at first there is nothing to save or to undo")
+  set(d!, h!, 1, 20)
+  $.assert(colour(d, 1) == 20 and d.is_unsaved, "a colour is set, and is to be saved")
+  d!.selected = 2
+  set(d!, h!, 2, 30)
+  d!.selected = 0
+  $.assert(undo(d!, h!), "the last one is undone, which is to be saved")
+  $.assert(colour(d, 2) == 3 and colour(d, 1) == 20, "and only that")
+  $.assert(d.selected == 2, "and its slot is shown")
+  $.assert(undo(d!, h!) and colour(d, 1) == 2, "then the first")
+  $.assert(not undo(d!, h!) and colour(d, 1) == 2, "and then there is none")
+end
+
+fn no_change_is_no_step(d: !palette_document.Document, h: !palette_document.History)
+  make(d!, true)
+  set(d!, h!, 1, 2)
+  $.assert(not d.is_unsaved and not undo(d!, h!), "it has that colour already, so there is no step")
 end
 
 -- A drag.
-fn many_commands_are_one_step(d: !palette_document.Document)
+fn many_commands_are_one_step(d: !palette_document.Document, h: !palette_document.History)
   make(d!, true)
   $.assert(palette_document.begin_change(d!), "a change begins")
   $.assert(not palette_document.begin_change(d!), "and only one at a time")
   for i in 0 as u32..<100 do
-    _ = palette_document.set_colour(d!, 0, 100 + i)
-    _ = palette_document.set_colour(d!, 1, 200 + i)
+    set(d!, h!, 0, 100 + i)
+    set(d!, h!, 1, 200 + i)
   end
   $.assert(colour(d, 0) == 199 and not d.is_unsaved, "it shows, and is not to be saved before it ends")
-  $.assert(palette_document.finish_change(d!) and d.is_unsaved, "then it is")
-  $.assert(palette_document.undo(d!), "it is one step")
-  $.assert(colour(d, 0) == 1 and colour(d, 1) == 2, "with all that it did")
-  $.assert(not palette_document.undo(d!), "and no more than one")
+  palette_document.finish_change(d!)
+  $.assert(d.is_unsaved, "then it is")
+  end_frame(d!, h!)
+  $.assert(undo(d!, h!) and colour(d, 0) == 1 and colour(d, 1) == 2, "it is one step, with all that it did")
+  $.assert(not undo(d!, h!), "and no more than one")
 end
 
-fn a_change_can_come_to_nothing(d: !palette_document.Document)
+fn a_change_can_come_to_nothing(d: !palette_document.Document, h: !palette_document.History)
   make(d!, true)
   _ = palette_document.begin_change(d!)
-  _ = palette_document.set_colour(d!, 0, 50)
-  _ = palette_document.set_colour(d!, 0, 1)
-  $.assert(not palette_document.finish_change(d!) and not d.is_unsaved, "there and back is no step")
+  set(d!, h!, 0, 50)
+  set(d!, h!, 0, 1)
+  palette_document.finish_change(d!)
+  $.assert(not d.is_unsaved and not undo(d!, h!), "there and back is no step")
   _ = palette_document.begin_change(d!)
-  _ = palette_document.set_colour(d!, 0, 50)
+  set(d!, h!, 0, 50)
   palette_document.drop_change(d!)
-  $.assert(colour(d, 0) == 1 and not palette_document.finish_change(d!), "a dropped one is gone")
+  palette_document.finish_change(d!)
+  $.assert(colour(d, 0) == 1 and not d.is_unsaved, "a dropped one is gone")
+  set(d!, h!, 1, 20)
   _ = palette_document.begin_change(d!)
-  _ = palette_document.set_colour(d!, 0, 50)
-  $.assert(palette_document.undo(d!) and colour(d, 0) == 1, "undo drops the one that is under way")
-  $.assert(not d.is_changing and not d.is_unsaved, "which was never saved")
+  set(d!, h!, 0, 50)
+  $.assert(not undo(d!, h!) and colour(d, 0) == 1, "undo drops the one that is under way, which was never saved")
+  $.assert(not d.is_changing and colour(d, 1) == 20, "and not the step before it")
+  $.assert(undo(d!, h!) and colour(d, 1) == 2, "which comes next")
 end
 
-fn the_oldest_steps_are_forgotten(d: !palette_document.Document)
+-- No change is without a step of its own.
+fn a_second_change_in_a_frame_waits(d: !palette_document.Document, h: !palette_document.History)
+  make(d!, true)
+  end_frame(d!, h!)
+  palette_document.set_colour(d!, 0, 50)
+  palette_document.set_colour(d!, 1, 60)
+  $.assert(colour(d, 1) == 2, "it is not taken")
+  palette_document.undo(d!)
+  end_frame(d!, h!)
+  $.assert(colour(d, 0) == 1, "undo in the same frame takes back the first")
+end
+
+fn the_oldest_steps_are_forgotten(d: !palette_document.Document, h: !palette_document.History)
   make(d!, true)
   for i in 0 as u32..<70 do
-    _ = palette_document.set_colour(d!, 0, 100 + i)
+    set(d!, h!, 0, 100 + i)
   end
   steps: u32 = 0
-  while palette_document.undo(d!) do
+  while undo(d!, h!) do
     steps += 1
   end
   $.assert(steps == 64 and colour(d, 0) == 105, "the last 64 are kept")
 end
 
-fn a_read_only_palette_takes_nothing(d: !palette_document.Document)
+fn a_read_only_palette_takes_nothing(d: !palette_document.Document, h: !palette_document.History)
   make(d!, false)
-  $.assert(not palette_document.set_colour(d!, 0, 50), "no colour is set")
   $.assert(not palette_document.begin_change(d!), "no change begins")
-  _ = palette_document.set_colour(d!, 0, 50)
+  set(d!, h!, 0, 50)
   $.assert(colour(d, 0) == 1 and not d.is_unsaved, "and nothing is changed")
 end
 
-fn another_palette_has_no_history(d: !palette_document.Document)
+fn another_palette_has_no_history(d: !palette_document.Document, h: !palette_document.History)
   make(d!, true)
-  _ = palette_document.set_colour(d!, 0, 50)
+  set(d!, h!, 0, 50)
   _ = palette_document.begin_change(d!)
   d!.selected = 1
   make(d!, true)
-  $.assert(not palette_document.undo(d!) and not d.is_unsaved and d.selected == 0, "it starts afresh")
+  $.assert(not d.is_unsaved and d.selected == 0 and not d.is_changing, "it starts afresh")
+  $.assert(not undo(d!, h!) and colour(d, 0) == 1, "with nothing to undo")
 end
 
 persist document: !palette_document.Document = {}
+persist history:  !palette_document.History = {}
 
-each_change_is_a_step(document!)
-no_change_is_no_step(document!)
-many_commands_are_one_step(document!)
-a_change_can_come_to_nothing(document!)
-the_oldest_steps_are_forgotten(document!)
-a_read_only_palette_takes_nothing(document!)
-another_palette_has_no_history(document!)
+each_change_is_a_step(document!, history!)
+no_change_is_no_step(document!, history!)
+many_commands_are_one_step(document!, history!)
+a_change_can_come_to_nothing(document!, history!)
+a_second_change_in_a_frame_waits(document!, history!)
+the_oldest_steps_are_forgotten(document!, history!)
+a_read_only_palette_takes_nothing(document!, history!)
+another_palette_has_no_history(document!, history!)
 
 $.print("a palette's history is as it should be")

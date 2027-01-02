@@ -151,18 +151,11 @@ fn value_of(text: []u8) -> u64
   value: u64 = 0
   for i in at..<text.len do
     continue if text[i] == 0x5f
-    digit := digit_of(text[i])
+    digit := palette.digit_of(text[i]) as u64
     return NO_NUMBER if digit >= base or value > 0xffffffff
     value = value * base + digit
   end
   value
-end
-
-fn digit_of(byte: u8) -> u64
-  return (byte - 0x30) as u64 if palette.is_digit(byte)
-  lower := byte | 0x20
-  return (lower - 0x61) as u64 + 10 if lower >= 0x61 and lower <= 0x66
-  99
 end
 
 -- ---------------------------------------------------------------------------

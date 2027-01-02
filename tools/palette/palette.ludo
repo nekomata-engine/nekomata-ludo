@@ -96,6 +96,14 @@ end
 
 const DIGITS: string = "0123456789abcdef"
 
+-- What a digit counts, in hex too, or 99 where it is none.
+pub fn digit_of(byte: u8) -> u8
+  return byte - 0x30 if is_digit(byte)
+  lower := byte | 0x20
+  return lower - 0x61 + 10 if lower >= 0x61 and lower <= 0x66
+  99
+end
+
 -- Its six digits. ludo's `format` writes numbers in decimal only.
 pub fn put_hex(out: ![6]u8, rgb: u32)
   for i in 0..<out.len do

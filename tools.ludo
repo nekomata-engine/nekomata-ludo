@@ -6,9 +6,11 @@
 -- between two frames, and the frame.
 
 use "./tools/editors.ludo"
+use "./tools/palette/palette_document.ludo"
 use "./tools/palette/palette_editor.ludo"
 use "./tools/palette/palette_tab.ludo"
 use "./tools/window/controls.ludo"
+use "./tools/window/message.ludo"
 use "./tools/window/theme.ludo"
 
 extern folder project
@@ -17,17 +19,24 @@ $.graphics.set_canvas($.graphics.Style.crisp)
 
 const TABS: [1]string = { "Palette" }
 
-persist window: !controls.Window = {}
-persist open:   !editors.Editors = {}
+persist window:  !controls.Window = {}
+persist open:    !editors.Editors = {}
+persist history: !palette_document.History = {}
 
 frame(screen: !Target, scratch: !Scratch)
   palette_editor.look(open!.palette, project) if open.palette.state == palette_editor.State.unread
 
   controls.hear(window!)
+  message.pass(open!.message)
   open!.tab = controls.choose_tab(window, TABS, open.tab)
-  palette_tab.hear(open!, window)
+  palette_tab.hear(open!, window!)
+  if palette_document.needs_history(open.palette.document) then
+    palette_document.keep(open!.palette.document, history!)
+  end
+  palette_editor.save(open!.palette, project)
 
   controls.fill(screen!, { w = $.graphics.canvas_size.x, h = $.graphics.canvas_size.y }, theme.back())
   controls.draw_tabs(screen!, window, TABS, open.tab)
   palette_tab.draw(open, window, screen!)
+  message.draw(open.message, screen!)
 end

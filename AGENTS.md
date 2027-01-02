@@ -7,9 +7,10 @@ ludo at the same time.
   longer parts. A game copies this folder, so it uses nothing outside it.
 - `tools.ludo` and `tools/`: the tools window, a program of its own. `tools/window/` has its colours and its
   controls, and knows nothing of palettes. `tools/palette/` has the Palette tab: `palette.ludo` is a palette in
-  hand, `palette_file.ludo` reads its file, `palette_editor.ludo` is what the tab has open, `palette_layout.ludo`
-  says where things are, and `palette_tab.ludo` has the input and the drawing. `tools/editors.ludo` is the one
-  value with what every tab has open. The scripts in `tools/` are the repository's.
+  hand, `palette_document.ludo` has its commands and undo, `palette_file.ludo` reads and writes its file,
+  `palette_editor.ludo` is what the tab has open and saves it, `palette_layout.ludo` says where things are,
+  and `palette_tab.ludo` has the input and the drawing. `tools/editors.ludo` is the one value with what every
+  tab has open. The scripts in `tools/` are the repository's.
 - `tests/`: `nekomata.ludo` is the library's own test program. `test_library.c` plays it and each mistake
   that stops with a message, and `test_reload.c` saves files while a game runs. `test_tools.c` plays the
   tools with scripted hands over a folder in memory, in the words of `tools_play.h`. Each `test_tools_*.c`
@@ -26,7 +27,8 @@ ludo at the same time.
   A function gets in when a real game needs it. A call that can only be a mistake stops with a message that
   names the function, and has a row in `test_library.c`
 - **add to the tools** → a control knows nothing of what it stands for. Input changes what is open, drawing
-  changes nothing. Each feature has a file of its own where it can, and a play in `tests/`
+  changes nothing. A change to a palette is a command in `palette_document.ludo`. Each feature has a file of its own
+  where it can, as `palette_hex.ludo` has, and a play in `tests/`
 - **change the library** → raise its version line if that version has a tag. Never edit a game's copy
 - **look for a ticket** → they are in this repository; the palette editor is nekomata-engine/nekomata-ludo#2.
   Its spec, and tickets for the language, are in `ludo-lang/ludo`. Write issue numbers in full, as the

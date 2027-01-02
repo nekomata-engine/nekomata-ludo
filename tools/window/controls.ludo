@@ -30,6 +30,8 @@ pub type Window = struct
   pressed:  bool = false
   held:     bool = false
   released: bool = false
+  is_taken:  bool = false -- by one control, which hears the pointer alone in this frame
+  is_typing: bool = false -- into a text field, so that a letter is no shortcut
 end
 
 -- Once in each frame, before any control is asked.
@@ -40,15 +42,22 @@ pub fn hear(w: !Window)
   w!.held = $.input.pointer_down($.input.PointerButton.left)
   w!.released = $.input.pointer_released($.input.PointerButton.left)
   w!.began = w.pointer if w.pressed
+  w!.is_taken = false
+  w!.is_typing = false
 end
 
 fn has(b: Box, at: $.vec2) -> bool
   at.x >= b.x and at.x < b.x + b.w and at.y >= b.y and at.y < b.y + b.h
 end
 
+-- Whether or not another control has taken the pointer.
+pub fn is_under_pointer(w: Window, b: Box) -> bool
+  w.is_over and has(b, w.pointer)
+end
+
 -- The pointer is over it. While the button is down, only the control on which that began counts.
 pub fn is_hovered(w: Window, b: Box) -> bool
-  return false if not w.is_over or not has(b, w.pointer)
+  return false if w.is_taken or not is_under_pointer(w, b)
   has(b, w.began) or not w.held and not w.released
 end
 
@@ -89,7 +98,7 @@ pub fn write(screen: !Target, text: []u8, x: f32, y: f32, size: f32, colour: $.C
                       anchor = $.vec2(0.0, 0.0), paint = colour })
 end
 
-fn begins_letter(byte: u8) -> bool
+pub fn begins_letter(byte: u8) -> bool
   byte & 0xc0 != 0x80 -- the others go on with the letter before them
 end
 

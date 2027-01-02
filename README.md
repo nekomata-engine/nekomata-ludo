@@ -5,7 +5,7 @@ A library with what a game needs around its rules, written in
 sprites by number, players and their devices, prompts that show the right key, a pause menu, saves, and a
 palette that code and sprites follow.
 
-With it comes a tools window, also written in ludo, which shows a game's palette.
+With it comes a tools window, also written in ludo, which changes a game's palette while the game runs.
 
 It is an experiment beside [nekomata](https://github.com/nekomata-engine/nekomata), the engine whose
 games are written in Lua, and takes its names from there.
@@ -21,7 +21,7 @@ write `use "nekomata"`. [`nekomata.ludo`](libs/nekomata/nekomata.ludo) begins wi
 all that a game may name. The copy is yours: it changes only when you copy the folder again. Its version is
 in a line of that file.
 
-## Look at a game's palette
+## Change a game's palette
 
 Clone this repository, and give the tools the folder that has your game's `palette.ludo`:
 
@@ -30,10 +30,16 @@ ludo tool tools.ludo my_game/
 ```
 
 The tab *Palette* shows each slot with its name, its colour and, in a band at its right, its painted
-colour. A click selects one. Nothing can be changed there yet, and the tools write no file.
+colour. A click selects one. To give it another colour, click the hex value, type six digits and press
+Enter. Escape leaves the colour as it was.
 
-They read the form that [`nekomata.ludo`](libs/nekomata/nekomata.ludo) shows for a palette, with any spacing
-and with comments. A file with anything else in it is shown as read-only, with the line and the reason.
+Each change is saved at once, and on Linux a game that runs beside the tools takes it on. Ctrl+Z takes back
+one change after the other, and saves too. When the file cannot be written, the tab says *not saved* and
+keeps the change, and the next one is saved with it.
+
+The tools read the form that [`nekomata.ludo`](libs/nekomata/nekomata.ludo) shows for a palette, with any
+spacing and with comments. They write the whole file, in the spacing of that form and without the comments. A
+file with anything else in it is read-only: it is shown with the line and the reason, and never written.
 
 ## Work on it
 

@@ -2,8 +2,10 @@
 -- what another has, unsaved changes too. tools.ludo keeps it.
 
 use "./palette/palette_editor.ludo"
+use "./window/message.ludo"
 
 pub type Editors = struct
   tab:     usize = 0 -- the one that is shown
+  message: message.Message = {}
   palette: palette_editor.PaletteEditor = {}
 end
