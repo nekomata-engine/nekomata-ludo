@@ -50,3 +50,30 @@ The view of the swatches in which each is the grey of its lightness. It changes 
 
 **Read-only file**:
 A file that the tools show and never write, because it has something in it that they do not understand.
+
+**Sprite sheet**:
+The game's `sprites.png`, cut into equal square cells that are counted from 1. There is one, as in nekomata.
+
+**Animation**:
+A named, ordered list of animation frames, played back over time. It starts over or stays on its last frame.
+_Avoid_: clip, sequence
+
+**Animation frame**:
+One step of an animation: a sprite of the sheet, shown for a time of its own.
+_Avoid_: frame alone (that is ludo's: one turn of the program), key
+
+**Animation event**:
+A name on an animation frame, for a moment that the game reacts to, such as a footstep.
+_Avoid_: event alone, trigger, callback
+
+**Animation player**:
+What plays one animation at a time for one character, and keeps the time of it.
+_Avoid_: animator, state machine
+
+**Animation file**:
+The animations of one character or object, in one file that the animation editor writes.
+
+**Animation editor**:
+The tab of the tools window in which an author makes animations from cells of the sprite sheet, and sees them
+play as the game will play them. It paints no pixels.
+_Avoid_: sprite editor

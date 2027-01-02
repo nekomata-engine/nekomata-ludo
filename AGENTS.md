@@ -26,6 +26,9 @@ ludo at the same time.
 
 ## Before you…
 
+- **design anything** → nekomata is the reference: the same abilities, in ludo's own style. Differ only where
+  ludo leaves no other way, and add or drop nothing for ludo alone. Each of nekomata's tables becomes a library
+  of its own: `docs/adr/0001-a-library-for-each-table-of-nekomata.md`
 - **write ludo** → `.deps/ludo/.agents/skills/ludo/SKILL.md` (after `make ludo`), and ludo's
   `docs/spec/` for what a call does
 - **write C in `tests/`** → `.deps/ludo/docs/agents/c-standard.md`
