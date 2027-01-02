@@ -5,26 +5,35 @@
 -- Each editor is a tab. This file has only what ludo takes from no other: the folder, what is kept
 -- between two frames, and the frame.
 
+use "./tools/art.ludo"
 use "./tools/editors.ludo"
 use "./tools/palette/palette_document.ludo"
 use "./tools/palette/palette_editor.ludo"
 use "./tools/palette/palette_tab.ludo"
+use "./tools/palette/preview.ludo"
 use "./tools/window/controls.ludo"
 use "./tools/window/message.ludo"
 use "./tools/window/theme.ludo"
 
 extern folder project
+extern storage settings -- what the tools remember, of all projects alike
 
 $.graphics.set_canvas($.graphics.Style.crisp)
 
 const TABS: [1]string = { "Palette" }
 
 persist window:  !controls.Window = {}
-persist open:    !editors.Editors = {}
+persist open:    !editors.Editors = { preview = preview.make(settings.read()) }
 persist history: !palette_document.History = {}
+persist pngs:    !art.Art = art.make()
+persist tick:    !u32 = 0 -- the frame's number in its second
 
 frame(screen: !Target, scratch: !Scratch)
   palette_editor.look(open!.palette, project) if open.palette.state == palette_editor.State.unread
+  -- At most one PNG is read in a frame, so that a folder full of them does not hold the window up.
+  art.look(pngs!, project) if tick == 0
+  _ = art.read_next(pngs!, project) if pngs.news > 0
+  tick! = (tick + 1) % 60
 
   controls.hear(window!)
   message.pass(open!.message)
@@ -34,6 +43,9 @@ frame(screen: !Target, scratch: !Scratch)
     palette_document.keep(open!.palette.document, history!)
   end
   palette_editor.save(open!.palette, project)
+  preview.turn(open!.preview, pngs, project) if preview.needs_turn(open.preview, pngs.changes)
+  preview.recolour(open!)
+  preview.keep(open!.preview, settings)
 
   controls.fill(screen!, { w = $.graphics.canvas_size.x, h = $.graphics.canvas_size.y }, theme.back())
   controls.draw_tabs(screen!, window, TABS, open.tab)

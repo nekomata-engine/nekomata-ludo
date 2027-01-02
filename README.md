@@ -37,6 +37,10 @@ Each change is saved at once, and on Linux a game that runs beside the tools tak
 one change after the other, and saves too. When the file cannot be written, the tab says *not saved* and
 keeps the change, and the next one is saved with it.
 
+Beside the swatches is a sprite of one of the game's PNGs, as it was painted and with the palette. Arrows
+go to the next one, a click on a pixel selects its colour, and a red cross is on each pixel whose colour the
+palette does not have. The PNGs are never written.
+
 The tools read the form that [`nekomata.ludo`](libs/nekomata/nekomata.ludo) shows for a palette, with any
 spacing and with comments. They write the whole file, in the spacing of that form and without the comments. A
 file with anything else in it is read-only: it is shown with the line and the reason, and never written.
