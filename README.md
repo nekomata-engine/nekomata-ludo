@@ -7,8 +7,8 @@ palette that code and sprites follow.
 
 Beside it is `anim`, a library of its own that plays animations.
 
-With them comes a tools window, also written in ludo, which changes a game's palette while the game runs, and
-plays its animations.
+With them comes a tools window, also written in ludo, which changes a game's palette and its animations while
+the game runs.
 
 It is an experiment beside [nekomata](https://github.com/nekomata-engine/nekomata), the engine whose
 games are written in Lua, and takes its names from there.
@@ -33,7 +33,11 @@ nekomata's example. Play it with
 ludo examples/animation/animation.ludo
 ```
 
-and change a time in its `animations/cat.ludo` meanwhile.
+and change its `animations/cat.ludo` meanwhile, by hand or with the tools:
+
+```sh
+ludo tool tools.ludo examples/animation/
+```
 
 ## Change a game's palette
 
@@ -53,12 +57,17 @@ colours.
 [The Palette tab](docs/palette-tab.md) describes all of it: colour ramps, greyscale, the preview of a sprite, adding
 and renaming colours, and your text editor at the same time.
 
-## See a game's animations
+## Make a game's animations
 
-The tab *Animation* of the same window plays all animations of a file in `animations/` side by side, as the game
-plays them, with their frames on a ruler and their events. A change that you save in your text editor shows within
-a second. [The Animation tab](docs/animation-tab.md) describes it. It makes animations from the cells of your
-sprite sheet, makes, renames and deletes the files, and saves each change at once.
+The tab *Animation* of the same window makes animations from the cells of your sprite sheet. All those of a file play
+side by side, as the game plays them, and each of their frames is a block: drag its edge for another time, drag it to
+another place, or give it an event such as a footstep. Each change is saved at once, and a game that runs beside the
+tools goes on with it.
+
+![The Animation tab on the cat of examples/animation](docs/animation-tab.png)
+
+[The Animation tab](docs/animation-tab.md) describes all of it: the mouse and the keys, animation files, names, and
+your text editor at the same time.
 
 ## Work on it
 
@@ -69,8 +78,9 @@ compiler that has ASan, such as gcc. The first run fetches ludo, at the commit t
 `make tools-test` plays the tools' tests alone, and `make tools-test TEST=play_tools_NAME` those of
 `tests/test_tools_NAME.c`.
 
-`make window-check` recolours Rooftops, ludo's example, from the tools while it runs, both in real windows. It
-finishes in seconds once ludo is built with its window. For that it needs CMake and some headers, which
+`make window-check` recolours Rooftops, ludo's example, and changes the walk of the cat in `examples/animation`,
+from the tools while they run, all in real windows. It finishes within two minutes once ludo is built with its
+window. For that it needs CMake and some headers, which
 `.deps/ludo/tools/build-sdl3.sh --packages` lists for Debian and Ubuntu, and besides them
 `xvfb libxtst6 mesa-vulkan-drivers`.
 
