@@ -244,6 +244,42 @@ static void check_a_name_that_will_not_do_is_not_entered(void) {
     }
 }
 
+/* Undoing takes a name away as well: the new one of a rename, and that of an added slot. Undoing a
+   deletion or a move takes none. */
+static void check_undo_says_which_name_is_gone(void) {
+    static const struct {
+        held hands[8];
+        unsigned undone; /* in this frame, the one after these hands */
+        const char *says;
+    } tries[] = {
+        {{ON(CLICK, SECOND), ON(CLICK, NAME), TYPE("glow"), KEYS(enter)},
+         8,
+         "If the game still uses glow, its compile errors"},
+        {{ON(CLICK, INSERT), WAIT(1)}, 4, "If the game still uses colour_2, its compile"},
+        {{ON(CLICK, ADD), WAIT(1)}, 4, "If the game still uses colour_4, its compile"},
+        {{ON(CLICK, DELETE), WAIT(250)}, 253, NULL},
+        {{KEYS(alt_right)}, 3, NULL},
+    };
+    for (size_t i = 0; i < COUNT(tries); i++) {
+        held script[COUNT(tries[i].hands) + 2];
+        size_t hands = 0;
+        while (tries[i].hands[hands].frames > 0) {
+            script[hands] = tries[i].hands[hands];
+            hands++;
+        }
+        memcpy(script + hands, (const held[]){KEYS(undo)}, 2 * sizeof *script);
+        const bool speaks = tries[i].says != NULL;
+        const char *const shows[] = {in_frame(tries[i].undone, SAID(speaks ? tries[i].says : ""))};
+        const play how = tab_play(script, hands + 2, tries[i].undone + 1, three, COUNT(three),
+                                  shows, speaks ? 1 : 0);
+        LUDO_CHECK(
+            speaks ? plays(&how)
+                   : never_does("tools.ludo", how,
+                                in_frame(tries[i].undone, "fill_rect\ttarget=3\tposition.x=840 ")));
+        LUDO_CHECK(is_left(THREE_SLOTS, 2));
+    }
+}
+
 /* No change, no write, and nothing to look for in the game. */
 static void check_the_same_name_is_no_change(void) {
     static const held script[] = {ON(CLICK, SECOND), ON(CLICK, NAME), TYPE("sun"), KEYS(enter)};
@@ -419,6 +455,7 @@ int main(int argc, char **argv) {
     check_a_slot_is_renamed();
     check_a_name_is_refused_as_it_is_typed();
     check_a_name_that_will_not_do_is_not_entered();
+    check_undo_says_which_name_is_gone();
     check_the_same_name_is_no_change();
     check_a_slot_is_dragged();
     check_a_drag_can_come_to_nothing();

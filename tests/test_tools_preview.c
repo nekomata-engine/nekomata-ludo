@@ -268,7 +268,7 @@ static void check_what_cannot_be_read_is_named_and_skipped(void) {
     };
     LUDO_CHECK(tab_plays(script, COUNT(script), 64, folder, COUNT(folder), shows, COUNT(shows)));
     static const file_change bad[] = {THE_LIBRARY, PNG("a.png", "nothing")};
-    const char *const says[] = {written("None of the PNGs can be read.", 594, 160, 8, DIM),
+    const char *const says[] = {written("None of the PNGs can be used.", 594, 160, 8, DIM),
                                 written("a.png", 594, 482, 8, DANGER)};
     LUDO_CHECK(tab_plays(NULL, 0, 2, bad, COUNT(bad), says, COUNT(says)));
 }
@@ -298,8 +298,9 @@ static void check_a_png_that_changes_is_taken_in(void) {
     LUDO_CHECK(pixel_at(AFTER(0, 1)) == RED);
 }
 
-/* A paint program saves the PNG that is shown, and the tools read half of it. Another one is shown until
-   it is whole, and then the same cell of it again, unless the author went to another in between. */
+/* A paint program saves the PNG that is shown, and the tools read half of it. Another one is shown
+   until it is whole, and then the same cell of it again, unless the author went to another in
+   between. */
 static void check_a_png_that_is_read_half_written_comes_back(void) {
     const file_change folder[] = {ROOFTOPS,
                                   THE_LIBRARY,
@@ -316,14 +317,11 @@ static void check_a_png_that_is_read_half_written_comes_back(void) {
         in_frame(122, png_named("m.png")),
         in_frame(122, written("sprite 2", 666, 307, 16, TEXT)),
     };
-    LUDO_CHECK(
-        tab_plays(waits, COUNT(waits), 122, folder, COUNT(folder), shows, COUNT(shows)));
+    LUDO_CHECK(tab_plays(waits, COUNT(waits), 122, folder, COUNT(folder), shows, COUNT(shows)));
     LUDO_CHECK(pixel_at(AFTER(0, 1)) == RED);
-    const char *const stays[] = {in_frame(62, png_named("z.png")),
-                                 in_frame(69, png_named("a.png")),
+    const char *const stays[] = {in_frame(62, png_named("z.png")), in_frame(69, png_named("a.png")),
                                  in_frame(125, png_named("a.png"))};
-    LUDO_CHECK(
-        tab_plays(goes_on, COUNT(goes_on), 125, folder, COUNT(folder), stays, COUNT(stays)));
+    LUDO_CHECK(tab_plays(goes_on, COUNT(goes_on), 125, folder, COUNT(folder), stays, COUNT(stays)));
 }
 
 /* One that is added later is shown. */
@@ -340,18 +338,54 @@ static void check_a_folder_without_a_png_says_so(void) {
     LUDO_CHECK(tab_plays(NULL, 0, 61, folder, COUNT(folder), shows, COUNT(shows)));
 }
 
-/* More than the tools look at. */
+#define NOTICE(line, words) written(words, 594, 473 + 9 * (line), 8, DANGER)
+
+/* More than the tools look at. They say so on the tab: with nothing else to say, beside a PNG that
+   cannot be read, and where the first palette is made of them. */
 static void check_too_many_pngs_are_told(void) {
     static char names[130][8];
-    static file_change folder[130];
+    static file_change folder[131];
+    static const char first[] = "only the first 128 PNGs are read";
     for (size_t i = 0; i < COUNT(names); i++) {
         (void)snprintf(names[i], sizeof names[i], "%zu.png", i + 100);
         folder[i] = (file_change)PNG(names[i], REDS);
     }
-    const char *const shows[] = {
-        written("only the first 128 PNGs are used", 594, 473, 8, DANGER),
-    };
+    folder[130] = (file_change)ROOFTOPS;
+    const char *const shows[] = {NOTICE(0, first)};
     LUDO_CHECK(tab_plays(NULL, 0, 2, folder, COUNT(folder), shows, COUNT(shows)));
+    folder[3].text = "nothing";
+    const char *const with_bad[] = {NOTICE(0, "skipped, as 1 cannot be read:"),
+                                    NOTICE(1, "103.png"), NOTICE(2, first)};
+    LUDO_CHECK(tab_plays(NULL, 0, 6, folder, COUNT(folder), with_bad, COUNT(with_bad)));
+    const char *const without_a_palette[] = {
+        NOTICE(2, first),
+        written("These are the colours of its first 128 PNGs. A change makes the file.", 30, 119, 8,
+                DIM)};
+    LUDO_CHECK(tab_plays(NULL, 0, 130, folder, COUNT(names), without_a_palette, 2));
+}
+
+/* A path of more than 120 bytes: the PNG is as good as any, and only the tools have no room for it.
+   With one that cannot be read both are told. */
+static void check_a_path_that_is_too_long_is_told(void) {
+    static char path[2][160];
+    for (size_t i = 0; i < COUNT(path); i++) {
+        (void)memset(path[i], 'd', 140);
+        (void)snprintf(path[i] + 120, 40, "/a_long_way_down_%zu.png", i);
+    }
+    static const file_change bad = PNG("z.png", "nothing");
+    file_change folder[] = {ROOFTOPS, THE_LIBRARY, PNG(path[0], BLUES), PNG("m.png", REDS), bad};
+    const char *const one[] = {NOTICE(0, "skipped: 1 path is too long:"),
+                               NOTICE(1, "dddddddddddd/a_long_way_down_0.png"),
+                               in_frame(61, png_named("m.png"))};
+    const play how = tab_play(NULL, 0, 62, folder, 4, one, COUNT(one));
+    LUDO_CHECK(never_does("tools.ludo", how, "cannot be read"));
+    const char *const both[] = {NOTICE(0, "1 unreadable, 1 path too long:"), NOTICE(1, "z.png")};
+    LUDO_CHECK(tab_plays(NULL, 0, 4, folder, 5, both, COUNT(both)));
+    folder[4] = (file_change)PNG(path[1], BLUES);
+    const char *const two[] = {NOTICE(0, "skipped: 2 paths are too long:")};
+    LUDO_CHECK(tab_plays(NULL, 0, 4, folder, 5, two, COUNT(two)));
+    const char *const alone[] = {written("None of the PNGs can be used.", 594, 160, 8, DIM)};
+    LUDO_CHECK(tab_plays(NULL, 0, 4, folder, 3, alone, COUNT(alone)));
 }
 
 int main(int argc, char **argv) {
@@ -373,6 +407,7 @@ int main(int argc, char **argv) {
     check_a_png_that_is_read_half_written_comes_back();
     check_a_folder_without_a_png_says_so();
     check_too_many_pngs_are_told();
+    check_a_path_that_is_too_long_is_told();
     if (ludo_test_failures != 0) {
         (void)fprintf(stderr, "%d check(s) failed\n", ludo_test_failures);
         return 1;

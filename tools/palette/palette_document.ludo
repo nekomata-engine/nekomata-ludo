@@ -29,6 +29,7 @@ pub type Document = struct
   is_new:      bool = true -- these are for `keep`
   is_finished: bool = false
   is_undoing:  bool = false
+  gone:        TextBuf[palette.LONGEST_NAME] = {} -- a name that `keep` took away, by undoing, or nothing
 end
 
 -- What each finished change began with, in a ring.
@@ -101,6 +102,7 @@ pub fn needs_history(d: Document) -> bool
 end
 
 pub fn keep(d: !Document, h: !History)
+  d!.gone.clear()
   h!.count = 0 if d.is_new
   if d.is_finished then
     h!.steps[h.next] = d.before
@@ -110,6 +112,7 @@ pub fn keep(d: !Document, h: !History)
   if d.is_undoing and h.count > 0 then
     h!.count -= 1
     h!.next = (h.next + MOST_STEPS - 1) % MOST_STEPS
+    d!.gone = name_gone(d.palette, h.steps[h.next].palette)
     d!.palette = h.steps[h.next].palette
     d!.selected = h.steps[h.next].selected
     d!.is_unsaved = true
@@ -117,6 +120,19 @@ pub fn keep(d: !Document, h: !History)
   d!.is_new = false
   d!.is_finished = false
   d!.is_undoing = false
+end
+
+-- The first name that is in the one and not in the other, or nothing.
+fn name_gone(from: palette.Palette, to: palette.Palette) -> TextBuf[palette.LONGEST_NAME]
+  for i in 0..<from.count do
+    name := from.slots[i].name
+    continue if i < to.count and palette.is_same(name.view(), to.slots[i].name.view())
+    if _still := palette.find(to, name.view()) then
+      continue
+    end
+    return name
+  end
+  return {}
 end
 
 -- ---------------------------------------------------------------------------

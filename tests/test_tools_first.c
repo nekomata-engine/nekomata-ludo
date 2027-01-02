@@ -11,8 +11,8 @@ enum { GREEN = 0x00aa33 };
 
 /* The button that makes the file, and the first two that add a colour. */
 #define MAKE CLICK(700, 114)
-#define ADD_FIRST CLICK(640, 524)
-#define ADD_SECOND CLICK(780, 524)
+#define ADD_FIRST CLICK(640, 534)
+#define ADD_SECOND CLICK(780, 534)
 /* The hex value of the first slot, which is selected. */
 #define SET_FIRST(words) CLICK(960, 310), TYPE(words), KEYS(enter), WAIT(1)
 
@@ -29,7 +29,7 @@ static const char *swatch(unsigned place, uint32_t colour) {
 #define NAMED(place, name) written(name, place, 644, 8, DIM)
 
 /* The colour and the words of a button that adds one. */
-#define OFFERS_TO_ADD(colour) filled(597, 515, 40, 20, colour)
+#define OFFERS_TO_ADD(colour) filled(597, 525, 40, 20, colour)
 
 static bool has(const char *part) { return strstr(left_behind.palette, part) != NULL; }
 
@@ -118,7 +118,7 @@ static void check_the_256_used_most_are_taken(void) {
         in_frame(20, NO_FILE),
         in_frame(20, written("Its PNGs have 300 colours: these are the 256 used most.", 30, 119, 8,
                              DIM)),
-        in_frame(20, written("44 colours off the palette", 594, 494, 8, DIM)),
+        in_frame(20, written("44 colours off the palette", 594, 504, 8, DIM)),
     };
     const play how = tab_play(script, COUNT(script), 22, folder, COUNT(folder), shows, 3);
     LUDO_CHECK(plays(&how));
@@ -138,7 +138,7 @@ static void check_a_photograph_leaves_the_sprites_colours(void) {
     const char *const shows[] = {
         in_frame(20, written("Its PNGs have over 2067 colours: these are the 256 used most.", 30,
                              119, 8, DIM)),
-        in_frame(20, written("over 256 off the palette", 594, 494, 8, DIM)),
+        in_frame(20, written("over 256 off the palette", 594, 504, 8, DIM)),
     };
     const play how = tab_play(script, COUNT(script), 22, folder, COUNT(folder), shows, 2);
     LUDO_CHECK(plays(&how));
@@ -276,9 +276,9 @@ static void check_a_painted_colour_joins_in(void) {
         ROOFTOPS, THE_LIBRARY, THE_CAT, {30, "art/sprites.png", PICTURE "bbxh\n", 0, 0}};
     static const held script[] = {WAIT(61), ADD_FIRST, WAIT(1), KEYS(undo)};
     const char *const shows[] = {
-        in_frame(61, written("1 colour off the palette", 594, 494, 8, DIM)),
+        in_frame(61, written("1 colour off the palette", 594, 504, 8, DIM)),
         in_frame(61, OFFERS_TO_ADD(GREEN)),
-        in_frame(61, written("add 00aa33", 642, 521, 8, TEXT)),
+        in_frame(61, written("add 00aa33", 642, 531, 8, TEXT)),
         in_frame(63, written("slot 11 of 11", 890, 126, 16, TEXT)),
         in_frame(63, written("colour_11", 890, 150, 8, TEXT)),
         in_frame(65, written("slot 1 of 10", 890, 126, 16, TEXT)),
@@ -321,8 +321,8 @@ static void check_a_colour_goes_with_its_png(void) {
                                   PNG("b.png", SHADES "1"),
                                   {.frame = 30, .path = "a.png"}};
     const char *const shows[] = {
-        in_frame(60, written("2 colours off the palette", 594, 494, 8, DIM)),
-        in_frame(62, written("1 colour off the palette", 594, 494, 8, DIM)),
+        in_frame(60, written("2 colours off the palette", 594, 504, 8, DIM)),
+        in_frame(62, written("1 colour off the palette", 594, 504, 8, DIM)),
         in_frame(62, OFFERS_TO_ADD(0x400000)),
     };
     const play how = tab_play(NULL, 0, 62, folder, COUNT(folder), shows, COUNT(shows));
@@ -333,12 +333,12 @@ static void check_a_colour_goes_with_its_png(void) {
 static void check_more_than_ten_have_pages(void) {
     const file_change folder[] = {ROOFTOPS, THE_LIBRARY, PNG("a.png", SHADES "12")};
     static const file_change full[] = {THE_LIBRARY, PNG("many.png", SHADES "300")};
-    static const held script[] = {WAIT(1), CLICK(852, 498), CLICK(852, 498), ADD_SECOND, WAIT(1)};
+    static const held script[] = {WAIT(1), CLICK(852, 508), CLICK(852, 508), ADD_SECOND, WAIT(1)};
     static const held one_more[] = {WAIT(20), ADD_FIRST};
     const char *const shows[] = {
         in_frame(1, OFFERS_TO_ADD(0x40000b)),
         in_frame(3, OFFERS_TO_ADD(0x400001)),
-        in_frame(7, written("11 colours off the palette", 594, 494, 8, DIM)),
+        in_frame(7, written("11 colours off the palette", 594, 504, 8, DIM)),
     };
     const char *const refused[] = {in_frame(22, SAID("A palette has 256 slots at most."))};
     play how = tab_play(script, COUNT(script), 7, folder, COUNT(folder), shows, COUNT(shows));

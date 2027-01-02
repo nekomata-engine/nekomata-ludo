@@ -1,9 +1,9 @@
 -- The PNGs of the game's folder, those in `libs/` left out: which there are, which of them can be read,
 -- and which changed. It knows nothing of palettes.
 --
--- tools.ludo keeps one value of it, calls `look` once a second, and `read_next` for as long as
--- there are `news`: pictures that were not read since they came or changed. After that `image` has the
--- picture.
+-- tools.ludo keeps one value of it, and calls `look` once a second. For as long as there are `news`, which are
+-- pictures that were not read since they came or changed, art_colours.ludo calls `read_next`. After that
+-- `image` has the picture.
 
 pub const MOST:         usize = 128
 pub const LONGEST_PATH: usize = 120 -- in bytes
@@ -12,10 +12,11 @@ pub type State = enum
   new -- it came or changed, and was not read since
   good
   bad -- it cannot be read: no PNG, a damaged one, or too large
+  too_long -- its path is, so it is not read
 end
 
 pub type Picture = struct
-  path:    TextBuf[LONGEST_PATH] = {} -- a longer one is cut, and its file so never found
+  path:    TextBuf[LONGEST_PATH] = {} -- of a longer one the end, where the file's name is
   version: u64 = 0
   state:   State = State.new
   is_due:  bool = false -- it is to be read again, though it is as it was
@@ -58,7 +59,12 @@ pub fn look(a: !Art, folder: $.storage.Folder)
       break
     end
     now: !Picture = { version = $.storage.file_version(folder, path) rescue 0 }
-    now!.path.append(path)
+    from: usize = 0
+    if path.len > LONGEST_PATH then
+      now!.state = State.too_long
+      from = path.len - LONGEST_PATH
+    end
+    now!.path.append(path[from..<path.len])
     if was := find_in(before, had, now.path.view(), count) then
       if before[was].version == now.version then
         now!.state = before[was].state

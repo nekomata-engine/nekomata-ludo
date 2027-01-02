@@ -1,10 +1,12 @@
 -- The first palette of a game that has no palette.ludo: the colours of its PNGs, or Pico-8's. It is shown
 -- as any other, and the first change or the button here makes the file.
 
+use "../art.ludo"
 use "../art_colours.ludo"
 use "../editors.ludo"
 use "../window/controls.ludo"
 use "../window/theme.ludo"
+use "./off_palette.ludo"
 use "./palette.ludo"
 use "./palette_document.ludo"
 use "./palette_editor.ludo"
@@ -98,14 +100,32 @@ pub fn draw(open: editors.Editors, w: controls.Window, screen: !Target)
     return
   end
   controls.draw_button(screen!, w, MAKE, "Make the file", {})
-  if open.off.total == 0 then
+  -- In the 70 letters that fit beside the button.
+  if open.preview.has_more then
+    say_of_the_first(screen!, open.off)
+  elseif open.off.total == 0 then
     say(screen!, "No PNG gives a colour: these are Pico-8's sixteen, for code only.")
   elseif open.off.is_rough then
-    say(screen!, format(room!, "Its PNGs have over {} colours: these are the 256 used most.", open.off.total))
+    say(screen!, format(room!, "Its PNGs have over {} colours: these are the {} used most.", open.off.total,
+                        palette.MOST_SLOTS))
   elseif open.off.total > palette.MOST_SLOTS then
-    say(screen!, format(room!, "Its PNGs have {} colours: these are the 256 used most.", open.off.total))
+    say(screen!, format(room!, "Its PNGs have {} colours: these are the {} used most.", open.off.total,
+                        palette.MOST_SLOTS))
   else
     say(screen!, "These are the colours of its PNGs. The first change makes the file.")
+  end
+end
+
+-- The same, where there are more PNGs than are read.
+fn say_of_the_first(screen: !Target, off: off_palette.OffPalette)
+  room: ![80]u8 = { [_] = 0 }
+  if off.total == 0 then
+    say(screen!, format(room!, "Its first {} PNGs give no colour: these are Pico-8's sixteen.", art.MOST))
+  elseif off.total > palette.MOST_SLOTS then
+    say(screen!, format(room!, "Its first {} PNGs have more colours: these are the {} used most.", art.MOST,
+                        palette.MOST_SLOTS))
+  else
+    say(screen!, format(room!, "These are the colours of its first {} PNGs. A change makes the file.", art.MOST))
   end
 end
 

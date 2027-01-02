@@ -24,7 +24,7 @@ static const ludo_key alt_right[] = {LUDO_KEY_LEFT_ALT, LUDO_KEY_RIGHT};
 #define NEXT_SPRITE 840, 310
 #define GREYSCALE 700, 370
 #define RED 100, 390
-#define ADD_COLOUR 640, 524
+#define ADD_COLOUR 640, 534
 
 #define THE_CAT {.path = "cat.png", .text = ROOFTOPS_CAT}
 #define HEX_IS_OPEN outlined(950, 298, 120, 30, 1, ACCENT)

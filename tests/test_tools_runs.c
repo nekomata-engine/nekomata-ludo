@@ -21,7 +21,6 @@ static const ludo_key shift[] = {LUDO_KEY_LEFT_SHIFT};
 #define TAB 70, 40
 
 /* Dark blue, in its swatch and in the file. */
-#define DARK_BLUE_IS(colour) filled(175, 136, 122, 150, (colour))
 #define ROW(colour) "painted = 0x1d2b53, colour = 0x" colour
 #define NUMBER(text) written(text, 890, 126, 16, TEXT)
 
@@ -212,8 +211,6 @@ static void check_undo_ends_a_held_keys_run(void) {
 }
 
 /* ---- Another program ------------------------------------------------------------------------ */
-
-#define EDITED rooftops_with("colour = 0x1d2b53", "colour = 0x00aa55")
 
 /* As a drag's: an edit that is seen in the middle of a run drops it, and says so. */
 static void check_an_edit_from_outside_drops_a_run(void) {

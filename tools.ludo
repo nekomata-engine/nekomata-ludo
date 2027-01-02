@@ -13,6 +13,7 @@ use "./tools/palette/off_palette.ludo"
 use "./tools/palette/palette_document.ludo"
 use "./tools/palette/palette_editor.ludo"
 use "./tools/palette/palette_greyscale.ludo"
+use "./tools/palette/palette_name.ludo"
 use "./tools/palette/palette_run.ludo"
 use "./tools/palette/palette_tab.ludo"
 use "./tools/palette/preview.ludo"
@@ -60,6 +61,7 @@ frame(screen: !Target, scratch: !Scratch)
   has_changed := palette_document.needs_history(open.palette.document)
   if has_changed then
     palette_document.keep(open!.palette.document, history!)
+    palette_name.say_what_undo_took(open!)
   end
   if has_changed or open.off.number != colours.found.number then
     off_palette.find(open!, colours.found)

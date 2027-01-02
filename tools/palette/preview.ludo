@@ -20,7 +20,7 @@ const PNG:    controls.Box = { x = 594.0, y = 400.0, w = 272.0, h = 30.0 }
 const SIZE:   controls.Box = { x = 594.0, y = 440.0, w = 272.0, h = 30.0 }
 const ARROW_W: f32 = 40.0
 
-const SKIPPED: controls.Box = { x = 594.0, y = 473.0, w = 272.0, h = 8.0 } -- two lines
+const SKIPPED: controls.Box = { x = 594.0, y = 473.0, w = 272.0, h = 8.0 } -- three lines
 const LINE_H:  f32 = 9.0
 
 const SIZES: [11]usize = { 8, 12, 16, 20, 24, 32, 40, 48, 64, 96, 128 }
@@ -57,7 +57,8 @@ pub type Preview = struct
   changes: u32 = 0 -- of the list, when it was last looked at
   state:   State = State.unknown
   bad:     usize = 0 -- so many PNGs cannot be read
-  bad_one: TextBuf[art.LONGEST_PATH] = {} -- the first of them
+  long:    usize = 0 -- and so many have a path that is too long
+  skipped: TextBuf[art.LONGEST_PATH] = {} -- the first of those that cannot be read, or else of the others
   has_more: bool = false -- PNGs than the tools look at
 
   known:       Known = {}
@@ -68,7 +69,7 @@ end
 pub type State = enum
   unknown -- the folder was not looked at yet
   no_png
-  none_good
+  none_good -- to be shown
   shown
 end
 
@@ -158,17 +159,21 @@ end
 
 fn sum_up(p: !Preview, a: art.Art)
   p!.bad = 0
-  p!.bad_one.clear()
+  p!.long = 0
+  p!.skipped.clear()
   p!.has_more = a.has_more
   for i in 0..<a.count do
     if a.pictures[i].state == art.State.bad then
-      p!.bad_one.append(a.pictures[i].path.view()) if p.bad == 0
+      p!.skipped = a.pictures[i].path if p.bad == 0
       p!.bad += 1
+    elseif a.pictures[i].state == art.State.too_long then
+      p!.skipped = a.pictures[i].path if p.bad == 0 and p.long == 0
+      p!.long += 1
     end
   end
   p!.state = State.unknown
   p!.state = State.no_png if a.is_listed and a.count == 0
-  p!.state = State.none_good if a.count > 0 and p.bad == a.count
+  p!.state = State.none_good if a.count > 0 and p.bad + p.long == a.count
 end
 
 -- The cell stays the same one where the PNG does.
@@ -449,7 +454,7 @@ pub fn draw(p: Preview, w: controls.Window, screen: !Target)
   draw_skipped(p, screen!)
   if not is_open(p) then
     say(screen!, "This folder has no PNG.", "Those in libs/ do not count.") if p.state == State.no_png
-    say(screen!, "None of the PNGs can be read.", "") if p.state == State.none_good
+    say(screen!, "None of the PNGs can be used.", "") if p.state == State.none_good
     return
   end
   draw_png(p, w, screen!)
@@ -511,14 +516,28 @@ fn say(screen: !Target, first: []u8, second: []u8)
   controls.write(screen!, second, BEFORE.x, BEFORE.y + 14.0, controls.SMALL, theme.text_dim())
 end
 
+-- What is not read, and why: two lines, and one more where there are too many PNGs.
 fn draw_skipped(p: Preview, screen: !Target)
   room: ![80]u8 = { [_] = 0 }
-  if p.bad > 0 then
-    say_skipped(screen!, 0, format(room!, "skipped, as {} cannot be read:", p.bad))
-    say_skipped(screen!, 1, ending(p.bad_one.view(), 34))
-  elseif p.has_more then
-    say_skipped(screen!, 0, format(room!, "only the first {} PNGs are used", art.MOST))
+  line: u32 = 0
+  if p.bad + p.long > 0 then
+    say_skipped(screen!, 0, why_skipped(room!, p.bad, p.long))
+    say_skipped(screen!, 1, ending(p.skipped.view(), 34))
+    line = 2
   end
+  if p.has_more then
+    say_skipped(screen!, line, format(room!, "only the first {} PNGs are read", art.MOST))
+  end
+end
+
+-- In 34 letters, so that it fits.
+fn why_skipped(room: ![80]u8, bad: usize, long: usize) -> []u8
+  return format(room!, "skipped, as {} cannot be read:", bad) if long == 0
+  paths: string = "paths"
+  paths = "path" if long == 1
+  return format(room!, "{} unreadable, {} {} too long:", bad, long, paths) if bad > 0
+  return "skipped: 1 path is too long:" if long == 1
+  format(room!, "skipped: {} paths are too long:", long)
 end
 
 fn say_skipped(screen: !Target, line: u32, text: []u8)

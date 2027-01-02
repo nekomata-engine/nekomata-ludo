@@ -120,6 +120,8 @@ extern const ludo_key undo[2];
 /* On the tab: Rooftops' second swatch, and the hex value of the slot that is selected. */
 #define SELECT_DARK_BLUE CLICK(200, 200)
 #define OPEN_HEX CLICK(960, 310)
+/* Eight frames. The sixth has Enter. */
+#define SET_DARK_BLUE(words) SELECT_DARK_BLUE, OPEN_HEX, TYPE(words), KEYS(enter), WAIT(1)
 
 /* ---- The folder ----------------------------------------------------------------------- */
 
@@ -131,6 +133,9 @@ const char *rooftops(void);
 
 /* Its text with one part of it changed. */
 const char *rooftops_with(const char *from, const char *to);
+
+/* Rooftops' palette.ludo with another dark blue, as another program saves it. */
+#define EDITED rooftops_with("colour = 0x1d2b53", "colour = 0x00aa55")
 
 #define PNG(name, rows) {.path = (name), .text = (rows)}
 
@@ -218,6 +223,9 @@ const char *written(const char *text, float x, float y, float size, uint32_t col
 
 /* Any of these, or another beginning of a line, in one frame only; the first is 1. */
 const char *in_frame(unsigned frame, const char *what);
+
+/* Rooftops' second swatch. */
+#define DARK_BLUE_IS(colour) filled(175, 136, 122, 150, (colour))
 
 /* A message's first line and its second. */
 #define SAID(words) written(words, 850, 654, 8, TEXT)

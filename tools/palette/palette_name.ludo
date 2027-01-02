@@ -56,6 +56,12 @@ pub fn say_where_it_was(m: !message.Message, name: []u8)
                          name))
 end
 
+-- To be called when the history was kept.
+pub fn say_what_undo_took(open: !editors.Editors)
+  name := open.palette.document.gone
+  say_where_it_was(open!.message, name.view()) if name.len > 0
+end
+
 pub fn draw(e: palette_editor.PaletteEditor, w: controls.Window, screen: !Target)
   if e.name.is_open then
     text_field.draw(e.name, screen!, FIELD)
