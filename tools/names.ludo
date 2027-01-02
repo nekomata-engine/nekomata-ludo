@@ -23,13 +23,19 @@ pub fn why_no_beginning(name: []u8) -> ?string
   return none
 end
 
+-- The same for a name that is whole. It may still be a word of ludo's own, which is no matter where ludo has the name in
+-- another form, as in capitals.
+pub fn why_no_word(name: []u8) -> ?string
+  return "a name has a letter at least" if name.len == 0
+  return "_ alone is no name" if letters.is_same(name, "_")
+  return why_no_beginning(name)
+end
+
 -- Why this can be no name in ludo, or nothing.
 pub fn why_no_name(name: []u8) -> ?string
-  return "a name has a letter at least" if name.len == 0
-  if reason := why_no_beginning(name) then
+  if reason := why_no_word(name) then
     return reason
   end
-  return "_ alone is no name" if letters.is_same(name, "_")
   for word in KEYWORDS do
     return "this name is a word of ludo's own" if letters.is_same(name, word)
   end

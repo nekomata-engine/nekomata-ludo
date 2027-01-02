@@ -106,7 +106,7 @@ fn names_that_cannot_be()
   expect_lists_refused("", "[1]anim.Animation = { { name = \"step_event\", first = 0, count = 2 } }", TWO,
                        "line 4: an animation has the constant of this event")
   expect_lists_refused("", WALK, "[2]anim.AnimationFrame = { { sprite = 1, ms = 1, event = \"foot step\" }, { sprite = 1, ms = 1 } }",
-                       "line 4: a name has only small letters, digits and _")
+                       "line 4: a name has only letters a to z, digits and _")
 end
 names_that_cannot_be()
 

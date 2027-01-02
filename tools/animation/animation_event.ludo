@@ -36,13 +36,8 @@ end
 -- reason. An empty one takes the event away.
 pub fn hear(open: !editors.Editors, w: !controls.Window)
   return if not open.animation.event_naming.field.is_open
-  text_field.hear(open!.animation.event_naming.field, w!, box(open.animation))
-  return if not open.animation.event_naming.field.is_open
-  while text_field.take_letter(open!.animation.event_naming.field) do
-    if reason := animations.why_no_beginning(open.animation.event_naming.field.text.view()) then
-      text_field.refuse(open!.animation.event_naming.field, reason)
-    end
-  end
+  return if not text_field.hear_letters(open!.animation.event_naming.field, w!, box(open.animation),
+                                        animations.why_no_beginning)
   is_entered := open.animation.event_naming.field.is_entered
   return if not is_entered and open.animation.event_naming.field.why.len > 0
   name   := open.animation.event_naming.field.text

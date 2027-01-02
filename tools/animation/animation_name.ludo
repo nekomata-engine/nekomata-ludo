@@ -41,13 +41,8 @@ end
 -- with its reason, because more letters can mend it.
 pub fn hear(open: !editors.Editors, w: !controls.Window)
   return if not open.animation.naming.field.is_open
-  text_field.hear(open!.animation.naming.field, w!, box(open.animation))
-  return if not open.animation.naming.field.is_open
-  while text_field.take_letter(open!.animation.naming.field) do
-    if reason := animations.why_no_beginning(open.animation.naming.field.text.view()) then
-      text_field.refuse(open!.animation.naming.field, reason)
-    end
-  end
+  return if not text_field.hear_letters(open!.animation.naming.field, w!, box(open.animation),
+                                        animations.why_no_beginning)
   is_entered := open.animation.naming.field.is_entered
   return if not is_entered and (open.animation.naming.field.why.len > 0 or open.animation.naming.field.text.len == 0)
   name   := open.animation.naming.field.text

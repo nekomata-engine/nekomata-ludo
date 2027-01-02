@@ -26,13 +26,8 @@ end
 -- reason. The field is open until the file has its new name.
 pub fn hear(open: !editors.Editors, w: !controls.Window)
   return if not open.animation.file_actions.name.is_open
-  text_field.hear(open!.animation.file_actions.name, w!, animation_layout.FILE_FIELD)
-  return if not open.animation.file_actions.name.is_open
-  while text_field.take_letter(open!.animation.file_actions.name) do
-    if reason := names.why_no_beginning(open.animation.file_actions.name.text.view()) then
-      text_field.refuse(open!.animation.file_actions.name, reason)
-    end
-  end
+  return if not text_field.hear_letters(open!.animation.file_actions.name, w!, animation_layout.FILE_FIELD,
+                                        names.why_no_beginning)
   field := open.animation.file_actions.name
   return if not field.is_entered and (field.why.len > 0 or field.text.len == 0)
   path := open.animation.file.path

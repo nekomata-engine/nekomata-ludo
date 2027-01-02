@@ -205,23 +205,18 @@ end
 
 -- Why no name of an animation or an event can begin with this, or nothing: no more letters could make it right.
 pub fn why_no_beginning(name: []u8) -> ?string
-  return "a name begins with a letter or _" if name.len > 0 and letters.is_digit(name[0])
   for byte in name do
-    return "a name has only small letters, digits and _" unless letters.is_letter(byte) or letters.is_digit(byte)
     return "a name has only small letters, digits and _" if byte >= 0x41 and byte <= 0x5a
   end
-  return "a name has 40 letters at most" if name.len > LONGEST_NAME
-  return none
+  return names.why_no_beginning(name)
 end
 
 -- Why neither an animation nor an event can have this name, or nothing.
 pub fn why_no_name(name: []u8) -> ?string
-  return "a name has a letter at least" if name.len == 0
   if reason := why_no_beginning(name) then
     return reason
   end
-  return "_ alone is no name" if letters.is_same(name, "_")
-  return none
+  return names.why_no_word(name)
 end
 
 -- The same for an animation alone. That another may have it is for `find` to say, and for an event's constant
