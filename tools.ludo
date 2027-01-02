@@ -22,18 +22,23 @@ const TABS: [1]string = { "Palette" }
 persist window:  !controls.Window = {}
 persist open:    !editors.Editors = {}
 persist history: !palette_document.History = {}
+persist frames:  !u32 = 0 -- since the folder was last looked at
+
+-- ludo has no clock, so a second is as many frames as it has.
+const LOOK_EVERY: u32 = 60
 
 frame(screen: !Target, scratch: !Scratch)
-  palette_editor.look(open!.palette, project) if open.palette.state == palette_editor.State.unread
-
   controls.hear(window!)
   message.pass(open!.message)
+  is_time_to_look := frames == 0 or open.palette.state == palette_editor.State.unread
+  frames! = (frames + 1) % LOOK_EVERY
+  palette_editor.look(open!.palette, project, open!.message) if is_time_to_look
   open!.tab = controls.choose_tab(window, TABS, open.tab)
   palette_tab.hear(open!, window!)
   if palette_document.needs_history(open.palette.document) then
     palette_document.keep(open!.palette.document, history!)
   end
-  palette_editor.save(open!.palette, project)
+  palette_editor.save(open!.palette, project, open!.message)
 
   controls.fill(screen!, { w = $.graphics.canvas_size.x, h = $.graphics.canvas_size.y }, theme.back())
   controls.draw_tabs(screen!, window, TABS, open.tab)

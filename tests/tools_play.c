@@ -8,6 +8,7 @@
 enum { PATH = 4096, LINE = 512, LINES = 256 };
 
 left left_behind;
+bool reads_fail;
 static const char *folder;
 
 /* ---- A program of tests --------------------------------------------------------------- */
@@ -52,11 +53,19 @@ static ludo_file_status write_file(void *context, ludo_folder_id id, const uint8
     return stub->write_file(context, id, path, path_length, bytes, length);
 }
 
+static ludo_file_status read_folder_file(void *context, ludo_folder_id id, const uint8_t *path,
+                                         size_t path_length, const uint8_t **bytes,
+                                         size_t *length) {
+    return reads_fail ? LUDO_FILE_FAILED
+                      : stub->read_file(context, id, path, path_length, bytes, length);
+}
+
 static ludo_interp_status start(const engine *real, void *run, const ludo_host *host,
                                 const ludo_host_constants *constants) {
     left_behind = (left){0};
     stub = host;
     ours = *host;
+    ours.read_file = read_folder_file;
     ours.write_file = write_file;
     return real->start(run, &ours, constants);
 }

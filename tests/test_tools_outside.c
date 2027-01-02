@@ -1,0 +1,295 @@
+/* What the tools do when another program changes, damages or deletes palette.ludo. */
+#include "test.h"
+#include "tools_play.h"
+
+#include <string.h>
+
+enum { TEXT = 0xd4d4d4, DIM = 0xbcbcbc, DANGER = 0xe06c6c };
+enum { ORANGE = 0xf0a050, DARK_BLUE = 0x1d2b53, GREEN = 0x00aa55 };
+
+static const ludo_key enter[] = {LUDO_KEY_ENTER};
+static const ludo_key undo[] = {LUDO_KEY_LEFT_CONTROL, LUDO_KEY_Z};
+
+/* Rooftops' second slot, and where the hex value of the selected one is. */
+#define SELECT_DARK_BLUE CLICK(200, 200)
+#define OPEN_HEX CLICK(960, 310)
+/* Eight frames. The sixth has Enter. */
+#define SET_DARK_BLUE(words) SELECT_DARK_BLUE, OPEN_HEX, TYPE(words), KEYS(enter), WAIT(1)
+
+/* The swatch of that slot. */
+#define DARK_BLUE_IS(colour) filled(175, 136, 122, 150, (colour))
+
+/* Rooftops' palette.ludo with another dark blue, as another program saves it. */
+static const char *edited(void) {
+    static char text[8192];
+    static const char from[] = "colour = 0x1d2b53";
+    const char *at = strstr(rooftops(), from);
+    LUDO_CHECK(at != NULL);
+    if (at != NULL) {
+        (void)snprintf(text, sizeof text, "%.*scolour = 0x00aa55%s", (int)(at - rooftops()),
+                       rooftops(), at + strlen(from));
+    }
+    return text;
+}
+
+/* A message's first line and its second. */
+#define SAID(words) written(words, 850, 654, 8, TEXT)
+#define SAID_BELOW(words) written(words, 850, 666, 8, TEXT)
+#define READ_AGAIN SAID("palette.ludo was changed by another program and")
+
+/* The tools look in frame 1 and then once in 60 frames, so a change before frame 62 is the one
+   that waits longest. */
+static void check_an_edit_shows_within_a_second(void) {
+    const file_change folder[] = {ROOFTOPS, THE_LIBRARY, {62, "palette.ludo", edited(), 0, 0}};
+    static const held script[] = {SET_DARK_BLUE("f0a050"), WAIT(120), KEYS(undo)};
+    const char *const shows[] = {
+        in_frame(61, DARK_BLUE_IS(ORANGE)),
+        in_frame(121, DARK_BLUE_IS(GREEN)),
+        in_frame(121, written("slot 2 of 10", 890, 130, 16, TEXT)),
+        in_frame(121, READ_AGAIN),
+        in_frame(121, SAID_BELOW("was read again.")),
+        in_frame(132, DARK_BLUE_IS(GREEN)), /* there is nothing to undo */
+    };
+    const play how = {.frames = 132,
+                      .script = script,
+                      .script_count = COUNT(script),
+                      .changes = folder,
+                      .change_count = COUNT(folder),
+                      .shows = shows,
+                      .show_count = COUNT(shows)};
+    LUDO_CHECK(plays(&how));
+    LUDO_CHECK(left_behind.writes == 1 && strcmp(left_behind.palette, edited()) == 0);
+}
+
+#define DROPPED_BELOW SAID_BELOW("was read again. Your unfinished change is")
+
+static bool tools_play(const held *script, size_t script_count, unsigned frames,
+                       const file_change *folder, size_t folder_count, const char *const *shows,
+                       size_t show_count) {
+    const play how = {.frames = frames,
+                      .script = script,
+                      .script_count = script_count,
+                      .changes = folder,
+                      .change_count = folder_count,
+                      .shows = shows,
+                      .show_count = show_count};
+    return plays(&how);
+}
+
+/* The edit comes in the frame that has Enter, long before the next look. */
+static void check_an_edit_just_before_a_write_wins(void) {
+    const file_change folder[] = {ROOFTOPS, THE_LIBRARY, {6, "palette.ludo", edited(), 0, 0}};
+    static const held script[] = {SET_DARK_BLUE("f0a050"), SET_DARK_BLUE("f0a050")};
+    const char *const shows[] = {
+        in_frame(6, DARK_BLUE_IS(GREEN)),
+        in_frame(6, READ_AGAIN),
+        in_frame(6, DROPPED_BELOW),
+        in_frame(14, DARK_BLUE_IS(ORANGE)),
+    };
+    LUDO_CHECK(tools_play(script, COUNT(script), 8, folder, COUNT(folder), shows, 3));
+    LUDO_CHECK(left_behind.writes == 0 && strcmp(left_behind.palette, edited()) == 0);
+    LUDO_CHECK(tools_play(script, COUNT(script), 16, folder, COUNT(folder), shows, COUNT(shows)));
+    LUDO_CHECK(left_behind.writes == 1);
+}
+
+/* Undoing writes too, so it looks as well. */
+static void check_an_edit_just_before_an_undo_wins(void) {
+    const file_change folder[] = {ROOFTOPS, THE_LIBRARY, {9, "palette.ludo", edited(), 0, 0}};
+    static const held script[] = {SET_DARK_BLUE("f0a050"), KEYS(undo), KEYS(undo)};
+    const char *const shows[] = {in_frame(9, DARK_BLUE_IS(GREEN)), in_frame(9, READ_AGAIN),
+                                 in_frame(12, DARK_BLUE_IS(GREEN))};
+    LUDO_CHECK(tools_play(script, COUNT(script), 12, folder, COUNT(folder), shows, COUNT(shows)));
+    LUDO_CHECK(left_behind.writes == 1 && strcmp(left_behind.palette, edited()) == 0);
+}
+
+/* The field closes, so what is typed after it and Enter go nowhere. The next change is made to
+   what the file has now. */
+static void check_an_edit_in_the_middle_of_typing(void) {
+    const file_change folder[] = {ROOFTOPS, THE_LIBRARY, {30, "palette.ludo", edited(), 0, 0}};
+    static const held script[] = {SELECT_DARK_BLUE, OPEN_HEX,       TYPE("f0a"), WAIT(55),
+                                  TYPE("050"),      KEYS(enter),    WAIT(1),     CLICK(60, 200),
+                                  OPEN_HEX,         TYPE("111111"), KEYS(enter)};
+    const char *const shows[] = {
+        in_frame(60, written("f0a", 958, 305, 16, TEXT)),
+        in_frame(61, written("00aa55", 958, 305, 16, TEXT)),
+        in_frame(61, DROPPED_BELOW),
+        in_frame(64, DARK_BLUE_IS(GREEN)),
+        in_frame(71, filled(42, 136, 121, 150, 0x111111)),
+    };
+    LUDO_CHECK(tools_play(script, COUNT(script), 74, folder, COUNT(folder), shows, COUNT(shows)));
+    LUDO_CHECK(left_behind.writes == 1);
+    LUDO_CHECK(strstr(left_behind.palette, "colour = 0x111111") != NULL);
+    LUDO_CHECK(strstr(left_behind.palette, "colour = 0x00aa55") != NULL);
+    LUDO_CHECK(is_taken_by_ludo(left_behind.palette));
+}
+
+/* tests/palette_outside.ludo, which begins a change as a drag does and never ends it. */
+static void check_an_edit_drops_any_change_that_has_begun(void) {
+    const file_change folder[] = {ROOFTOPS,
+                                  {2, "palette.ludo", edited(), 0, 0},
+                                  {.frame = 5, .failing = LUDO_FILE_FAILED},
+                                  {.frame = 7}};
+    static const char *const shows[] = {"line='the change is dropped'",
+                                        "line='and it works again'"};
+    const play how = {.frames = 7,
+                      .changes = folder,
+                      .change_count = COUNT(folder),
+                      .shows = shows,
+                      .show_count = COUNT(shows)};
+    LUDO_CHECK(plays_file("palette_outside.ludo", &how));
+    LUDO_CHECK(left_behind.writes == 0 && strcmp(left_behind.palette, edited()) == 0);
+}
+
+/* A change that could not be saved is dropped as well, and nothing is "not saved" any more. */
+static void check_an_edit_drops_what_was_not_saved(void) {
+    const file_change folder[] = {ROOFTOPS,
+                                  THE_LIBRARY,
+                                  {.failing_writes = LUDO_FILE_FAILED},
+                                  {30, "palette.ludo", edited(), 0, 0}};
+    static const held script[] = {SET_DARK_BLUE("f0a050")};
+    const char *const not_saved = written("not saved", 890, 99, 16, DANGER);
+    const char *const shows[] = {in_frame(60, DARK_BLUE_IS(ORANGE)), in_frame(60, not_saved),
+                                 in_frame(61, DARK_BLUE_IS(GREEN)), in_frame(61, DROPPED_BELOW)};
+    const play how = {.frames = 61,
+                      .script = script,
+                      .script_count = COUNT(script),
+                      .changes = folder,
+                      .change_count = COUNT(folder),
+                      .shows = shows,
+                      .show_count = COUNT(shows)};
+    LUDO_CHECK(never_does("tools.ludo", how, in_frame(61, not_saved)));
+}
+
+/* ---- A file that is damaged, unreadable or gone -------------------------------------------- */
+
+#define READ_ONLY written("palette.ludo is read-only", 30, 99, 16, DANGER)
+#define TEN_SLOTS written("10 slots in palette.ludo", 30, 99, 16, DIM)
+
+/* As an editor that saves in place leaves it for a moment: cut in the middle, or empty. */
+static void check_a_damaged_file_is_read_only_until_it_is_mended(void) {
+    static char half[8192];
+    (void)snprintf(half, sizeof half, "%.*s", (int)(strlen(rooftops()) / 4), rooftops());
+    const char *const damaged[] = {half, ""};
+    static const held script[] = {WAIT(61), SET_DARK_BLUE("f0a050"), WAIT(52),
+                                  SET_DARK_BLUE("f0a050")};
+    const char *const shows[] = {
+        in_frame(61, READ_ONLY),
+        in_frame(61, READ_AGAIN),
+        in_frame(121, TEN_SLOTS),
+        in_frame(121, DARK_BLUE_IS(GREEN)),
+        in_frame(127, DARK_BLUE_IS(ORANGE)),
+    };
+    for (size_t i = 0; i < COUNT(damaged); i++) {
+        const file_change folder[] = {ROOFTOPS,
+                                      THE_LIBRARY,
+                                      {30, "palette.ludo", damaged[i], 0, 0},
+                                      {90, "palette.ludo", edited(), 0, 0}};
+        LUDO_CHECK(
+            tools_play(script, COUNT(script), 130, folder, COUNT(folder), shows, COUNT(shows)));
+        /* The one of the mended file. */
+        LUDO_CHECK(left_behind.writes == 1 && is_taken_by_ludo(left_behind.palette));
+    }
+}
+
+/* palette_outside.ludo sees that the message comes once, though the file is tried each second. */
+static void check_a_file_that_cannot_be_read_for_a_while(void) {
+    const file_change folder[] = {
+        ROOFTOPS, THE_LIBRARY, {.frame = 30, .failing = LUDO_FILE_FAILED}, {.frame = 90}};
+    const char *const shows[] = {
+        in_frame(61, READ_ONLY),
+        in_frame(61, written("the file could not be read", 30, 119, 8, DANGER)),
+        in_frame(61, SAID("palette.ludo can no longer be read.")),
+        in_frame(121, TEN_SLOTS),
+    };
+    LUDO_CHECK(tools_play(NULL, 0, 121, folder, COUNT(folder), shows, COUNT(shows)));
+}
+
+/* It is tried each second, which is nothing to say. */
+static void check_a_file_that_nobody_may_read(void) {
+    const file_change folder[] = {ROOFTOPS, THE_LIBRARY};
+    const char *const shows[] = {in_frame(61, READ_ONLY)};
+    const play how = {.frames = 61,
+                      .changes = folder,
+                      .change_count = COUNT(folder),
+                      .shows = shows,
+                      .show_count = COUNT(shows)};
+    reads_fail = true;
+    LUDO_CHECK(never_does("tools.ludo", how, "can no longer be read"));
+    reads_fail = false;
+}
+
+/* Neither by itself nor by the change that was under way. Once it is back it works again. */
+static void check_a_deleted_file_is_not_written_again(void) {
+    const file_change folder[] = {ROOFTOPS,
+                                  THE_LIBRARY,
+                                  {.frame = 6, .path = "palette.ludo"},
+                                  {90, "palette.ludo", edited(), 0, 0}};
+    static const held script[] = {SET_DARK_BLUE("f0a050"), KEYS(undo), WAIT(111),
+                                  SET_DARK_BLUE("f0a050")};
+    const char *const shows[] = {
+        in_frame(6, written("This folder has no palette.ludo", 30, 99, 16, DIM)),
+        in_frame(6, SAID("palette.ludo was deleted by another program.")),
+        in_frame(6, SAID_BELOW("Your unfinished change is dropped.")),
+        in_frame(121, DARK_BLUE_IS(GREEN)),
+        in_frame(127, DARK_BLUE_IS(ORANGE)),
+    };
+    LUDO_CHECK(tools_play(script, COUNT(script), 130, folder, COUNT(folder), shows, COUNT(shows)));
+    LUDO_CHECK(left_behind.writes == 1); /* of the file that is back */
+}
+
+/* ---- The tools' own writes ------------------------------------------------------------------- */
+
+/* Two looks later there was no message, and the first change can still be undone. */
+static void check_the_tools_own_writes_are_no_edits(void) {
+    const file_change folder[] = {ROOFTOPS, THE_LIBRARY};
+    static const held script[] = {SET_DARK_BLUE("f0a050"), WAIT(122), KEYS(undo)};
+    const char *const shows[] = {in_frame(130, DARK_BLUE_IS(ORANGE)),
+                                 in_frame(131, DARK_BLUE_IS(DARK_BLUE))};
+    const play how = {.frames = 190,
+                      .script = script,
+                      .script_count = COUNT(script),
+                      .changes = folder,
+                      .change_count = COUNT(folder),
+                      .shows = shows,
+                      .show_count = COUNT(shows)};
+    LUDO_CHECK(never_does("tools.ludo", how, "by another program"));
+    LUDO_CHECK(left_behind.writes == 2 && strcmp(left_behind.palette, rooftops()) == 0);
+}
+
+/* A game that gets its library while the tools are open is no longer warned. */
+static void check_the_library_is_looked_for_again(void) {
+    const file_change folder[] = {ROOFTOPS,
+                                  {30, "libs/nekomata/nekomata.ludo", "library nekomata\n", 0, 0}};
+    const char *const warning = written("palette.ludo will not compile:", 890, 614, 8, DANGER);
+    const char *const shows[] = {in_frame(60, warning)};
+    const play how = {.frames = 61,
+                      .changes = folder,
+                      .change_count = COUNT(folder),
+                      .shows = shows,
+                      .show_count = COUNT(shows)};
+    LUDO_CHECK(never_does("tools.ludo", how, in_frame(61, warning)));
+}
+
+int main(int argc, char **argv) {
+    if (!tools_begin(argc, argv)) {
+        return 2;
+    }
+    check_an_edit_shows_within_a_second();
+    check_an_edit_just_before_a_write_wins();
+    check_an_edit_just_before_an_undo_wins();
+    check_an_edit_in_the_middle_of_typing();
+    check_an_edit_drops_any_change_that_has_begun();
+    check_an_edit_drops_what_was_not_saved();
+    check_a_damaged_file_is_read_only_until_it_is_mended();
+    check_a_file_that_cannot_be_read_for_a_while();
+    check_a_file_that_nobody_may_read();
+    check_a_deleted_file_is_not_written_again();
+    check_the_tools_own_writes_are_no_edits();
+    check_the_library_is_looked_for_again();
+    if (ludo_test_failures != 0) {
+        (void)fprintf(stderr, "%d check(s) failed\n", ludo_test_failures);
+        return 1;
+    }
+    (void)puts("ok");
+    return 0;
+}
