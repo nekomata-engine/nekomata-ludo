@@ -93,8 +93,12 @@ pub fn hear(open: !editors.Editors, w: controls.Window)
   open!.off.page += 1 if controls.is_clicked(w, FORWARD) and open.off.page + 1 < pages(open.off)
 end
 
--- At the end, as it was painted.
+-- At the end, as it was painted. An edit from outside may have brought it just now: then it is that slot.
 fn add(open: !editors.Editors, colour: u32)
+  if slot := palette.find_painted(open.palette.document.palette, colour) then
+    open!.palette.document.selected = slot
+    return
+  end
   return if not palette_editor.may_change(open.palette, open!.message)
   if is_full(open.palette) then
     message.say(open!.message, "A palette has 256 slots at most.")

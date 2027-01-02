@@ -210,6 +210,43 @@ static void check_an_edit_drops_what_was_not_saved(void) {
     LUDO_CHECK(never_does("tools.ludo", how, in_frame(61, not_saved)));
 }
 
+/* ---- In the frame that reads the edit ------------------------------------------------------- */
+
+/* Two slots, the second of which has one of the PNGs' colours. */
+#define TWO_SLOTS(painted)                                                                         \
+    "use \"nekomata\"\npub const SLOTS: [2]nekomata.PaletteSlot = {\n"                             \
+    "  { name = \"sky\", colour = 0x000000 },\n  { name = \"new\", painted = 0x" painted           \
+    ", colour = 0x123456 },\n}\n"
+
+/* A click on a pixel goes by the palette that the file has now: the slot of its colour, or none. */
+static void check_a_pixel_is_picked_as_an_edit_comes(void) {
+    static const char *const painted[] = {TWO_SLOTS("ff004d"), TWO_SLOTS("00aa33")};
+    static const char *const selected[] = {"slot 2 of 2", "slot 1 of 2"};
+    static const held script[] = {WAIT(60), CLICK(606, 180), WAIT(1)};
+    for (size_t i = 0; i < COUNT(painted); i++) {
+        const file_change folder[] = {ROOFTOPS,
+                                      THE_LIBRARY,
+                                      PNG("cat.png", ROOFTOPS_CAT),
+                                      {58, "palette.ludo", painted[i], 0, 0}};
+        const char *const shows[] = {in_frame(61, written(selected[i], 890, 126, 16, TEXT)),
+                                     in_frame(63, written(selected[i], 890, 126, 16, TEXT))};
+        LUDO_CHECK(
+            tab_plays(script, COUNT(script), 63, folder, COUNT(folder), shows, COUNT(shows)));
+    }
+}
+
+/* The edit has the PNG's green, which the button under the pointer offers still: one is enough. */
+static void check_a_colour_is_added_as_an_edit_brings_it(void) {
+    const file_change folder[] = {ROOFTOPS,
+                                  THE_LIBRARY,
+                                  PNG("a.png", PICTURE "x\n"),
+                                  {58, "palette.ludo", TWO_SLOTS("00aa33"), 0, 0}};
+    static const held script[] = {WAIT(59), CLICK(640, 524), WAIT(1)};
+    const char *const shows[] = {in_frame(62, written("slot 2 of 2", 890, 126, 16, TEXT))};
+    LUDO_CHECK(tab_plays(script, COUNT(script), 62, folder, COUNT(folder), shows, COUNT(shows)));
+    LUDO_CHECK(left_behind.writes == 0);
+}
+
 /* ---- A file that is damaged, unreadable or gone -------------------------------------------- */
 
 #define READ_ONLY written("palette.ludo is read-only", 30, 99, 16, DANGER)
@@ -435,6 +472,8 @@ int main(int argc, char **argv) {
     check_an_edit_in_the_middle_of_a_slots_drag();
     check_an_edit_closes_every_field();
     check_an_edit_drops_what_was_not_saved();
+    check_a_pixel_is_picked_as_an_edit_comes();
+    check_a_colour_is_added_as_an_edit_brings_it();
     check_a_damaged_file_is_read_only_until_it_is_mended();
     check_a_file_that_cannot_be_read_for_a_while();
     check_an_unsaved_change_outlives_an_unreadable_file();

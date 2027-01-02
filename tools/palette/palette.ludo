@@ -48,6 +48,14 @@ pub fn find(p: Palette, name: []u8) -> ?usize
   return none
 end
 
+-- The slot that a colour of the PNGs belongs to: the first that has it as its painted one.
+pub fn find_painted(p: Palette, rgb: u32) -> ?usize
+  for i in 0..<p.count do
+    return i if painted_or_none(p.slots[i]) == rgb
+  end
+  return none
+end
+
 -- ---------------------------------------------------------------------------
 -- Names
 -- ---------------------------------------------------------------------------

@@ -298,6 +298,34 @@ static void check_a_png_that_changes_is_taken_in(void) {
     LUDO_CHECK(pixel_at(AFTER(0, 1)) == RED);
 }
 
+/* A paint program saves the PNG that is shown, and the tools read half of it. Another one is shown until
+   it is whole, and then the same cell of it again, unless the author went to another in between. */
+static void check_a_png_that_is_read_half_written_comes_back(void) {
+    const file_change folder[] = {ROOFTOPS,
+                                  THE_LIBRARY,
+                                  PNG("a.png", BLUES),
+                                  PNG("m.png", ROOFTOPS_CAT),
+                                  PNG("z.png", PINKS),
+                                  {.frame = 30, .path = "m.png", .text = "half of it"},
+                                  {.frame = 90, .path = "m.png", .text = TWO_REDS}};
+    static const held waits[] = {WAIT(3), NEXT_PNG, NEXT_SPRITE, WAIT(120)};
+    static const held goes_on[] = {WAIT(3), NEXT_PNG, NEXT_SPRITE, WAIT(60), NEXT_PNG, WAIT(60)};
+    const char *const shows[] = {
+        in_frame(60, png_named("m.png")),
+        in_frame(62, png_named("z.png")),
+        in_frame(122, png_named("m.png")),
+        in_frame(122, written("sprite 2", 666, 307, 16, TEXT)),
+    };
+    LUDO_CHECK(
+        tab_plays(waits, COUNT(waits), 122, folder, COUNT(folder), shows, COUNT(shows)));
+    LUDO_CHECK(pixel_at(AFTER(0, 1)) == RED);
+    const char *const stays[] = {in_frame(62, png_named("z.png")),
+                                 in_frame(69, png_named("a.png")),
+                                 in_frame(125, png_named("a.png"))};
+    LUDO_CHECK(
+        tab_plays(goes_on, COUNT(goes_on), 125, folder, COUNT(folder), stays, COUNT(stays)));
+}
+
 /* One that is added later is shown. */
 static void check_a_folder_without_a_png_says_so(void) {
     const file_change folder[] = {ROOFTOPS,
@@ -342,6 +370,7 @@ int main(int argc, char **argv) {
     check_the_arrows_go_to_other_pngs();
     check_what_cannot_be_read_is_named_and_skipped();
     check_a_png_that_changes_is_taken_in();
+    check_a_png_that_is_read_half_written_comes_back();
     check_a_folder_without_a_png_says_so();
     check_too_many_pngs_are_told();
     if (ludo_test_failures != 0) {
