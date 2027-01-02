@@ -20,9 +20,15 @@ const RATES:       [4]u32    = { 6, 8, 12, 24 }
 const RATE_LABELS: [4]string = { "6", "8", "12", "24" }
 pub const FIRST_RATE: usize = 1
 
-const RENAME:    usize = 0
-const DUPLICATE: usize = 1
-const DELETE:    usize = 2
+type RowButton = enum
+  rename
+  duplicate
+  delete
+end
+
+const ROW_BUTTONS: [animation_layout.ROW_BUTTONS]RowButton = {
+  RowButton.rename, RowButton.duplicate, RowButton.delete,
+}
 const ROW_LABELS: [animation_layout.ROW_BUTTONS]string = { "ren", "dup", "del" }
 
 -- ---------------------------------------------------------------------------
@@ -68,9 +74,9 @@ fn hear_rows(open: !editors.Editors, w: controls.Window)
       switch_mode(open!, first + i) if may_change(open!)
       return
     end
-    for button in 0..<animation_layout.ROW_BUTTONS do
-      if controls.is_clicked(w, animation_layout.row_button(r, button)) then
-        press(open!, button, first + i) if may_change(open!)
+    for place in 0..<ROW_BUTTONS.len do
+      if controls.is_clicked(w, animation_layout.row_button(r, place)) then
+        press(open!, ROW_BUTTONS[place], first + i) if may_change(open!)
         return
       end
     end
@@ -88,20 +94,35 @@ fn switch_mode(open: !editors.Editors, number: usize)
   animation_commands.set_mode(open!.animation.document, number, mode)
 end
 
-fn press(open: !editors.Editors, button: usize, number: usize)
-  if button == RENAME then
-    animation_name.open(open!.animation, number)
-  elseif button == DUPLICATE then
-    return if not may_add(open!) or not may_add_frames(open!, number)
-    animation_commands.duplicate(open!.animation.document, number)
-    animation_rows.bring_into_view(open!.animation, number + 1)
-    animation_name.open(open!.animation, number + 1)
-  elseif open.animation.document.animations.count == 1 then
-    message.say(open!.message, "A file keeps one animation at least.")
-  else
-    animation_commands.delete(open!.animation.document, number)
-    animation_rows.keep_in_view(open!.animation)
+fn press(open: !editors.Editors, button: RowButton, number: usize)
+  match button do
+    rename then
+      animation_name.open(open!.animation, number)
+    end
+    duplicate then
+      duplicate(open!, number)
+    end
+    delete then
+      delete(open!, number)
+    end
   end
+end
+
+-- The copy's name opens at once.
+fn duplicate(open: !editors.Editors, number: usize)
+  return if not may_add(open!) or not may_add_frames(open!, number)
+  animation_commands.duplicate(open!.animation.document, number)
+  animation_rows.bring_into_view(open!.animation, number + 1)
+  animation_name.open(open!.animation, number + 1)
+end
+
+fn delete(open: !editors.Editors, number: usize)
+  if open.animation.document.animations.count == 1 then
+    message.say(open!.message, "A file keeps one animation at least.")
+    return
+  end
+  animation_commands.delete(open!.animation.document, number)
+  animation_rows.keep_in_view(open!.animation)
 end
 
 fn may_add(open: !editors.Editors) -> bool
@@ -137,9 +158,10 @@ pub fn draw_row(it: anim.Animation, is_only: bool, r: controls.Box, w: controls.
   mode: string = "loop"
   mode = "once" if it.mode == anim.Mode.once
   controls.draw_button(screen!, w, animation_layout.row_mode(r), mode, { size = controls.SMALL })
-  for i in 0..<animation_layout.ROW_BUTTONS do
+  for i in 0..<ROW_BUTTONS.len do
+    deletes := ROW_BUTTONS[i] == RowButton.delete
     controls.draw_button(screen!, w, animation_layout.row_button(r, i), ROW_LABELS[i],
-                         { size = controls.SMALL, is_danger = i == DELETE, is_off = i == DELETE and is_only })
+                         { size = controls.SMALL, is_danger = deletes, is_off = deletes and is_only })
   end
 end
 
