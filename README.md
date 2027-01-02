@@ -29,52 +29,15 @@ Clone this repository, and give the tools the folder that has your game's `palet
 ludo tool tools.ludo my_game/
 ```
 
-A game without a `palette.ludo` gets a first palette from the colours of its PNGs, those in `libs/` left out.
-Pico-8's colours have their usual names, and any other is `colour_` and its number. With more than 256
-colours it takes the 256 used most, and without a PNG it is Pico-8's sixteen. Nothing is written until you
-press *Make the file* or change something.
+The tab *Palette* shows each colour with its name. Click one and turn its dials, or type its hex value. Each
+change is saved at once, and on Linux a game that runs beside the tools takes it on, in its code and in its
+sprites alike. The PNGs are never written. A game without a `palette.ludo` gets a first palette from their
+colours.
 
-The tab *Palette* shows each slot with its name, its colour and, in a band at its right, its painted
-colour. A click selects one. To give it another colour, click the hex value, type six digits and press
-Enter. Escape leaves the colour as it was.
+![The Palette tab on Rooftops, with its dark blue changed to green](docs/palette-tab.png)
 
-The four dials set red, green and blue, or hue, saturation and value, and *light*: how bright the
-colour looks, from 0 for black to 100 for white. Turning it keeps the hue. Drag a dial up or down, or turn the
-wheel over it. Ctrl turns finely, and Shift goes from one round number to the next. A double click opens a
-field for an exact number, and a right click takes the painted colour's own. *Reset to painted* does so for
-the whole colour. While the slot stays selected, turning saturation, value or light to an end and back
-brings the hue back.
-
-*Add* puts a slot at the end and *Insert* one after the selected, each with the colour of the one before it.
-*Delete* takes the selected one away. A click on its name lets you type another. To move a slot, drag its
-swatch to another's place, or hold Alt and press the arrow keys. Code asks for colours by name, so moving a
-slot changes nothing in the game. After a deletion or a new name, the game's compile errors name the places
-that still have the old one, and the game goes on as it was until you have changed them.
-
-Hold Shift and click another swatch to make a colour ramp: the slots between it and the selected one take
-evenly spaced colours, and the two keep theirs. The colours go straight from one to the other, so two hues
-far apart pass through duller ones. For a ramp that shifts its hue, set a colour in the middle and make two.
-*Greyscale*, or the key L, shows each swatch as the grey of its lightness, to check that the steps are even.
-The palette keeps its colours, and the bands of the painted ones stay as they are.
-
-Beside the swatches is a sprite of one of the game's PNGs, as it was painted and with the palette. Arrows
-go to the next one, a click on a pixel selects its colour, and a red cross is on each pixel whose colour the
-palette does not have. The PNGs are never written. Below it are the colours of all the PNGs that are off the
-palette, each with a button that adds it as a slot. A colour that you paint while the tools are open is there soon
-after you save the PNG.
-
-Each change is saved at once, and on Linux a game that runs beside the tools takes it on. Ctrl+Z takes back
-one change after the other, and saves too. When the file cannot be written, the tab says *not saved* and
-keeps the change, and the next one is saved with it.
-
-You can edit `palette.ludo` in a text editor at the same time. The file on the disk always wins: within a
-second the tab shows what you saved there and says that it read the file again. A change that was not
-finished or not saved in the tools is dropped, and Ctrl+Z starts afresh. A file that you delete is not
-written again by itself: the tab shows a first palette in its place.
-
-The tools read the form that [`nekomata.ludo`](libs/nekomata/nekomata.ludo) shows for a palette, with any
-spacing and with comments. They write the whole file, in the spacing of that form and without the comments. A
-file with anything else in it is read-only: it is shown with the line and the reason, and never written.
+[The Palette tab](docs/palette-tab.md) describes all of it: colour ramps, greyscale, the preview of a sprite, adding
+and renaming colours, and your text editor at the same time.
 
 ## Work on it
 
@@ -84,6 +47,11 @@ compiler that has ASan, such as gcc. The first run fetches ludo, at the commit t
 
 `make tools-test` plays the tools' tests alone, and `make tools-test TEST=play_tools_NAME` those of
 `tests/test_tools_NAME.c`.
+
+`make window-check` recolours Rooftops, ludo's example, from the tools while it runs, both in real windows. It
+finishes in seconds once ludo is built with its window. For that it needs CMake and some headers, which
+`.deps/ludo/tools/build-sdl3.sh --packages` lists for Debian and Ubuntu, and besides them
+`xvfb libxtst6 mesa-vulkan-drivers`.
 
 `make format` formats the C files of the tests. It needs [uv](https://docs.astral.sh/uv/).
 

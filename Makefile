@@ -18,7 +18,7 @@ PLAYED = $(BUILD)/played
 TOOLS_TESTS = $(patsubst tests/test_%.c,play_%,$(wildcard tests/test_tools*.c))
 TEST ?= play_tools
 
-.PHONY: check $(TOOLS_TESTS:%=run-%) run-play_library run-play_reload tools-test played ludo version-check format format-check clean
+.PHONY: check $(TOOLS_TESTS:%=run-%) run-play_library run-play_reload tools-test window-check played ludo version-check format format-check clean
 
 check: version-check ludo
 	@$(MAKE) --no-print-directory -j$(JOBS) -C "$(LUDO)" -f Makefile -f "$(CURDIR)/tests/ludo.mk" CC="$(TEST_CC)" \
@@ -36,6 +36,13 @@ tools-test: ludo played
 	@$(MAKE) --no-print-directory -j$(JOBS) -C "$(LUDO)" -f Makefile -f "$(CURDIR)/tests/ludo.mk" CC="$(TEST_CC)" \
 	  HERE="$(CURDIR)" BUILD="$(CURDIR)/$(BUILT)" "$(CURDIR)/$(BUILT)/$(TEST)"
 	$(BUILT)/$(TEST) $(PLAYED)
+
+# The tools and a game in two real windows, which takes ludo with its window, and so SDL3. tools/check-window.py
+# says what else it needs, and ludo's tools/build-sdl3.sh --packages what SDL3 does.
+# -w: warnings about ludo are for ludo's checks to give, and not every compiler has the same.
+window-check: ludo
+	@$(MAKE) --no-print-directory -C "$(LUDO)" CC="$(TEST_CC)" CFLAGS=-w BUILD="$(CURDIR)/$(BUILT)" play
+	tools/check-window.py $(BUILT)/play/ludo "$(LUDO)"
 
 # What the tests play: the library and the tools as they stand here, and a palette that a game has.
 played:

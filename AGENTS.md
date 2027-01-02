@@ -14,7 +14,8 @@ ludo at the same time.
   the other files have a part of it each, such as the dials or the preview of a sprite.
   `tools/art.ludo` finds the game's PNGs and hears of their changes, and `tools/art_colours.ludo` counts their
   colours. `tools/editors.ludo` is the one value with what every tab has open. The scripts in `tools/` are the
-  repository's.
+  repository's: `check-window.py` plays the tools and a game in two real windows, for `make window-check`.
+- `docs/palette-tab.md`: the manual of the Palette tab, for authors.
 - `tests/`: `nekomata.ludo` is the library's own test program. `test_library.c` plays it and each mistake
   that stops with a message, and `test_reload.c` saves files while a game runs. `test_tools.c` plays the
   tools with scripted hands over a folder in memory, in the words of `tools_play.h`. Each `test_tools_*.c`
@@ -32,7 +33,7 @@ ludo at the same time.
   names the function, and has a row in `test_library.c`
 - **add to the tools** → a control knows nothing of what it stands for. Input changes what is open, drawing
   changes nothing. A change to a palette is a command in `palette_document.ludo`. Each feature has a file of its own
-  where it can, as `palette_hex.ludo` has, and a play in `tests/`
+  where it can, as `palette_hex.ludo` has, and a play in `tests/`. What an author sees of it goes in `docs/palette-tab.md`
 - **change the library** → raise its version line if that version has a tag. Never edit a game's copy
 - **look for a ticket** → they are in this repository; the palette editor is nekomata-engine/nekomata-ludo#2.
   Its spec, and tickets for the language, are in `ludo-lang/ludo`. Write issue numbers in full, as the

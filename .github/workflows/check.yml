@@ -18,3 +18,19 @@ jobs:
         run: pip install uv
       - name: Formatting
         run: make format-check
+
+  window:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch ludo at LUDO_COMMIT
+        run: make ludo
+      - name: Install what SDL3 is built with, an X server and a Vulkan driver in software
+        run: sudo apt-get update && sudo apt-get install -y $(.deps/ludo/tools/build-sdl3.sh --packages) xvfb libxtst6 mesa-vulkan-drivers
+      # ludo's script is the pin (release, checksum, flags), so its hash is the key.
+      - uses: actions/cache@v4
+        with:
+          path: .deps/ludo/.deps/sdl3
+          key: sdl3-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.deps/ludo/tools/build-sdl3.sh') }}
+      - name: The tools recolour Rooftops while it runs, in two real windows
+        run: make window-check
