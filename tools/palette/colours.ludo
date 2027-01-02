@@ -185,6 +185,12 @@ pub fn rgb_of(c: Lab) -> u32
   pack(unit_of_lab(c))
 end
 
+-- On the straight way from one to the other, where `part` of it is behind: 0 is the one, 1 the other.
+pub fn between(from: Lab, to: Lab, part: f64) -> Lab
+  return { l = from.l + (to.l - from.l) * part, a = from.a + (to.a - from.a) * part,
+           b = from.b + (to.b - from.b) * part }
+end
+
 -- ---------------------------------------------------------------------------
 -- A colour as its dials show it
 -- ---------------------------------------------------------------------------

@@ -8,6 +8,8 @@
 enum { TEXT = 0xd4d4d4, ACCENT = 0x569cd6 };
 
 static const ludo_key enter[] = {LUDO_KEY_ENTER};
+static const ludo_key shift[] = {LUDO_KEY_LEFT_SHIFT};
+static const ludo_key letter_l[] = {LUDO_KEY_L};
 static const ludo_key undo[] = {LUDO_KEY_LEFT_CONTROL, LUDO_KEY_Z};
 static const ludo_key alt_right[] = {LUDO_KEY_LEFT_ALT, LUDO_KEY_RIGHT};
 
@@ -24,6 +26,8 @@ static const ludo_key alt_right[] = {LUDO_KEY_LEFT_ALT, LUDO_KEY_RIGHT};
 #define DELETE 1190, 580
 #define INSERT 1070, 580
 #define NEXT_SPRITE 840, 310
+#define GREYSCALE 700, 370
+#define RED 100, 390
 /* A hand of tools_play.h at one of these. */
 #define ON(hand, ...) hand(__VA_ARGS__)
 
@@ -115,6 +119,57 @@ static void check_a_slots_drag_is_heard_by_nothing_else(void) {
     LUDO_CHECK(left_behind.writes == 0 && strcmp(left_behind.palette, rooftops()) == 0);
 }
 
+/* Shift and a click on a swatch close an open field, whose text is not entered, and make the ramp.
+   What is typed after that is nobody's, and L is greyscale again. */
+static void check_a_ramp_is_made_while_a_field_is_open(void) {
+    const file_change folder[] = {ROOFTOPS, THE_LIBRARY};
+    static const held to_hex[] = {ON(CLICK, HEX), TYPE("12"),  CLICK_WITH(shift, 100, 390),
+                                  TYPE("34"),     KEYS(enter), KEYS(letter_l)};
+    static const held to_name[] = {ON(CLICK, NAME), TYPE("x"),   CLICK_WITH(shift, 100, 390),
+                                   TYPE("y"),       KEYS(enter), KEYS(letter_l)};
+    /* black, a ramp of three, and red, which is grey at the end */
+    const char *const shows[] = {
+        in_frame(4, written("slot 1 of 10", 890, 126, 16, TEXT)),
+        in_frame(8, filled(42, 312, 121, 151, 0xff004d)),
+        in_frame(9, filled(42, 312, 121, 151, 0x8a8a8a)),
+    };
+    play how = tab_play(to_hex, COUNT(to_hex), 9, folder, COUNT(folder), shows, COUNT(shows));
+    LUDO_CHECK(never_does("tools.ludo", how, in_frame(4, HEX_IS_OPEN)));
+    LUDO_CHECK(left_behind.writes == 1);
+    LUDO_CHECK(strstr(left_behind.palette,
+                      "\"black\",                           colour = 0x000000") != NULL);
+    LUDO_CHECK(strstr(left_behind.palette, "painted = 0x1d2b53, colour = 0x1d2b53") == NULL);
+    how = tab_play(to_name, COUNT(to_name), 9, folder, COUNT(folder), shows, COUNT(shows));
+    LUDO_CHECK(never_does("tools.ludo", how, in_frame(4, NAME_IS_OPEN)));
+    LUDO_CHECK(left_behind.writes == 1);
+    LUDO_CHECK(strstr(left_behind.palette, "\"black\"") != NULL);
+}
+
+/* L in the middle of a slot's drag changes the view and not the drag, which ends on the button for
+   it without pressing it. */
+static void check_greyscale_during_a_drag(void) {
+    const file_change folder[] = {ROOFTOPS, THE_LIBRARY};
+    static const held script[] = {
+        ON(CLICK, BLACK),
+        ON(PRESS, RED),
+        {.frames = 1,
+         .keys = letter_l,
+         .key_count = COUNT(letter_l),
+         .pointer = {ON(AT, DARK_BLUE), .down = 1u << LUDO_POINTER_LEFT}},
+        ON(PRESS, GREYSCALE),
+        ON(POINT, GREYSCALE),
+        WAIT(1),
+    };
+    const char *const shows[] = {
+        in_frame(4, filled(42, 312, 121, 151, 0x8a8a8a)),
+        in_frame(4, outlined(175, 136, 122, 150, 5, ACCENT)), /* it would land here */
+        in_frame(7, filled(42, 312, 121, 151, 0x8a8a8a)),
+    };
+    const play how = tab_play(script, COUNT(script), 7, folder, COUNT(folder), shows, COUNT(shows));
+    LUDO_CHECK(plays(&how));
+    LUDO_CHECK(left_behind.writes == 0);
+}
+
 /* As where the pointer could not be kept in its place: it goes over a pixel and a swatch, and is
    let go on Delete. The picture with the palette follows the drag all the while. */
 static void check_a_dials_drag_is_heard_by_nothing_else(void) {
@@ -200,6 +255,8 @@ int main(int argc, char **argv) {
     check_a_pixel_is_picked_while_a_number_is_typed();
     check_a_slots_drag_is_heard_by_nothing_else();
     check_a_dials_drag_is_heard_by_nothing_else();
+    check_a_ramp_is_made_while_a_field_is_open();
+    check_greyscale_during_a_drag();
     check_a_hue_goes_with_its_slot();
     check_no_slot_gets_the_hue_of_another();
     if (ludo_test_failures != 0) {

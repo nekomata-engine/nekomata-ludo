@@ -74,11 +74,14 @@ pub fn look(e: !PaletteEditor, folder: $.storage.Folder, m: !message.Message)
   say_what_happened(e, is_dropping, m!) if not is_first and not is_still_unreadable
 end
 
--- Whether there is something that the file does not have. Each field of the tab belongs here, and a
--- drag is a change that the document has begun.
+-- Each text field of the tab belongs here.
+pub fn has_open_field(e: PaletteEditor) -> bool
+  e.hex.is_open or e.name.is_open or e.dials.dials.field.is_open
+end
+
+-- Whether there is something that the file does not have. A drag is a change that the document has begun.
 fn has_unfinished(e: PaletteEditor) -> bool
-  return true if e.hex.is_open or e.name.is_open or e.dials.dials.field.is_open
-  e.document.is_changing or e.document.is_unsaved or e.not_saved
+  has_open_field(e) or e.document.is_changing or e.document.is_unsaved or e.not_saved
 end
 
 fn version_of(folder: $.storage.Folder) -> u64

@@ -9,6 +9,7 @@ use "./tools/art.ludo"
 use "./tools/editors.ludo"
 use "./tools/palette/palette_document.ludo"
 use "./tools/palette/palette_editor.ludo"
+use "./tools/palette/palette_greyscale.ludo"
 use "./tools/palette/palette_tab.ludo"
 use "./tools/palette/preview.ludo"
 use "./tools/window/controls.ludo"
@@ -49,6 +50,7 @@ frame(screen: !Target, scratch: !Scratch)
   palette_editor.save(open!.palette, project, open!.message)
   preview.turn(open!.preview, pngs, project) if preview.needs_turn(open.preview, pngs.changes)
   preview.recolour(open!)
+  palette_greyscale.follow(open!)
   preview.keep(open!.preview, settings)
 
   controls.fill(screen!, { w = $.graphics.canvas_size.x, h = $.graphics.canvas_size.y }, theme.back())

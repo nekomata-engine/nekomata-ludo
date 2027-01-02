@@ -8,6 +8,7 @@
 -- `persist` in each frame that marks it, as input marks what is open. So the document only notes what
 -- the history is to do, and `keep` does it once, after the input of a frame that needs it.
 
+use "./colours.ludo"
 use "./palette.ludo"
 
 pub const MOST_STEPS: usize = 64 -- with more, the oldest is forgotten
@@ -186,5 +187,25 @@ pub fn rename_selected(d: !Document, name: []u8)
   return if not d.is_changing
   d!.palette.slots[d.selected].name.clear()
   d!.palette.slots[d.selected].name.append(name)
+  finish_change(d!) if is_alone
+end
+
+-- The slots between the selected one and `to` get evenly spaced colours from the one's to the other's.
+pub fn make_ramp(d: !Document, to: usize)
+  first := d.selected
+  last  := to
+  if to < d.selected then
+    first = to
+    last = d.selected
+  end
+  return if last - first < 2
+  is_alone := begin_change(d!)
+  return if not d.is_changing
+  from := colours.lab_of(d.palette.slots[first].colour)
+  until := colours.lab_of(d.palette.slots[last].colour)
+  for i in first + 1..<last do
+    part := (i - first) as f64 / (last - first) as f64
+    d!.palette.slots[i].colour = colours.rgb_of(colours.between(from, until, part))
+  end
   finish_change(d!) if is_alone
 end

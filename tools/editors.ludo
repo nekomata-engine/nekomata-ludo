@@ -2,12 +2,14 @@
 -- what another has, unsaved changes too. tools.ludo keeps it.
 
 use "./palette/palette_editor.ludo"
+use "./palette/palette_greyscale.ludo"
 use "./palette/preview.ludo"
 use "./window/message.ludo"
 
 pub type Editors = struct
-  tab:     usize = 0 -- the one that is shown
-  message: message.Message = {}
-  palette: palette_editor.PaletteEditor = {}
-  preview: preview.Preview -- `preview.make` gives it, as its images are made before the first frame
+  tab:       usize = 0 -- the one that is shown
+  message:   message.Message = {}
+  palette:   palette_editor.PaletteEditor = {}
+  greyscale: palette_greyscale.Greyscale = {} -- apart from `palette`, which starts afresh with its file
+  preview:   preview.Preview -- `preview.make` gives it, as its images are made before the first frame
 end

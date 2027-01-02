@@ -46,6 +46,12 @@ swatch to another's place, or hold Alt and press the arrow keys. Code asks for c
 slot changes nothing in the game. After a deletion or a new name, the game's compile errors name the places
 that still have the old one, and the game goes on as it was until you have changed them.
 
+Hold Shift and click another swatch to make a colour ramp: the slots between it and the selected one take
+evenly spaced colours, and the two keep theirs. The colours go straight from one to the other, so two hues
+far apart pass through duller ones. For a ramp that shifts its hue, set a colour in the middle and make two.
+*Greyscale*, or the key L, shows each swatch as the grey of its lightness, to check that the steps are even.
+The palette keeps its colours, and the bands of the painted ones stay as they are.
+
 Beside the swatches is a sprite of one of the game's PNGs, as it was painted and with the palette. Arrows
 go to the next one, a click on a pixel selects its colour, and a red cross is on each pixel whose colour the
 palette does not have. The PNGs are never written.

@@ -1,0 +1,52 @@
+-- The swatches as the greys of their lightness, to see whether the steps of a colour ramp are even. It
+-- is only a view: the palette has its colours all the while.
+
+use "../editors.ludo"
+use "../window/controls.ludo"
+use "../window/keys.ludo"
+use "./colours.ludo"
+use "./palette.ludo"
+use "./palette_editor.ludo"
+
+const BUTTON: controls.Box = { x = 594.0, y = 354.0, w = 272.0, h = 36.0 }
+
+-- ludo's interpreter is slow at this maths, so the greys are kept until the colours are others. At
+-- first all are black, whose grey is black too.
+pub type Greyscale = struct
+  is_on:   bool = false
+  colours: [palette.MOST_SLOTS]u32 = { [_] = 0 } -- that the slots had last
+  greys:   [palette.MOST_SLOTS]u32 = { [_] = 0 } -- of these
+end
+
+fn grey_of(colour: u32) -> u32
+  colours.rgb_of({ l = colours.lab_of(colour).l, a = 0.0, b = 0.0 })
+end
+
+pub fn hear(open: !editors.Editors, w: controls.Window)
+  turn(open!.greyscale) if not palette_editor.is_empty(open.palette) and controls.is_clicked(w, BUTTON)
+end
+
+-- L alone.
+pub fn hear_shortcut(open: !editors.Editors)
+  return if palette_editor.is_empty(open.palette) or keys.is_control_down() or keys.is_alt_down()
+  turn(open!.greyscale) if $.input.key_pressed($.input.Key.l)
+end
+
+fn turn(g: !Greyscale)
+  g!.is_on = not g.is_on
+end
+
+-- Once in each frame, after everything that can change the palette.
+pub fn follow(open: !editors.Editors)
+  return if not open.greyscale.is_on
+  for i in 0..<open.palette.document.palette.count do
+    colour := open.palette.document.palette.slots[i].colour
+    continue if open.greyscale.colours[i] == colour
+    open!.greyscale.colours[i] = colour
+    open!.greyscale.greys[i] = grey_of(colour)
+  end
+end
+
+pub fn draw(g: Greyscale, w: controls.Window, screen: !Target)
+  controls.draw_button(screen!, w, BUTTON, "Greyscale (L)", { is_on = g.is_on })
+end
