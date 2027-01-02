@@ -85,8 +85,8 @@ pub fn draw(e: animation_editor.AnimationEditor, screen: !Target)
   end
 end
 
--- The blocks are not to be seen through it.
-fn draw_beside(text: []u8, colour: $.Color, b: controls.Box, screen: !Target)
+-- Right of a field. What is there is not to be seen through it.
+pub fn draw_beside(text: []u8, colour: $.Color, b: controls.Box, screen: !Target)
   shown := controls.fitting(text, b.w - 16.0, controls.SMALL)
   controls.fill(screen!, { x = b.x, y = b.y, w = controls.width(shown, controls.SMALL) + 16.0, h = b.h },
                 theme.back())

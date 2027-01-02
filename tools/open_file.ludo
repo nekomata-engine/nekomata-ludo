@@ -7,6 +7,7 @@
 -- The file on the disk always wins: `look` takes what another program did to it, and nothing is written over
 -- that. But a file that cannot be read for a while is no other file: what was read stays.
 
+use "./letters.ludo"
 use "./window/message.ludo"
 
 pub const LONGEST_PATH: usize = 1024 -- in bytes; a name has 255 letters at most on every system
@@ -42,6 +43,10 @@ end
 -- before.
 pub fn open(f: !OpenFile, path: []u8)
   f! = of(path)
+end
+
+pub fn is_at(f: OpenFile, path: []u8) -> bool
+  letters.is_same(f.path.view(), path)
 end
 
 -- The folder is to be looked at now.
@@ -116,6 +121,39 @@ pub fn write(f: !OpenFile, folder: $.storage.Folder, bytes: []u8)
   f!.version = version_of(folder, f.path.view())
 end
 
+-- Makes a file with these bytes, for an editor to open. It is never written over one that there is. False where there
+-- is none then.
+pub fn make(folder: $.storage.Folder, path: []u8, bytes: []u8) -> bool
+  return false if is_there(folder, path)
+  $.storage.write_file(folder, path, bytes) rescue _err then
+    return false
+  end
+  true
+end
+
+-- Gives the open file another path, and all goes on: what the editor has, undo too, is for the file with its new name.
+-- After a `look` in the same frame that gave nothing. False where the file has its old name still, as where another has
+-- the new one. One that is read-only, or cannot be read, can have another name too.
+pub fn rename(f: !OpenFile, folder: $.storage.Folder, to: []u8) -> bool
+  $.storage.rename_file(folder, f.path.view(), to) rescue _err then
+    return false
+  end
+  f!.path.clear()
+  f!.path.append(to)
+  return true if f.is_unreadable -- what it has now is not what was read, perhaps
+  version := version_of(folder, to)
+  f!.version = version if version != NO_FILE and version != UNREADABLE -- else the next look finds it
+  true
+end
+
+-- False where it is still there. Otherwise the editor is to open another.
+pub fn delete(f: OpenFile, folder: $.storage.Folder) -> bool
+  $.storage.delete_file(folder, f.path.view()) rescue _err then
+    return false
+  end
+  true
+end
+
 -- To be called where the author wants a change that cannot be.
 pub fn say_why_not(f: OpenFile, m: !message.Message)
   say(m!, f, "is read-only. Nothing can be changed here.") if f.is_unreadable or f.state == State.read_only
@@ -167,9 +205,10 @@ fn say_what_happened(f: OpenFile, version: u64, has_unfinished: bool, m: !messag
   message.add(m!, "Your unfinished change is dropped.") if has_unfinished
 end
 
-const LONGEST_SAID: usize = 56 -- of a path, so that the longest message has room for it
+const LONGEST_SAID: usize = 41 -- of a path: it is in the first of the message's three lines, and a short word too
 
-fn say(m: !message.Message, f: OpenFile, what: string)
+-- A message that begins with the file's path.
+pub fn say(m: !message.Message, f: OpenFile, what: []u8)
   path := f.path.view()
   if path.len <= LONGEST_SAID then
     message.say(m!, path)

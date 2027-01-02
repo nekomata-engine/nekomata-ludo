@@ -94,10 +94,33 @@ frame(screen: !Target, scratch: !Scratch)
     editor!.has_unfinished = true
     open_file.write(editor!.file, project, "n")
     $.assert(open_file.may_write(editor.file) and not editor.file.is_not_saved, "a write makes it")
-  else
+  elseif frames == 14 then
     $.assert(look(editor!, project, said!), "it was changed")
-    $.assert(says(said, "...s_far_too_long_for_a_message_of_the_tools_window.ludo was changed by another program and was read again. Your unfinished change is dropped."),
+    $.assert(says(said, "...for_a_message_of_the_tools_window.ludo was changed by another program and was read again. Your unfinished change is dropped."),
              "a long name leaves the rest its room")
+  elseif frames == 15 then
+    open_file.open(editor!.file, "letters/a.ludo")
+    _ = look(editor!, project, said!)
+    $.assert(not open_file.rename(editor!.file, project, "letters/other.ludo"), "another file has this name")
+    $.assert(open_file.is_at(editor.file, "letters/a.ludo") and has(editor, "f"), "and all is as it was")
+    $.assert(open_file.rename(editor!.file, project, "letters/b.ludo"), "this name is free")
+    $.assert(not look(editor!, project, said!) and has(editor, "f"), "another name is no news")
+    open_file.write(editor!.file, project, "g")
+    $.assert(not editor.file.is_not_saved, "and it is written there from now on")
+  elseif frames == 16 then
+    $.assert(not open_file.is_there(project, "letters/a.ludo"), "the old name is gone")
+    $.assert(not open_file.make(project, "letters/b.ludo", "x"), "none is made over another")
+    $.assert(open_file.make(project, "letters/a.ludo", "h"), "but where there is none")
+    $.assert(not look(editor!, project, said!) and has(editor, "f"), "which is not the open one")
+    $.assert(open_file.delete(editor.file, project), "the open one goes")
+    $.assert(not open_file.is_there(project, "letters/b.ludo"), "and is no longer there")
+    $.assert(not open_file.delete(editor.file, project), "nothing is there to delete")
+  elseif frames == 17 then
+    open_file.open(editor!.file, "letters/a.ludo")
+    $.assert(look(editor!, project, said!) and has(editor, "h"), "the one that was made opens")
+    $.assert(not open_file.delete(editor.file, project) and not look(editor!, project, said!), "it cannot be deleted")
+    $.assert(not open_file.rename(editor!.file, project, "letters/c.ludo"), "nor renamed")
+    $.assert(not look(editor!, project, said!) and open_file.may_write(editor.file), "and goes on as it was")
     $.print("each file had its own")
   end
 end

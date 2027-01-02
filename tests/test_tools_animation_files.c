@@ -82,7 +82,7 @@ static void check_long_names(void) {
     LUDO_CHECK(tab_plays(script, COUNT(script), 4, folder, COUNT(folder), shows, COUNT(shows)));
 }
 
-/* Nineteen are shown. The wheel goes to the others, and so does Page Up from the first. Of more
+/* Eighteen are shown. The wheel goes to the others, and so does Page Up from the first. Of more
    than 64 the rest is counted. */
 static void check_a_long_list(void) {
     enum { FILES = 70 };
@@ -93,16 +93,16 @@ static void check_a_long_list(void) {
         folder[i + 1] = (file_change){.path = paths[i], .text = ONE("a")};
     }
     static const held script[] = {OPEN_ANIMATION, WHEEL(100, 300, -2) /* in 3 */, KEYS(page_up),
-                                  WHEEL(100, 300, 1000) /* in 6 */, CLICK(100, 580)};
+                                  WHEEL(100, 300, 1000) /* in 6 */, CLICK(100, 550)};
     const char *const shows[] = {
         in_frame(2, OPEN_IS("f00", 0)),
-        in_frame(2, LISTED("f18", 18)),
-        in_frame(2, written("6 more not shown", 30, 588, 8, DANGER)),
+        in_frame(2, LISTED("f17", 17)),
+        in_frame(2, written("6 more not shown", 30, 566, 8, DANGER)),
         in_frame(3, LISTED("f02", 0)),
-        in_frame(4, LISTED("f45", 0)),
-        in_frame(4, OPEN_IS("f63", 18)),
+        in_frame(4, LISTED("f46", 0)),
+        in_frame(4, OPEN_IS("f63", 17)),
         in_frame(6, LISTED("f00", 0)),
-        in_frame(8, OPEN_IS("f18", 18)),
+        in_frame(8, OPEN_IS("f17", 17)),
     };
     LUDO_CHECK(tab_plays(script, COUNT(script), 9, folder, FILES + 1, shows, COUNT(shows)));
 }
@@ -152,7 +152,8 @@ static void check_what_is_missing_is_said(void) {
     static const held script[] = {OPEN_ANIMATION};
     const char *const empty[] = {
         written("This folder has no animation files", 30, 99, 16, DIM),
-        written("Each is a file such as animations/hero.ludo.", 30, 119, 8, DIM),
+        written("Each is a file such as animations/hero.ludo. New file makes one.", 30, 119, 8,
+                DIM),
     };
     LUDO_CHECK(tab_plays(script, COUNT(script), 2, NULL, 0, empty, COUNT(empty)));
     const file_change folder[] = {CAT};

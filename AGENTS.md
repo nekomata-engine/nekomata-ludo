@@ -26,7 +26,8 @@ ludo at the same time.
   the tab's turns in a frame, `animation_layout.ludo` says where everything is, `animation_tab.ludo` calls the parts,
   and each part has a file with its input and its drawing: `animation_files.ludo` the list, `animation_band.ludo` what
   plays, `animation_actions.ludo` the buttons that change whole animations, `animation_name.ludo` a name that is
-  typed, `animation_ruler.ludo`, `animation_rows.ludo`, `animation_blocks.ludo` the blocks of a row,
+  typed, `animation_file_actions.ludo` the buttons that make, rename and delete a file, `animation_file_name.ludo` its
+  name as it is typed, `animation_ruler.ludo`, `animation_rows.ludo`, `animation_blocks.ludo` the blocks of a row,
   `animation_sheet.ludo` the sprites and `animation_text.ludo`.
   `timeline.ludo` has the maths of the time axis.
   `tools/scan.ludo` reads the words and numbers of a file's source for both editors, and `tools/names.ludo` says

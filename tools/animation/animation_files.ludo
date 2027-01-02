@@ -3,6 +3,7 @@
 
 use "../editors.ludo"
 use "../letters.ludo"
+use "../names.ludo"
 use "../window/controls.ludo"
 use "../window/theme.ludo"
 use "./animation_editor.ludo"
@@ -55,11 +56,53 @@ fn is_animation_file(path: []u8) -> bool
 end
 
 pub fn path_of(f: Files, i: usize) -> TextBuf[LONGEST + FOLDER.len + ENDING.len]
+  path_named(f.names[i].view())
+end
+
+pub fn path_named(name: []u8) -> TextBuf[LONGEST + FOLDER.len + ENDING.len]
   path: !TextBuf[LONGEST + FOLDER.len + ENDING.len] = {}
   path!.append(FOLDER)
-  path!.append(f.names[i].view())
+  path!.append(name)
   path!.append(ENDING)
   path
+end
+
+-- The name of a file with this path, as the list has it.
+pub fn name_of(path: []u8) -> []u8
+  path[FOLDER.len..<path.len - ENDING.len]
+end
+
+-- Two names that differ only in their cases are one on Windows and on macOS.
+fn is_taken(f: Files, name: []u8, except: []u8) -> bool
+  for i in 0..<f.count do
+    other := f.names[i].view()
+    return true if letters.is_same_in_any_case(other, name) and not letters.is_same(other, except)
+  end
+  false
+end
+
+-- Why the file `old` can have no such name, or nothing. The game's code has a file by its name, so that is one of
+-- ludo's. It has the library `anim` beside it, to play what is in the file.
+pub fn why_no_new_name(f: Files, old: []u8, name: []u8) -> ?string
+  return none if letters.is_same(old, name)
+  if reason := names.why_no_name(name) then
+    return reason
+  end
+  return "the library anim has this name" if letters.is_same(name, "anim")
+  return "another file has this name" if is_taken(f, name, old)
+  return none
+end
+
+-- `anim_1`, or the first after it that no file has.
+pub fn free_name(f: Files) -> TextBuf[LONGEST]
+  name: !TextBuf[LONGEST] = {}
+  room: ![24]u8 = { [_] = 0 }
+  for number in 1..<MOST + 2 do
+    name!.clear()
+    name!.append(format(room!, "anim_{}", number))
+    break if not is_taken(f, name.view(), "")
+  end
+  name
 end
 
 -- The first one that is shown where the last one is too.

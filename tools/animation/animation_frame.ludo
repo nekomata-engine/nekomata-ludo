@@ -6,6 +6,7 @@ use "../editors.ludo"
 use "./animation_band.ludo"
 use "./animation_document.ludo"
 use "./animation_editor.ludo"
+use "./animation_file_actions.ludo"
 use "./animation_rows.ludo"
 use "./animation_sheet.ludo"
 use "./animation_text.ludo"
@@ -27,9 +28,11 @@ pub fn keep_history(open: !editors.Editors, history: !animation_document.History
   end
 end
 
--- After all input, and after everything that can change the palette. What is open is saved before another file opens.
+-- After all input, and after everything that can change the palette. What is open is saved before another file opens, and
+-- before it gets another name.
 pub fn finish(open: !editors.Editors, folder: $.storage.Folder)
   animation_editor.save(open!.animation, folder, open!.message)
+  animation_file_actions.finish(open!, folder) if animation_file_actions.is_wanted(open.animation)
   if i := open.animation.wanted then
     open!.animation.wanted = none
     animation_editor.open_file_at(open!.animation, i) if i < open.animation.files.count

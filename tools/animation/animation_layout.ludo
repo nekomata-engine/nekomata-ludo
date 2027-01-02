@@ -17,14 +17,21 @@ pub const WHY:   controls.Box = { x = 30.0, y = 119.0, w = 850.0, h = 8.0 }
 pub const HINT: controls.Box = { x = 30.0, y = 676.0, w = 1220.0, h = 8.0 }
 
 -- ---------------------------------------------------------------------------
--- The files. Below them is room for buttons.
+-- The files, and below them the buttons for them.
 -- ---------------------------------------------------------------------------
 
-pub const FILES: usize = 19 -- as many are shown
+pub const FILES: usize = 18 -- as many are shown
 const FILE_H: f32 = 24.0
 
-pub const LIST:     controls.Box = { x = 30.0, y = 130.0, w = 190.0, h = 456.0 }
-pub const LEFT_OUT: controls.Box = { x = 30.0, y = 588.0, w = 190.0, h = 8.0 }
+pub const LIST:     controls.Box = { x = 30.0, y = 130.0, w = 190.0, h = 432.0 }
+pub const LEFT_OUT: controls.Box = { x = 30.0, y = 566.0, w = 190.0, h = 8.0 }
+
+pub const NEW_FILE:    controls.Box = { x = 30.0, y = 577.0, w = 190.0, h = 26.0 }
+pub const RENAME_FILE: controls.Box = { x = 30.0, y = 608.0, w = 190.0, h = 26.0 }
+pub const DELETE_FILE: controls.Box = { x = 30.0, y = 639.0, w = 190.0, h = 26.0 }
+
+-- Over the button that opens it, and wider, for a long name.
+pub const FILE_FIELD: controls.Box = { x = 30.0, y = 606.0, w = 350.0, h = 30.0 }
 
 -- The `i`th that is shown.
 pub fn file(i: usize) -> controls.Box
