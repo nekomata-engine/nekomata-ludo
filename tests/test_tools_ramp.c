@@ -180,7 +180,8 @@ static void check_the_greys_follow_the_palette(void) {
 }
 
 static void check_greyscale_stays_when_the_file_is_read_again(void) {
-    const file_change folder[] = {ROOFTOPS, THE_LIBRARY, {62, "palette.ludo", with_ramp(), 0, 0}};
+    const file_change folder[] = {
+        ROOFTOPS, THE_LIBRARY, {.frame = 62, .path = "palette.ludo", .text = with_ramp()}};
     static const held script[] = {KEYS(letter_l)};
     const char *const shows[] = {in_frame(1, RED_IS(RED_GREY)), in_frame(121, RED_IS(0x969696))};
     const play how =

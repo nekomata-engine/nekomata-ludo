@@ -28,19 +28,21 @@ static void check_an_editor_goes_from_file_to_file(void) {
         {.frame = 11, .failing_writes = LUDO_FILE_FAILED},
         {.frame = 12},
         {.frame = 14, .path = LONG, .text = "m"},
+        {.frame = 15, .path = OTHER, .text = "o"},
+        {.frame = 17, .failing_deletes = LUDO_FILE_FAILED, .failing_renames = LUDO_FILE_FAILED},
     };
     const char *const shows[] = {
         in_frame(2, WRITES(A, "b")),     in_frame(4, WRITES(OTHER, "p")),
         in_frame(11, WRITES(A, "e")),    in_frame(12, WRITES(A, "f")),
         in_frame(13, WRITES(LONG, "n")), "line='each file had its own'",
     };
-    const play how = {.frames = 14,
+    const play how = {.frames = 17,
                       .changes = folder,
                       .change_count = COUNT(folder),
                       .shows = shows,
                       .show_count = COUNT(shows)};
     LUDO_CHECK(plays_file("open_file.ludo", &how));
-    LUDO_CHECK(left_behind.writes == 5);
+    LUDO_CHECK(left_behind.writes == 7);
 }
 
 int main(int argc, char **argv) {

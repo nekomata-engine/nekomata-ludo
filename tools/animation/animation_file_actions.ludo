@@ -1,0 +1,172 @@
+-- What is done to a whole animation file: it is made, gets another name, or is deleted. The input has no folder, so it
+-- leaves a wish, and `finish` does that in the same frame. There is no undo for any of them.
+--
+-- The game's code is never touched: after another name, the compiler names the places that have the old one.
+
+use "../editors.ludo"
+use "../open_file.ludo"
+use "../window/controls.ludo"
+use "../window/message.ludo"
+use "../window/text_field.ludo"
+use "./animation_editor.ludo"
+use "./animation_file.ludo"
+use "./animation_file_name.ludo"
+use "./animation_files.ludo"
+use "./animation_layout.ludo"
+use "./animations.ludo"
+
+const ASKING: u32 = 180 -- frames that the second click of a deletion is waited for, which is three seconds
+
+pub type Wish = enum
+  new_file
+  rename -- to what the field has
+  delete
+end
+
+-- All of it is of the open file, and ends with it.
+pub type FileActions = struct
+  wish:   ?Wish = none
+  name:   text_field.TextField = {} -- the input of it is in animation_file_name.ludo
+  asking: u32 = 0 -- a second click deletes the file, for so many frames still
+end
+
+-- ---------------------------------------------------------------------------
+-- Input
+-- ---------------------------------------------------------------------------
+
+-- A file that is read-only can be renamed and deleted too.
+pub fn hear(open: !editors.Editors, w: controls.Window)
+  asking := open.animation.file_actions.asking
+  open!.animation.file_actions.asking = asking - 1 if asking > 0
+  if controls.is_clicked(w, animation_layout.NEW_FILE) and open.animation.files.is_listed then
+    open!.animation.file_actions.wish = Wish.new_file
+  end
+  return if not animation_editor.has_file(open.animation)
+  animation_file_name.open(open!.animation) if controls.is_clicked(w, animation_layout.RENAME_FILE)
+  return if not controls.is_clicked(w, animation_layout.DELETE_FILE)
+  if open.animation.file_actions.asking > 0 then
+    open!.animation.file_actions.wish = Wish.delete
+  else
+    open!.animation.file_actions.asking = ASKING
+    open_file.say(open!.message, open.animation.file, "is deleted if you click again.")
+  end
+end
+
+-- ---------------------------------------------------------------------------
+-- What the input asked for
+-- ---------------------------------------------------------------------------
+
+pub fn is_wanted(e: animation_editor.AnimationEditor) -> bool
+  return false unless _wish := e.file_actions.wish
+  true
+end
+
+-- After what is open was saved. Where another program changed the file just now, that is shown instead: what the author
+-- has not seen is neither renamed nor deleted.
+pub fn finish(open: !editors.Editors, folder: $.storage.Folder)
+  return unless wish := open.animation.file_actions.wish
+  open!.animation.file_actions.wish = none
+  if wish == Wish.new_file then
+    make_file(open!, folder)
+    return
+  end
+  version := open.animation.file.version
+  animation_editor.look_at_file(open!.animation, folder, open!.message)
+  if open_file.is_missing(open.animation.file) then
+    open!.animation.files.is_listed = false -- another is to open at once
+  elseif open.animation.file.version != version then
+    return
+  elseif wish == Wish.rename then
+    rename_file(open!, folder)
+  else
+    delete_file(open!, folder)
+  end
+end
+
+-- With one animation that has no frames yet. Its name opens at once.
+fn make_file(open: !editors.Editors, folder: $.storage.Folder)
+  look_at_list(open!, folder)
+  if open.animation.files.count == animation_files.MOST then
+    room: ![message.LONGEST]u8 = { [_] = 0 }
+    message.say(open!.message, format(room!, "The tools have room for {} animation files.", animation_files.MOST))
+    return
+  end
+  name := animation_files.free_name(open.animation.files)
+  path := animation_files.path_named(name.view())
+  a: !animations.Animations = {}
+  a!.names[0] = animations.named("idle")
+  a!.count = 1
+  bytes: !TextBuf[animation_file.LONGEST_FILE] = {}
+  animation_file.write(a, bytes!)
+  if not open_file.make(folder, path.view(), bytes.view()) then
+    open_file.say(open!.message, open_file.of(path.view()), "could not be made.")
+    return
+  end
+  animation_editor.open_path(open!.animation, path.view())
+  show(open!, folder)
+  open_file.say(open!.message, open.animation.file, "is new.")
+  animation_file_name.open(open!.animation)
+end
+
+-- Where it fails, the field stays open for another name.
+fn rename_file(open: !editors.Editors, folder: $.storage.Folder)
+  look_at_list(open!, folder)
+  was  := open.animation.file
+  old  := animation_files.name_of(was.path.view())
+  name := open.animation.file_actions.name.text
+  if reason := animation_files.why_no_new_name(open.animation.files, old, name.view()) then
+    text_field.complain(open!.animation.file_actions.name, reason)
+    return
+  end
+  path := animation_files.path_named(name.view())
+  if open_file.is_at(was, path.view()) then
+    text_field.close(open!.animation.file_actions.name)
+    return
+  end
+  if not open_file.rename(open!.animation.file, folder, path.view()) then
+    open_file.say(open!.message, was, "could not be renamed.")
+    return
+  end
+  text_field.close(open!.animation.file_actions.name)
+  show(open!, folder)
+  room: ![message.LONGEST]u8 = { [_] = 0 }
+  open_file.say(open!.message, was, format(room!, "is now {}{}. Your code still has the old name.", name.view(),
+                                           animation_files.ENDING))
+end
+
+fn delete_file(open: !editors.Editors, folder: $.storage.Folder)
+  open!.animation.file_actions.asking = 0
+  was := open.animation.file
+  if not open_file.delete(was, folder) then
+    open_file.say(open!.message, was, "could not be deleted.")
+    return
+  end
+  animation_editor.close_file(open!.animation)
+  animation_editor.look(open!.animation, folder, open!.message)
+  open_file.say(open!.message, was, "was deleted.")
+end
+
+-- Another program may have made a file since the last second.
+fn look_at_list(open: !editors.Editors, folder: $.storage.Folder)
+  path := open.animation.file.path
+  animation_files.look(open!.animation.files, folder, path.view())
+end
+
+-- The open file has a new place in the list.
+fn show(open: !editors.Editors, folder: $.storage.Folder)
+  animation_editor.look(open!.animation, folder, open!.message)
+  animation_files.bring_into_view(open!.animation.files, open.animation.files.at)
+end
+
+-- ---------------------------------------------------------------------------
+-- Drawing
+-- ---------------------------------------------------------------------------
+
+pub fn draw(e: animation_editor.AnimationEditor, w: controls.Window, screen: !Target)
+  has_none := not animation_editor.has_file(e)
+  label: string = "Delete"
+  label = "Delete?" if e.file_actions.asking > 0
+  controls.draw_button(screen!, w, animation_layout.NEW_FILE, "New file", { is_off = not e.files.is_listed })
+  controls.draw_button(screen!, w, animation_layout.RENAME_FILE, "Rename", { is_off = has_none })
+  controls.draw_button(screen!, w, animation_layout.DELETE_FILE, label, { is_danger = true, is_off = has_none })
+end

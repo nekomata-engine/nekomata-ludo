@@ -13,6 +13,7 @@ use "./animation_actions.ludo"
 use "./animation_band.ludo"
 use "./animation_document.ludo"
 use "./animation_file.ludo"
+use "./animation_file_actions.ludo"
 use "./animation_files.ludo"
 use "./animation_name.ludo"
 use "./animation_rows.ludo"
@@ -37,7 +38,8 @@ pub type AnimationEditor = struct
   rate:        usize = animation_actions.FIRST_RATE -- that is chosen for evening out
 
   -- What is under way.
-  naming:      animation_name.Naming = {}
+  naming:       animation_name.Naming = {}
+  file_actions: animation_file_actions.FileActions = {}
 end
 
 pub fn has_file(e: AnimationEditor) -> bool
@@ -61,7 +63,7 @@ end
 
 -- Each text field of the tab belongs here.
 pub fn has_open_field(e: AnimationEditor) -> bool
-  e.naming.field.is_open
+  e.naming.field.is_open or e.file_actions.name.is_open
 end
 
 -- Whether there is something that the file does not have. A drag is a change that the document has begun.
@@ -111,6 +113,7 @@ pub fn look_at_file(e: !AnimationEditor, folder: $.storage.Folder, m: !message.M
     end
     animation_document.open(e!.document, a, e.file.state == open_file.State.ready)
     e!.naming = {}
+    e!.file_actions = {}
     animation_rows.keep_in_view(e!)
     animation_band.forget_events(e!.band)
     e!.text.is_stale = true
@@ -139,11 +142,17 @@ pub fn open_file_at(e: !AnimationEditor, i: usize)
   path := animation_files.path_of(e.files, i)
   e!.files.at = i
   animation_files.bring_into_view(e!.files, i)
-  open_file.open(e!.file, path.view())
+  open_path(e!, path.view())
+end
+
+-- The same for one that the list does not have yet.
+pub fn open_path(e: !AnimationEditor, path: []u8)
+  open_file.open(e!.file, path)
   start_afresh(e!)
 end
 
-fn close_file(e: !AnimationEditor)
+-- The look that follows opens the one that has its place in the list.
+pub fn close_file(e: !AnimationEditor)
   return if not has_file(e)
   e!.file = {}
   start_afresh(e!)
@@ -152,6 +161,7 @@ end
 fn start_afresh(e: !AnimationEditor)
   e!.document = {}
   e!.naming = {}
+  e!.file_actions = {}
   e!.why.clear()
   e!.first_row = 0
   e!.text = {}

@@ -8,6 +8,20 @@ pub fn is_same(a: []u8, b: []u8) -> bool
   true
 end
 
+-- The letters A to Z are the same as a to z.
+pub fn is_same_in_any_case(a: []u8, b: []u8) -> bool
+  return false if a.len != b.len
+  for i in 0..<a.len do
+    return false if small(a[i]) != small(b[i])
+  end
+  true
+end
+
+fn small(byte: u8) -> u8
+  return byte + 0x20 if byte >= 0x41 and byte <= 0x5a
+  byte
+end
+
 pub fn is_letter(byte: u8) -> bool
   lower := byte | 0x20
   lower >= 0x61 and lower <= 0x7a or byte == 0x5f -- a to z, A to Z and _

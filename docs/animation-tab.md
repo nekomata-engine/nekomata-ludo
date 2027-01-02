@@ -2,13 +2,14 @@
 
 The **tools window** works on the files of one game. Its tab *Animation* shows the game's **animation files**: those
 right in `animations/`, each with the animations of one character or object. It plays them as the game does, by the
-same functions of the library `anim`. You add, rename, copy and delete animations in it, and each change is saved at
-once, so that the running game takes it on.
+same functions of the library `anim`. You add, rename, copy and delete animations in it, and whole files too, and each
+change is saved at once, so that the running game takes it on.
 
 - [Start](#start)
 - [Mouse and keys](#mouse-and-keys)
 - [What plays](#what-plays)
 - [The rows](#the-rows)
+- [Animation files](#animation-files)
 - [Changing an animation](#changing-an-animation)
 - [Names](#names)
 - [Saving and undo](#saving-and-undo)
@@ -22,7 +23,8 @@ once, so that the running game takes it on.
 ludo tool tools.ludo my_game/
 ```
 
-1. Click the tab *Animation*. The first file is open. Click another at the left to open it.
+1. Click the tab *Animation*. The first file is open. Click another at the left to open it. Without one, press
+   *New file*.
 2. Each animation of the file plays at the top, with its name.
 3. Click a row, or press Up and Down, to select an animation.
 
@@ -36,6 +38,7 @@ works, and says in red that the files will not compile.
 |---|---|
 | Click a file, or Page Up and Page Down | Opens it |
 | Wheel over the files | Goes to more of them |
+| Click *New file*, *Rename* or *Delete* | Makes a file, renames the open one or deletes it |
 | Click a row, or Up and Down | Selects an animation. Down on the last one brings *+ Add* into view |
 | Click a block | Selects it. A click beside the blocks selects none |
 | Click `loop` or `once` in a row | Switches between the two |
@@ -62,6 +65,27 @@ see it.
 
 Five rows are shown, and after the last animation is one with *+ Add*. Up and Down go to the others. A block that you
 select is yellow. What is longer than the ruler is cut at its end.
+
+## Animation files
+
+The list at the left has the files right in `animations/`, 64 at most. The buttons below it are for files:
+
+- ***New file*** makes `anim_1`, or the next number that is free, with one animation `idle` that has no frames yet.
+  The file opens, and so does its name: type another and press Enter, or press Escape to keep it.
+- ***Rename*** opens the name of the open file. Enter renames it, and Escape leaves the name as it was. Undo still
+  takes back what you did before. Your game's code is not changed: it has the old name in
+  `use "./animations/cat.ludo"` and in `cat.WALK`, and its compile errors name the places. A message reminds you.
+- ***Delete*** asks with *Delete?*, and a second click within three seconds deletes the open file. There is no undo
+  for it. The file that comes next in the list opens.
+
+A file's name is a name in your game's code, so it has the letters a to z and A to Z, digits and `_`, begins with no
+digit, has 40 letters at most, and is no word of ludo's own. `anim` is the library's. A name that another file has is
+refused, also where only capitals differ, because Windows and macOS take the two for one. A file that has another kind
+of name can be opened and renamed all the same.
+
+A file that is read-only can be renamed and deleted too. Where the disk refuses a new file, a name or a deletion, a
+message says so, and all stays as it was. When another program changed the file just before, you see that change, and
+the file is neither renamed nor deleted.
 
 ## Changing an animation
 

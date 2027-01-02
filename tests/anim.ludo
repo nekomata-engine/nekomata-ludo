@@ -2,6 +2,7 @@
 -- this file beside a copy of libs/, so an assert that fails fails `make check`.
 
 use "anim"
+use "./animations/anim_1.ludo"
 use "./animations/walker.ludo"
 
 -- ---------------------------------------------------------------------------
@@ -337,6 +338,18 @@ fn nothing_plays_before_the_first_play()
   $.assert((p.name or "").len == 4, "and then its name")
 end
 nothing_plays_before_the_first_play()
+
+-- As the tools make it, with one animation that has no frames. A game that plays it shows nothing until there are.
+fn a_new_file_plays()
+  p: !anim.Player = {}
+  p!.play(anim_1.ANIMATIONS, anim_1.IDLE)
+  p!.update(anim_1.ANIMATIONS, anim_1.FRAMES, 0.5)
+  $.assert((anim.sprite(p, anim_1.ANIMATIONS, anim_1.FRAMES) or 0) == 0, "no sprite")
+  $.assert(not p.happened("step"), "no event")
+  _ = anim.done(p, anim_1.ANIMATIONS, anim_1.FRAMES, none)
+  _ = anim.playing(p, anim_1.ANIMATIONS, anim_1.FRAMES, none)
+end
+a_new_file_plays()
 
 -- ---------------------------------------------------------------------------
 -- The player, and a file that changed
