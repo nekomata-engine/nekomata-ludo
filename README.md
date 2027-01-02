@@ -37,6 +37,11 @@ Each change is saved at once, and on Linux a game that runs beside the tools tak
 one change after the other, and saves too. When the file cannot be written, the tab says *not saved* and
 keeps the change, and the next one is saved with it.
 
+You can edit `palette.ludo` in a text editor at the same time. The file on the disk always wins: within a
+second the tab shows what you saved there and says that it read the file again. A change that was not
+finished or not saved in the tools is dropped, and Ctrl+Z starts afresh. A file that you delete is not
+written again.
+
 The tools read the form that [`nekomata.ludo`](libs/nekomata/nekomata.ludo) shows for a palette, with any
 spacing and with comments. They write the whole file, in the spacing of that form and without the comments. A
 file with anything else in it is read-only: it is shown with the line and the reason, and never written.

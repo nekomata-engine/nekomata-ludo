@@ -1,0 +1,50 @@
+-- A change that was begun as a drag begins one, while another program edits the file.
+-- test_tools_outside.c plays this beside a copy of the tools. It edits the file before frame 2, and
+-- nothing can be read from frame 5 to 6.
+
+use "./tools/palette/palette_document.ludo"
+use "./tools/palette/palette_editor.ludo"
+use "./tools/window/message.ludo"
+
+extern folder project
+
+persist editor:  !palette_editor.PaletteEditor = {}
+persist said:    !message.Message = {}
+persist history: !palette_document.History = {}
+persist frames:  !u32 = 0
+
+fn colour(e: palette_editor.PaletteEditor) -> u32
+  e.document.palette.slots[1].colour
+end
+
+frame(screen: !Target, scratch: !Scratch)
+  frames! = frames + 1
+  said! = {}
+  palette_editor.look(editor!, project, said!)
+  if frames == 1 then
+    $.assert(palette_document.begin_change(editor!.document), "the change begins")
+    palette_document.set_colour(editor!.document, 1, 0x010203)
+    $.assert(colour(editor) == 0x010203, "and shows")
+  elseif frames == 2 then
+    $.assert(not editor.document.is_changing and colour(editor) == 0x00aa55, "the file's colour is there")
+    $.assert(said.text.view().len > 90, "and the message has both sentences")
+    palette_document.finish_change(editor!.document)
+    $.assert(not editor.document.is_unsaved, "so its end is no change")
+  elseif frames == 3 then
+    palette_document.undo(editor!.document)
+  elseif frames == 4 then
+    $.assert(colour(editor) == 0x00aa55 and not editor.document.is_unsaved, "and there is nothing to undo")
+    $.print("the change is dropped")
+  elseif frames == 5 then
+    $.assert(editor.state == palette_editor.State.read_only, "it cannot be read")
+    $.assert(said.text.view().len > 0, "which is said")
+  elseif frames == 6 then
+    $.assert(editor.state == palette_editor.State.read_only, "nor now")
+    $.assert(said.text.view().len == 0, "which is not said again")
+  else
+    $.assert(editor.state == palette_editor.State.ready and colour(editor) == 0x00aa55, "it can")
+    $.print("and it works again")
+  end
+  palette_document.keep(editor!.document, history!) if palette_document.needs_history(editor.document)
+  palette_editor.save(editor!, project, said!)
+end

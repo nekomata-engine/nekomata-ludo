@@ -22,6 +22,12 @@ pub fn say(m: !Message, text: []u8)
   m!.frames = FRAMES
 end
 
+-- Another sentence of the same message.
+pub fn add(m: !Message, text: []u8)
+  m!.text.append(" ")
+  m!.text.append(text)
+end
+
 -- Once in each frame, before anything can say something.
 pub fn pass(m: !Message)
   m!.frames -= 1 if m.frames > 0
