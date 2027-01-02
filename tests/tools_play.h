@@ -177,9 +177,9 @@ typedef struct left {
 } left;
 extern left left_behind;
 
-/* While it is true, a file is there and has a version, but cannot be read, as one of another user.
-   file_change.failing makes every call fail. */
-extern bool reads_fail;
+/* From this frame on, where it is not 0, a file is there and has a version, but cannot be read, as
+   one of another user. file_change.failing makes every call fail. */
+extern unsigned reads_fail_from;
 
 /* ---- Playing ------------------------------------------------------------------------- */
 

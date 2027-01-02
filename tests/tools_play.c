@@ -9,7 +9,8 @@
 enum { PATH = 4096, LINE = 512, LINES = 256 };
 
 left left_behind;
-bool reads_fail;
+unsigned reads_fail_from;
+static unsigned frame_now; /* the first is 1 */
 static const char *played_from;
 
 const ludo_key enter[1] = {LUDO_KEY_ENTER};
@@ -77,8 +78,9 @@ static ludo_file_status write_file(void *context, ludo_folder_id id, const uint8
 static ludo_file_status read_folder_file(void *context, ludo_folder_id id, const uint8_t *path,
                                          size_t path_length, const uint8_t **bytes,
                                          size_t *length) {
-    return reads_fail ? LUDO_FILE_FAILED
-                      : stub->read_file(context, id, path, path_length, bytes, length);
+    return reads_fail_from != 0 && frame_now >= reads_fail_from
+               ? LUDO_FILE_FAILED
+               : stub->read_file(context, id, path, path_length, bytes, length);
 }
 
 /* ---- Pictures in letters ---------------------------------------------------------------- */
@@ -185,11 +187,13 @@ static void keep(drawn it) {
     drawn_now[drawn_count++] = it;
 }
 
-/* Each frame begins with a box over all of the canvas. */
+/* The drawing of each frame begins with a box over all of the canvas, and what a frame reads comes
+   before that. */
 static void fill_rect(void *context, ludo_target_id target, const ludo_rect_desc *desc) {
     const float whole = 1280;
     if (desc->size.x >= whole) {
         forget_what_is_drawn();
+        frame_now++;
     }
     keep((drawn){.position = desc->position, .size = desc->size, .colour = desc->paint.color});
     stub->fill_rect(context, target, desc);
@@ -245,6 +249,7 @@ uint32_t pixel_at(float x, float y) {
 static ludo_interp_status start(const engine *real, void *run, const ludo_host *host,
                                 const ludo_host_constants *constants) {
     left_behind = (left){0};
+    frame_now = 1;
     stub = host;
     ours = *host;
     ours.read_file = read_folder_file;

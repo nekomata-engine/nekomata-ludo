@@ -35,7 +35,7 @@ pub fn hear(open: !editors.Editors, w: !controls.Window)
   name := open.palette.name.text
   if reason := palette.why_no_new_name(open.palette.document.palette, slot, name.view()) then
     text_field.complain(open!.palette.name, reason)
-  elseif open.palette.name.is_entered then
+  elseif open.palette.name.is_entered and palette_editor.may_change(open.palette, open!.message) then
     enter(open!)
   end
 end

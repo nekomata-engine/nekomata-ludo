@@ -116,7 +116,7 @@ pub fn hear(open: !editors.Editors, w: !controls.Window)
   parts := parts_of(open.palette.dials.shown, slot)
   open!.palette.dials.shown = { parts = parts, slot = slot.id }
   if dial.hear(open!.palette.dials.dials, w!, row_of(parts, open.palette.dials.is_rgb)) then
-    if palette_editor.may_change(open.palette, open!.message) then
+    if open.palette.document.is_changing or palette_editor.may_change(open.palette, open!.message) then
       turn(open!.palette)
     else
       dial.let_go(open!.palette.dials.dials)

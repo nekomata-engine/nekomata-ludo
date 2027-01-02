@@ -239,10 +239,10 @@ static void check_an_unreadable_file_is_no_missing_one(void) {
     const char *const shows[] = {
         in_frame(61, written("palette.ludo is read-only", 30, 99, 16, DANGER))};
     play how = tab_play(script, COUNT(script), 70, folder, COUNT(folder), shows, 1);
-    reads_fail = true;
+    reads_fail_from = 1;
     LUDO_CHECK(never_does("tools.ludo", how, "text='Make the file'"));
     LUDO_CHECK(left_behind.writes == 0);
-    reads_fail = false;
+    reads_fail_from = 0;
     how.changes = odd;
     LUDO_CHECK(never_does("tools.ludo", how, "off the palette"));
     LUDO_CHECK(left_behind.writes == 0);

@@ -78,7 +78,7 @@ pub fn draw(open: editors.Editors, w: controls.Window, screen: !Target)
     palette_dials.draw(open.palette, w, screen!)
     palette_greyscale.draw(open.greyscale, w, screen!)
   end
-  first_palette.draw(open, w, screen!) if open.palette.state == palette_editor.State.missing
+  first_palette.draw(open, w, screen!) if palette_editor.is_missing(open.palette)
   off_palette.draw(open, w, screen!)
   preview.draw(open.preview, w, screen!)
   draw_warning(screen!) if not open.palette.has_library
@@ -91,6 +91,11 @@ end
 fn draw_intro(screen: !Target, e: palette_editor.PaletteEditor)
   room: ![80]u8 = { [_] = 0 }
   write_at(screen!, palette_layout.NOT_SAVED, "not saved", controls.LARGE, theme.danger()) if e.not_saved
+  if e.is_unreadable then
+    write_at(screen!, palette_layout.INTRO, "palette.ludo is read-only", controls.LARGE, theme.danger())
+    write_at(screen!, palette_layout.WHY, "the file could not be read", controls.SMALL, theme.danger())
+    return
+  end
   match e.state do
     unread then return end
     missing then

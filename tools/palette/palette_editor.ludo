@@ -2,7 +2,7 @@
 -- file has it. Here the folder is looked at and written to. Input and drawing are the tab's.
 --
 -- The file on the disk always wins: `look` takes what another program did to it, and nothing is
--- written over that.
+-- written over that. But a file that cannot be read for a while is no other file: what was read stays.
 
 use "../window/keys.ludo"
 use "../window/message.ludo"
@@ -18,7 +18,7 @@ const LIBRARY: string = "libs/nekomata/nekomata.ludo"
 
 -- What stands for a file's version where it has none. ludo gives neither.
 const NO_FILE:    u64 = 0
-const UNREADABLE: u64 = 0xffff_ffff_ffff_ffff
+const UNREADABLE: u64 = 0xffff_ffff_ffff_ffff -- and nothing of it was ever read
 
 pub type State = enum
   unread -- the folder was not looked at yet
@@ -28,7 +28,8 @@ pub type State = enum
 end
 
 pub type PaletteEditor = struct
-  state:       State = State.unread
+  state:       State = State.unread -- of the file, as it was when it could be read last
+  is_unreadable: bool = false -- since then: nothing can be changed until it can be read again
   version:     u64 = NO_FILE -- of the file as it was last read or written
   document:    palette_document.Document = {} -- of a file that is read-only, what could be read
   why:         TextBuf[palette_file.LONGEST_REASON] = {} -- it is read-only
@@ -47,35 +48,47 @@ pub fn is_empty(e: PaletteEditor) -> bool
   e.document.palette.count == 0
 end
 
+-- It is known that there is no file.
+pub fn is_missing(e: PaletteEditor) -> bool
+  e.state == State.missing and not e.is_unreadable
+end
+
 -- There must be one.
 pub fn selected_slot(e: PaletteEditor) -> palette.Slot
   e.document.palette.slots[e.document.selected]
 end
 
--- To be asked before a field opens or a change begins. Says why where the answer is no.
+-- To be asked before a field opens, when it is entered, and before a change begins. Says why where the answer
+-- is no.
 pub fn may_change(e: PaletteEditor, m: !message.Message) -> bool
   return true if e.document.can_change
-  message.say(m!, "palette.ludo is read-only. Nothing can be changed here.") if e.state == State.read_only
+  if e.is_unreadable or e.state == State.read_only then
+    message.say(m!, "palette.ludo is read-only. Nothing can be changed here.")
+  end
   false
 end
 
 -- Once a second, and before each write. Where another program changed the file, or deleted it, this
 -- reads it and starts afresh: what the author had not finished or not saved is dropped, and so is a drag.
+-- While the file cannot be read, all stays as it was, and can be looked at only.
 pub fn look(e: !PaletteEditor, folder: $.storage.Folder, m: !message.Message)
   e!.has_library = has_library(folder)
   version := version_of(folder)
-  return if version == e.version and e.state != State.unread
-  is_first := e.state == State.unread
-  was_missing := e.state == State.missing
-  was_unreadable := e.version == UNREADABLE
-  is_dropping := has_unfinished(e)
-  index := e.document.selected
-  name := e.document.palette.slots[index].name
-  e! = { version = version, has_library = e.has_library, dials = { is_rgb = e.dials.is_rgb } }
-  read(e!, folder)
-  select(e!, name.view(), index)
-  is_still_unreadable := was_unreadable and e.version == UNREADABLE
-  say_what_happened(e, was_missing, is_dropping, m!) if not is_first and not is_still_unreadable
+  return if version == e.version and e.state != State.unread and not e.is_unreadable
+  if version == UNREADABLE then
+    lose_sight(e!, m!)
+    return
+  end
+  if version == NO_FILE then
+    take(e!, NO_FILE, "", m!)
+    return
+  end
+  -- The version was taken before, so that a change in between is found the next time.
+  bytes := $.storage.read_file(folder, FILE) rescue err then
+    lose_sight(e!, m!) if err != $.storage.FileError.missing
+    return
+  end
+  take(e!, version, bytes, m!)
 end
 
 -- Each text field of the tab belongs here.
@@ -96,24 +109,43 @@ fn version_of(folder: $.storage.Folder) -> u64
   version
 end
 
--- The version was taken before, so that a change in between is found the next time.
-fn read(e: !PaletteEditor, folder: $.storage.Folder)
-  bytes := $.storage.read_file(folder, FILE) rescue err then
-    if err == $.storage.FileError.missing then
-      e!.state = State.missing
-      e!.version = NO_FILE
-    else
-      e!.state = State.read_only
-      e!.version = UNREADABLE -- and so it is tried again
-      e!.why.append("the file could not be read")
-    end
+-- The file is there and cannot be read, or the whole folder cannot. It is tried again each second.
+fn lose_sight(e: !PaletteEditor, m: !message.Message)
+  return if e.is_unreadable
+  e!.is_unreadable = true
+  e!.document.can_change = false -- a change that is under way can still be finished, and is then not saved
+  if e.state == State.unread then
+    e!.state = State.read_only
+    e!.version = UNREADABLE
+  else
+    message.say(m!, "palette.ludo can no longer be read.")
+  end
+end
+
+-- What the file has now. If it is what it was before it could not be read, all goes on.
+fn take(e: !PaletteEditor, version: u64, bytes: []u8, m: !message.Message)
+  if version == e.version and e.state != State.unread then
+    e!.is_unreadable = false
+    e!.document.can_change = e.state != State.read_only
+    message.say(m!, "palette.ludo can be read again.")
     return
   end
-  p: !palette.Palette = {}
-  is_ready := palette_file.read(bytes, p!, e!.why)
-  palette_document.open(e!.document, p, is_ready)
-  e!.state = State.read_only
-  e!.state = State.ready if is_ready
+  is_first := e.state == State.unread
+  before := e.version
+  is_dropping := has_unfinished(e)
+  index := e.document.selected
+  name := e.document.palette.slots[index].name
+  e! = { version = version, has_library = e.has_library, dials = { is_rgb = e.dials.is_rgb } }
+  e!.state = State.missing
+  if version != NO_FILE then
+    p: !palette.Palette = {}
+    is_ready := palette_file.read(bytes, p!, e!.why)
+    palette_document.open(e!.document, p, is_ready)
+    e!.state = State.read_only
+    e!.state = State.ready if is_ready
+  end
+  select(e!, name.view(), index)
+  say_what_happened(version, before, is_dropping, m!) if not is_first
 end
 
 -- The slot that was selected, by its name, or else the one in its place.
@@ -138,13 +170,13 @@ pub fn offer(e: !PaletteEditor, p: palette.Palette, number: u32)
   select(e!, name.view(), index)
 end
 
-fn say_what_happened(e: PaletteEditor, was_missing: bool, is_dropping: bool, m: !message.Message)
+fn say_what_happened(version: u64, before: u64, is_dropping: bool, m: !message.Message)
   what: string = "palette.ludo was changed by another program and was read again."
-  if e.version == NO_FILE then
+  if before == UNREADABLE then
+    what = "palette.ludo can be read again."
+  elseif version == NO_FILE then
     what = "palette.ludo was deleted by another program."
-  elseif e.version == UNREADABLE then
-    what = "palette.ludo can no longer be read."
-  elseif was_missing then
+  elseif before == NO_FILE then
     what = "palette.ludo was made by another program and was read."
   end
   message.say(m!, what)
@@ -152,16 +184,17 @@ fn say_what_happened(e: PaletteEditor, was_missing: bool, is_dropping: bool, m: 
 end
 
 -- Once in each frame, after all input. Writes the file when a change was finished since the last time,
--- an undone one too. A write that fails is not tried again by itself: the next change writes the
+-- an undone one too. A write that fails, or that cannot be as the file cannot be read, is not tried again by itself: the next change writes the
 -- whole palette, and so this one with it.
 pub fn save(e: !PaletteEditor, folder: $.storage.Folder, m: !message.Message)
   return if not e.document.is_unsaved
   look(e!, folder, m!)
   return if not e.document.is_unsaved -- it was dropped
   e!.document.is_unsaved = false
+  e!.not_saved = true
+  return if e.is_unreadable
   file: !TextBuf[palette_file.LONGEST_FILE] = {}
   palette_file.write(palette_document.finished(e.document), file!)
-  e!.not_saved = true
   $.storage.write_file(folder, FILE, file.view()) rescue return
   e!.not_saved = false
   e!.state = State.ready -- it may have been missing

@@ -73,7 +73,7 @@ end
 -- To be called while there is no file and the art has other colours than those that it was made of. What
 -- the author has begun, or could not save, stays.
 pub fn offer(open: !editors.Editors, found: art_colours.Found)
-  return if found.number == 0 or palette_editor.has_unfinished(open.palette)
+  return if found.number == 0 or not palette_editor.is_missing(open.palette) or palette_editor.has_unfinished(open.palette)
   palette_editor.offer(open!.palette, make(found), found.number)
 end
 
@@ -82,7 +82,7 @@ end
 -- ---------------------------------------------------------------------------
 
 fn is_offered(e: palette_editor.PaletteEditor) -> bool
-  e.state == palette_editor.State.missing and not palette_editor.is_empty(e)
+  palette_editor.is_missing(e) and not palette_editor.is_empty(e)
 end
 
 pub fn hear(open: !editors.Editors, w: controls.Window)

@@ -36,13 +36,14 @@ frame(screen: !Target, scratch: !Scratch)
     $.assert(colour(editor) == 0x00aa55 and not editor.document.is_unsaved, "and there is nothing to undo")
     $.print("the change is dropped")
   elseif frames == 5 then
-    $.assert(editor.state == palette_editor.State.read_only, "it cannot be read")
+    $.assert(editor.is_unreadable and not editor.document.can_change, "it cannot be read")
+    $.assert(colour(editor) == 0x00aa55, "and what was read stays")
     $.assert(said.text.view().len > 0, "which is said")
   elseif frames == 6 then
-    $.assert(editor.state == palette_editor.State.read_only, "nor now")
+    $.assert(editor.is_unreadable, "nor now")
     $.assert(said.text.view().len == 0, "which is not said again")
   else
-    $.assert(editor.state == palette_editor.State.ready and colour(editor) == 0x00aa55, "it can")
+    $.assert(not editor.is_unreadable and editor.document.can_change and colour(editor) == 0x00aa55, "it can")
     $.print("and it works again")
   end
   palette_document.keep(editor!.document, history!) if palette_document.needs_history(editor.document)

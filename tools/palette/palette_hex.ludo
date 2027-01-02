@@ -52,7 +52,8 @@ pub fn hear(open: !editors.Editors, w: !controls.Window)
       text_field.refuse(open!.palette.hex, reason)
     end
   end
-  enter(open!.palette) if open.palette.hex.is_entered
+  return if not open.palette.hex.is_entered
+  enter(open!.palette) if palette_editor.may_change(open.palette, open!.message)
 end
 
 fn enter(e: !palette_editor.PaletteEditor)

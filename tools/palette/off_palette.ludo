@@ -38,7 +38,7 @@ pub fn find(open: !editors.Editors, found: art_colours.Found)
   open!.off.total = found.total
   open!.off.is_rough = found.is_rough
   open!.off.count = 0
-  if open.palette.document.can_change then
+  if open.palette.state != palette_editor.State.read_only then
     painted: ![palette.MOST_SLOTS]u32 = { [_] = 0 } -- apart, as the whole palette is slow to look through
     slots := open.palette.document.palette.count
     for i in 0..<slots do
@@ -116,7 +116,7 @@ pub fn draw(open: editors.Editors, w: controls.Window, screen: !Target)
     controls.draw_button(screen!, w, BACK, "<", { is_off = off.page == 0 })
     controls.draw_button(screen!, w, FORWARD, ">", { is_off = off.page + 1 == pages(off) })
   end
-  is_off := is_full(open.palette)
+  is_off := is_full(open.palette) or not open.palette.document.can_change
   for i in 0..<on_page(off) do
     draw_add(screen!, w, button(i), off.colours[off.page * ON_A_PAGE + i], is_off)
   end
