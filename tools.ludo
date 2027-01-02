@@ -58,7 +58,9 @@ frame(screen: !Target, scratch: !Scratch)
   end
   palette_frame.take_art(open!, colours.found, colours.changes != pngs.changes or colours.found.number == 0)
 
+  was := open.tab
   open!.tab = controls.choose_tab(window, editors.TABS, open.tab)
+  animation_frame.leave(open!) if was == editors.ANIMATION and open.tab != was
   palette_frame.end_run(open!, history!) if palette_run.hear(open!.palette, window)
   palette_tab.hear(open!, window!) if open.tab == editors.PALETTE
   animation_tab.hear(open!, window!) if open.tab == editors.ANIMATION

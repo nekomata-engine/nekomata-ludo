@@ -392,6 +392,16 @@ static void check_the_question_ends(void) {
     NEVER(goes, 9, folder, another, "delete_file");
 }
 
+/* It does not wait while another tab is shown. */
+static void check_the_question_ends_with_the_tab(void) {
+    const file_change folder[] = {CAT, THE_ANIM_LIBRARY, SPRITES};
+    static const held script[] = {OPEN_ANIMATION, ON(CLICK, DELETE) /* 4 */, CLICK(100, 40),
+                                  OPEN_ANIMATION /* 8 */, ON(CLICK, DELETE) /* 10 */};
+    const char *const shows[] = {in_frame(4, ASKS), in_frame(8, RESTS), in_frame(10, ASKS)};
+    PLAYS(script, 11, folder, shows);
+    NEVER(script, 11, folder, shows, "delete_file");
+}
+
 static void check_a_deletion_that_fails(void) {
     const file_change folder[] = {
         CAT, THE_ANIM_LIBRARY, SPRITES, CAT_BY("dog"), {.failing_deletes = LUDO_FILE_FAILED}};
@@ -460,6 +470,7 @@ int main(int argc, char **argv) {
     check_long_names();
     check_a_file_is_deleted();
     check_the_question_ends();
+    check_the_question_ends_with_the_tab();
     check_a_deletion_that_fails();
     check_an_edit_just_before_a_deletion_wins();
     check_a_read_only_file();

@@ -1,6 +1,6 @@
 -- What the Animation tab does in each frame beside its input and its drawing, while it is shown. tools.ludo makes these
 -- calls: `look` once a second and where it is needed at once, then the tab's input, `keep_history` where there is
--- something to keep, and `finish`.
+-- something to keep, and `finish`. `leave` is for the frame in which another tab is chosen.
 
 use "../editors.ludo"
 use "./animation_band.ludo"
@@ -26,6 +26,11 @@ pub fn keep_history(open: !editors.Editors, history: !animation_document.History
     animation_rows.keep_in_view(open!.animation)
     animation_rows.bring_into_view(open!.animation, open.animation.document.selected)
   end
+end
+
+-- The tab does not hear the time while another is shown, so the question whether to delete a file ends here.
+pub fn leave(open: !editors.Editors)
+  open!.animation.file_actions.asking = 0
 end
 
 -- After all input, and after everything that can change the palette. What is open is saved before another file opens, and
