@@ -18,15 +18,18 @@ PLAYED = $(BUILD)/played
 TOOLS_TESTS = $(patsubst tests/test_%.c,play_%,$(wildcard tests/test_tools*.c))
 TEST ?= play_tools
 
-.PHONY: check tools-test played ludo version-check format format-check clean
+.PHONY: check $(TOOLS_TESTS:%=run-%) run-play_library run-play_reload tools-test played ludo version-check format format-check clean
 
 check: version-check ludo
 	@$(MAKE) --no-print-directory -j$(JOBS) -C "$(LUDO)" -f Makefile -f "$(CURDIR)/tests/ludo.mk" CC="$(TEST_CC)" \
 	  HERE="$(CURDIR)" BUILD="$(CURDIR)/$(BUILT)" nekomata-tests
 	@$(MAKE) --no-print-directory played
-	$(BUILT)/play_library $(PLAYED)
-	$(BUILT)/play_reload $(PLAYED)
-	@for test in $(TOOLS_TESTS); do echo "$(BUILT)/$$test $(PLAYED)"; $(BUILT)/$$test $(PLAYED) || exit 1; done
+	@$(MAKE) --no-print-directory -j$(JOBS) --output-sync=target run-play_library run-play_reload $(TOOLS_TESTS:%=run-%)
+
+# They write files beside what they play, so each has a copy of its own.
+run-play_library run-play_reload $(TOOLS_TESTS:%=run-%): run-%:
+	@rm -rf $(PLAYED)_$* && cp -r $(PLAYED) $(PLAYED)_$*
+	$(BUILT)/$* $(PLAYED)_$*
 
 # One program of the tools' tests, with nothing else: make tools-test TEST=play_tools
 tools-test: ludo played
