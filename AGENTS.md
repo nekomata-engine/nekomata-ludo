@@ -9,8 +9,9 @@ ludo at the same time.
   controls, and knows nothing of palettes. `tools/palette/` has the Palette tab: `palette.ludo` is a palette in
   hand, `palette_document.ludo` has its commands and undo, `palette_file.ludo` reads and writes its file,
   `palette_editor.ludo` is what the tab has open and saves it, `palette_layout.ludo` says where things are,
-  and `palette_tab.ludo` has the input and the drawing. `tools/editors.ludo` is the one value with what every
-  tab has open. The scripts in `tools/` are the repository's.
+  `palette_tab.ludo` has the input and the drawing, and `preview.ludo` shows a sprite before and after.
+  `tools/art.ludo` finds the game's PNGs and hears of their changes. `tools/editors.ludo` is the one value
+  with what every tab has open. The scripts in `tools/` are the repository's.
 - `tests/`: `nekomata.ludo` is the library's own test program. `test_library.c` plays it and each mistake
   that stops with a message, and `test_reload.c` saves files while a game runs. `test_tools.c` plays the
   tools with scripted hands over a folder in memory, in the words of `tools_play.h`. Each `test_tools_*.c`

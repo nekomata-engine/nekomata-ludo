@@ -11,6 +11,7 @@ use "./palette_hex.ludo"
 use "./palette_layout.ludo"
 use "./palette_name.ludo"
 use "./palette_slots.ludo"
+use "./preview.ludo"
 
 -- ---------------------------------------------------------------------------
 -- Input
@@ -21,6 +22,7 @@ pub fn hear(open: !editors.Editors, w: !controls.Window)
   palette_slots.hear(open!, w!)
   palette_hex.hear(open!, w!)
   palette_name.hear(open!, w!)
+  preview.hear(open!, w!)
   hear_shortcuts(open!) if not w.is_typing
   if i := slot_under(open.palette.document.palette.count, w) then
     if w.pressed then
@@ -61,6 +63,7 @@ pub fn draw(open: editors.Editors, w: controls.Window, screen: !Target)
     palette_name.draw(open.palette, w, screen!)
     palette_slots.draw(open.palette, w, screen!)
   end
+  preview.draw(open.preview, w, screen!)
   draw_warning(screen!) if not open.palette.has_library
 end
 

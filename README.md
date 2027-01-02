@@ -39,6 +39,10 @@ swatch to another's place, or hold Alt and press the arrow keys. Code asks for c
 slot changes nothing in the game. After a deletion or a new name, the game's compile errors name the places
 that still have the old one, and the game goes on as it was until you have changed them.
 
+Beside the swatches is a sprite of one of the game's PNGs, as it was painted and with the palette. Arrows
+go to the next one, a click on a pixel selects its colour, and a red cross is on each pixel whose colour the
+palette does not have. The PNGs are never written.
+
 Each change is saved at once, and on Linux a game that runs beside the tools takes it on. Ctrl+Z takes back
 one change after the other, and saves too. When the file cannot be written, the tab says *not saved* and
 keeps the change, and the next one is saved with it.

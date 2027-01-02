@@ -27,5 +27,8 @@ _Avoid_: editor for the whole window (that is one tab)
 **Swatch**:
 The picture of one palette slot in the tools window: its colour, its painted colour in a band, and its name.
 
+**Preview**:
+A cell of one of the game's PNGs in the tools window, twice: as it was painted, and with the palette.
+
 **Read-only file**:
 A file that the tools show and never write, because it has something in it that they do not understand.

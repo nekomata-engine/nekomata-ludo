@@ -1,0 +1,147 @@
+-- The PNGs of the game's folder, those in `libs/` left out: which there are, which of them can be read,
+-- and which changed. It knows nothing of palettes.
+--
+-- tools.ludo keeps one value of it, calls `look` once a second, and `read_next` for as long as
+-- there are `news`: pictures that were not read since they came or changed. After that `image` has the
+-- picture.
+
+pub const MOST:         usize = 128
+pub const LONGEST_PATH: usize = 120 -- in bytes
+
+pub type State = enum
+  new -- it came or changed, and was not read since
+  good
+  bad -- it cannot be read: no PNG, a damaged one, or too large
+end
+
+pub type Picture = struct
+  path:    TextBuf[LONGEST_PATH] = {} -- a longer one is cut, and its file so never found
+  version: u64 = 0
+  state:   State = State.new
+end
+
+pub type Art = struct
+  image:     $.graphics.Image -- the picture that `read_next` read last
+  pictures:  [MOST]Picture = { [_] = {} } -- in the order of their paths
+  count:     usize = 0
+  news:      usize = 0 -- so many of them are new
+  has_more:  bool = false -- than `MOST`, which are left out
+  is_listed: bool = false -- the folder was looked at
+  changes:   u32 = 0 -- one more each time that anything else here changed
+end
+
+-- Before the first frame, as every image is made.
+pub fn make() -> Art
+  { image = $.graphics.create_pixel_image($.vec2(1.0, 1.0)) }
+end
+
+-- ---------------------------------------------------------------------------
+-- The list
+-- ---------------------------------------------------------------------------
+
+-- A folder that cannot be listed leaves all as it was, until the next time.
+pub fn look(a: !Art, folder: $.storage.Folder)
+  files := $.storage.list_files(folder) rescue return
+  before := a.pictures
+  had := a.count
+  changed := not a.is_listed
+  count: usize = 0
+  has_more := false
+  for i in 0..<files do
+    path := $.storage.listed_file(folder, i)
+    continue if not is_picture(path)
+    if count == MOST then
+      has_more = true
+      break
+    end
+    now: !Picture = { version = $.storage.file_version(folder, path) rescue 0 }
+    now!.path.append(path)
+    if was := find_in(before, had, now.path.view(), count) then
+      now!.state = before[was].state if before[was].version == now.version
+      changed = true if was != count or now.state == State.new
+    else
+      changed = true
+    end
+    a!.pictures[count] = now
+    count += 1
+  end
+  a!.changes += 1 if changed or count != had or has_more != a.has_more
+  a!.count = count
+  a!.has_more = has_more
+  a!.is_listed = true
+  count_news(a!)
+end
+
+fn count_news(a: !Art)
+  a!.news = 0
+  for i in 0..<a.count do
+    a!.news += 1 if a.pictures[i].state == State.new
+  end
+end
+
+pub fn find(a: Art, path: []u8) -> ?usize
+  find_in(a.pictures, a.count, path, 0)
+end
+
+-- `likely` is where it is if no file came or went.
+fn find_in(pictures: [MOST]Picture, count: usize, path: []u8, likely: usize) -> ?usize
+  return likely if likely < count and is_same(pictures[likely].path.view(), path)
+  for i in 0..<count do
+    return i if is_same(pictures[i].path.view(), path)
+  end
+  return none
+end
+
+fn is_same(a: []u8, b: []u8) -> bool
+  return false if a.len != b.len
+  for i in 0..<a.len do
+    return false if a[i] != b[i]
+  end
+  true
+end
+
+const LIBRARIES: string = "libs/"
+const ENDING:    string = ".png"
+
+fn is_picture(path: []u8) -> bool
+  return false if path.len < ENDING.len
+  return false if path.len >= LIBRARIES.len and is_same(path[0..<LIBRARIES.len], LIBRARIES)
+  ending := path[path.len - ENDING.len..<path.len]
+  for i in 0..<ENDING.len do
+    lower := ending[i]
+    lower = lower | 0x20 if lower >= 0x41 and lower <= 0x5a
+    return false if lower != ENDING[i]
+  end
+  true
+end
+
+-- ---------------------------------------------------------------------------
+-- Reading
+-- ---------------------------------------------------------------------------
+
+-- Reads the first of the new pictures into `image`, and gives its number. There must be one.
+pub fn read_next(a: !Art, folder: $.storage.Folder) -> usize
+  i: usize = 0
+  while a.pictures[i].state != State.new do
+    i += 1
+  end
+  is_good := read(a!.image, a.pictures[i].path.view(), folder)
+  a!.pictures[i].state = State.bad
+  a!.pictures[i].state = State.good if is_good
+  a!.changes += 1
+  count_news(a!)
+  i
+end
+
+-- Turns an image into one of the folder's pictures. One that cannot be read leaves it as it is.
+pub fn read(into: !$.graphics.Image, path: []u8, folder: $.storage.Folder) -> bool
+  bytes := $.storage.read_file(folder, path) rescue err then
+    _ = err
+    return false
+  end
+  into!.decode_image(bytes) rescue err then
+    _ = err
+    return false
+  end
+  true
+end

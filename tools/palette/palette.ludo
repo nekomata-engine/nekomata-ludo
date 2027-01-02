@@ -34,8 +34,9 @@ pub fn is_same_palette(a: Palette, b: Palette) -> bool
   true
 end
 
-fn painted_or_none(slot: Slot) -> u32
-  slot.painted or 0xffffffff -- which no colour is
+-- Or 0xffffffff, which no colour is.
+pub fn painted_or_none(slot: Slot) -> u32
+  slot.painted or 0xffffffff
 end
 
 -- The slot of this name.
