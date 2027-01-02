@@ -5,19 +5,6 @@
 
 #include <string.h>
 
-enum {
-    SURFACE = 0x2a2a2a,
-    TEXT = 0xd4d4d4,
-    DIM = 0xbcbcbc,
-    MUTED = 0x9c9c9c,
-    DANGER = 0xe06c6c,
-    ACCENT = 0x569cd6,
-    BACK = 0x1e1e1e,
-    SELECTION = 0xe0c060
-};
-
-static const ludo_key undo[] = {LUDO_KEY_LEFT_CONTROL, LUDO_KEY_Z};
-static const ludo_key enter[] = {LUDO_KEY_ENTER};
 static const ludo_key backspace[] = {LUDO_KEY_BACKSPACE};
 static const ludo_key home[] = {LUDO_KEY_HOME};
 static const ludo_key alt_left[] = {LUDO_KEY_LEFT_ALT, LUDO_KEY_LEFT};
@@ -35,8 +22,6 @@ static const ludo_key right_alone[] = {LUDO_KEY_RIGHT};
 #define INSERT 1070, 580
 #define DELETE 1190, 580
 #define NAME 1000, 153
-/* A hand of tools_play.h at one of these. */
-#define ON(hand, ...) hand(__VA_ARGS__)
 
 static const file_change three[] = {{.path = "palette.ludo", .text = THREE_SLOTS}, THE_LIBRARY};
 
@@ -367,7 +352,7 @@ static void check_keys_move_a_slot_by_a_row(void) {
         in_frame(7, written("slot 9 of 10", 890, 126, 16, TEXT)),
         in_frame(9, written("slot 5 of 10", 890, 126, 16, TEXT)),
     };
-    const play how = {.frames = 9,
+    const play how = {.frames = 10,
                       .script = script,
                       .script_count = COUNT(script),
                       .changes = folder,

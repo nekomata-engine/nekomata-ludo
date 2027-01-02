@@ -18,6 +18,24 @@
 
 #define COUNT(a) (sizeof(a) / sizeof(a)[0])
 
+/* ---- Colours ------------------------------------------------------------------------ */
+
+/* The tools' own, as tools/window/theme.ludo has them. */
+enum {
+    BACK = 0x1e1e1e,
+    SURFACE = 0x2a2a2a,
+    SURFACE_HIGH = 0x333333,
+    BORDER = 0x444444,
+    TEXT = 0xd4d4d4,
+    DIM = 0xbcbcbc,
+    MUTED = 0x9c9c9c,
+    DANGER = 0xe06c6c,
+    ACCENT = 0x569cd6,
+    SELECTION = 0xe0c060
+};
+/* Rooftops' in its PNG, and one that it does not have. */
+enum { DARK_BLUE = 0x1d2b53, RED = 0xff004d, PINK = 0xff77a8, PEACH = 0xffccaa, ORANGE = 0xf0a050 };
+
 /* ---- A program of tests --------------------------------------------------------------- */
 
 /* Takes the folder that `make check` filled. Otherwise it says how to start, and is false. */
@@ -93,6 +111,16 @@ bool tools_begin(int argc, char **argv);
 #define RIGHT_CLICK(x, y)                                                                          \
     {.frames = 1, .pointer = {AT(x, y), .down = 1u << LUDO_POINTER_RIGHT}}, POINT(x, y)
 
+/* A hand at a place that has one name, such as `#define HEX 960, 310`. */
+#define ON(hand, ...) hand(__VA_ARGS__)
+
+extern const ludo_key enter[1];
+extern const ludo_key undo[2];
+
+/* On the tab: Rooftops' second swatch, and the hex value of the slot that is selected. */
+#define SELECT_DARK_BLUE CLICK(200, 200)
+#define OPEN_HEX CLICK(960, 310)
+
 /* ---- The folder ----------------------------------------------------------------------- */
 
 /* The palette.ludo of ludo's example Rooftops, as it is there. */
@@ -100,6 +128,11 @@ const char *rooftops(void);
 
 #define ROOFTOPS {.path = "palette.ludo", .text = rooftops()}
 #define THE_LIBRARY {.path = "libs/nekomata/nekomata.ludo", .text = "library nekomata\n"}
+
+/* Its text with one part of it changed. */
+const char *rooftops_with(const char *from, const char *to);
+
+#define PNG(name, rows) {.path = (name), .text = (rows)}
 
 /* The text of a file that the tools take for a PNG: PICTURE and then a line for each row of pixels,
    with a letter for each pixel. Any other text is a damaged PNG.
@@ -150,9 +183,17 @@ extern bool reads_fail;
 
 /* ---- Playing ------------------------------------------------------------------------- */
 
+/* A play of hands over a folder, for `plays` or `never_does`. */
+play tab_play(const held *script, size_t script_count, unsigned frames, const file_change *folder,
+              size_t files, const char *const *shows, size_t show_count);
+
 /* Plays tools.ludo. False, with the reason on stderr, when the runs differ or did not go as `how`
    says. */
 bool plays(const play *how);
+
+/* Both in one. */
+bool tab_plays(const held *script, size_t script_count, unsigned frames, const file_change *folder,
+               size_t files, const char *const *shows, size_t show_count);
 
 /* The same for a program of tests/, by its file's name. */
 bool plays_file(const char *file, const play *how);
@@ -175,11 +216,15 @@ const char *line_drawn(float ax, float ay, float bx, float by, float thickness, 
 /* By the top left corner of its first letter. */
 const char *written(const char *text, float x, float y, float size, uint32_t colour);
 
+/* Any of these, or another beginning of a line, in one frame only; the first is 1. */
+const char *in_frame(unsigned frame, const char *what);
+
+/* A message's first line and its second. */
+#define SAID(words) written(words, 850, 654, 8, TEXT)
+#define SAID_BELOW(words) written(words, 850, 666, 8, TEXT)
+
 /* What the last frame of the play before has at this pixel, as 0xrrggbb: of boxes that are filled
    and of the sprites of images that the tools made. Lines and letters are not in it. */
 uint32_t pixel_at(float x, float y);
-
-/* The same in one frame only; the first is 1. */
-const char *in_frame(unsigned frame, const char *what);
 
 #endif

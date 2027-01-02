@@ -10,7 +10,10 @@ enum { PATH = 4096, LINE = 512, LINES = 256 };
 
 left left_behind;
 bool reads_fail;
-static const char *folder;
+static const char *played_from;
+
+const ludo_key enter[1] = {LUDO_KEY_ENTER};
+const ludo_key undo[2] = {LUDO_KEY_LEFT_CONTROL, LUDO_KEY_Z};
 
 /* ---- A program of tests --------------------------------------------------------------- */
 
@@ -19,12 +22,12 @@ bool tools_begin(int argc, char **argv) {
         (void)fputs("usage: play_tools FOLDER, on Linux on x86-64\n", stderr);
         return false;
     }
-    folder = argv[1];
+    played_from = argv[1];
     return true;
 }
 
 static void path_of(char *out, const char *file) {
-    (void)snprintf(out, PATH, "%s/%s", folder, file);
+    (void)snprintf(out, PATH, "%s/%s", played_from, file);
 }
 
 const char *rooftops(void) {
@@ -40,6 +43,23 @@ const char *rooftops(void) {
             (void)fclose(file);
         }
     }
+    return text;
+}
+
+static void give_up(const char *why) {
+    (void)fprintf(stderr, "%s\n", why);
+    exit(1);
+}
+
+const char *rooftops_with(const char *from, const char *to) {
+    static char text[8192];
+    const char *at = strstr(rooftops(), from);
+    if (at == NULL) {
+        give_up("rooftops_with: Rooftops' palette does not have that part");
+        return text;
+    }
+    (void)snprintf(text, sizeof text, "%.*s%s%s", (int)(at - rooftops()), rooftops(), to,
+                   at + strlen(from));
     return text;
 }
 
@@ -156,11 +176,6 @@ static size_t drawn_pixel_count;
 static void forget_what_is_drawn(void) {
     drawn_count = 0;
     drawn_pixel_count = 0;
-}
-
-static void give_up(const char *why) {
-    (void)fprintf(stderr, "%s\n", why);
-    exit(1);
 }
 
 static void keep(drawn it) {
@@ -297,7 +312,24 @@ bool plays_file(const char *file, const play *how) {
     return good;
 }
 
+play tab_play(const held *script, size_t script_count, unsigned frames, const file_change *folder,
+              size_t files, const char *const *shows, size_t show_count) {
+    return (play){.frames = frames,
+                  .script = script,
+                  .script_count = script_count,
+                  .changes = folder,
+                  .change_count = files,
+                  .shows = shows,
+                  .show_count = show_count};
+}
+
 bool plays(const play *how) { return plays_file("tools.ludo", how); }
+
+bool tab_plays(const held *script, size_t script_count, unsigned frames, const file_change *folder,
+               size_t files, const char *const *shows, size_t show_count) {
+    const play how = tab_play(script, script_count, frames, folder, files, shows, show_count);
+    return plays(&how);
+}
 
 bool never_does(const char *file, play how, const char *part) {
     char path[PATH];

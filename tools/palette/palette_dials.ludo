@@ -9,6 +9,7 @@ use "./colours.ludo"
 use "./palette.ludo"
 use "./palette_document.ludo"
 use "./palette_editor.ludo"
+use "./palette_run.ludo"
 
 const RGB:   controls.Box = { x = 1094.0, y = 298.0, w = 76.0, h = 30.0 }
 const HSV:   controls.Box = { x = 1172.0, y = 298.0, w = 76.0, h = 30.0 }
@@ -18,6 +19,7 @@ const RESET: controls.Box = { x = 890.0, y = 514.0, w = 260.0, h = 36.0 }
 const LEFT:  f32 = 934.0 -- the middle of the first dial
 const APART: f32 = 90.0
 const DOWN:  f32 = 402.0
+const DIALS: usize = 4
 
 -- What the dials show. A colour alone forgets its hue when it turns grey, so what they were turned to
 -- is kept for as long as the slot is selected and has the colour that they gave it. It may move and
@@ -77,9 +79,21 @@ fn row_of(parts: colours.Parts, is_rgb: bool) -> [4]dial.Dial
   }
 end
 
+fn middle(i: usize) -> f32
+  LEFT + i as f32 * APART
+end
+
+-- The place of the one that the pointer is on.
+pub fn dial_under(w: controls.Window) -> ?usize
+  for i in 0..<DIALS do
+    return i if dial.is_over(w, middle(i), DOWN)
+  end
+  return none
+end
+
 fn dial_of(parts: colours.Parts, i: usize, part: colours.Part, name: string, scale: dial.Scale,
            colour: $.Color) -> dial.Dial
-  return { x = LEFT + i as f32 * APART, y = DOWN, name = name, scale = scale,
+  return { x = middle(i), y = DOWN, name = name, scale = scale,
            value = colours.value_of(parts, part), colour = colour }
 end
 
@@ -119,6 +133,7 @@ fn turn(e: !palette_editor.PaletteEditor)
     dial.let_go(e!.dials.dials)
     return
   end
+  return if d.is_wheel and not palette_run.go_on(e!, palette_run.Kind.wheel, d.which)
   set(e!, part, d.value) if d.has_turned
   if d.is_reset then
     if painted := palette_editor.selected_slot(e).painted then

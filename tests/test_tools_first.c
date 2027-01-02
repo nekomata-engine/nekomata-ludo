@@ -5,13 +5,8 @@
 
 #include <string.h>
 
-enum { TEXT = 0xd4d4d4, DIM = 0xbcbcbc, DANGER = 0xe06c6c };
-enum { DARK_BLUE = 0x1d2b53, RED = 0xff004d, PINK = 0xff77a8, PEACH = 0xffccaa, GREEN = 0x00aa33 };
+enum { GREEN = 0x00aa33 };
 
-static const ludo_key enter[] = {LUDO_KEY_ENTER};
-static const ludo_key undo[] = {LUDO_KEY_LEFT_CONTROL, LUDO_KEY_Z};
-
-#define PNG(name, rows) {.path = (name), .text = (rows)}
 #define THE_CAT PNG("art/sprites.png", ROOFTOPS_CAT)
 
 /* The button that makes the file, and the first two that add a colour. */
@@ -24,9 +19,6 @@ static const ludo_key undo[] = {LUDO_KEY_LEFT_CONTROL, LUDO_KEY_Z};
 #define NO_FILE written("This folder has no palette.ludo", 30, 99, 16, DIM)
 #define FROM_PNGS                                                                                  \
     written("These are the colours of its PNGs. The first change makes the file.", 30, 119, 8, DIM)
-/* The message's first line and its second. */
-#define SAID(words) written(words, 850, 654, 8, TEXT)
-#define SAID_BELOW(words) written(words, 850, 666, 8, TEXT)
 
 /* One of four swatches in a row, and its name below it. */
 static const char *swatch(unsigned place, uint32_t colour) {
@@ -38,18 +30,6 @@ static const char *swatch(unsigned place, uint32_t colour) {
 
 /* The colour and the words of a button that adds one. */
 #define OFFERS_TO_ADD(colour) filled(597, 515, 40, 20, colour)
-
-static play tab_play(const held *script, size_t script_count, unsigned frames,
-                     const file_change *folder, size_t files, const char *const *shows,
-                     size_t show_count) {
-    return (play){.frames = frames,
-                  .script = script,
-                  .script_count = script_count,
-                  .changes = folder,
-                  .change_count = files,
-                  .shows = shows,
-                  .show_count = show_count};
-}
 
 static bool has(const char *part) { return strstr(left_behind.palette, part) != NULL; }
 

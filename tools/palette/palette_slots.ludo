@@ -11,6 +11,7 @@ use "./palette_document.ludo"
 use "./palette_editor.ludo"
 use "./palette_layout.ludo"
 use "./palette_name.ludo"
+use "./palette_run.ludo"
 
 const ADD:    controls.Box = { x = 890.0, y = 560.0, w = 113.0, h = 36.0 }
 const INSERT: controls.Box = { x = 1013.0, y = 560.0, w = 113.0, h = 36.0 }
@@ -93,9 +94,12 @@ fn hear_drag(open: !editors.Editors, w: !controls.Window)
   open!.palette.is_dragging = false
 end
 
--- Left and right by one place, up and down by a row.
+-- Left and right by one place, up and down by a row. A key that is held goes on with its run, and does no more
+-- once that was ended.
 pub fn hear_shortcuts(open: !editors.Editors)
-  return if palette_editor.is_empty(open.palette) or open.palette.document.is_changing or not keys.is_alt_down()
+  return if palette_editor.is_empty(open.palette) or not keys.is_alt_down()
+  is_going := open.palette.run.kind == palette_run.Kind.key
+  return if open.palette.document.is_changing != is_going
   from  := open.palette.document.selected
   count := open.palette.document.palette.count
   row   := palette_layout.columns(count)
@@ -104,7 +108,9 @@ pub fn hear_shortcuts(open: !editors.Editors)
   to = from + 1 if keys.is_struck(open!.palette.repeat, $.input.Key.right) and from + 1 < count
   to = from - row if keys.is_struck(open!.palette.repeat, $.input.Key.up) and from >= row
   to = from + row if keys.is_struck(open!.palette.repeat, $.input.Key.down) and from + row < count
-  return if to == from or not palette_editor.may_change(open.palette, open!.message)
+  return if to == from or not is_going and not keys.is_arrow_pressed()
+  return if not is_going and not palette_editor.may_change(open.palette, open!.message)
+  return if not palette_run.go_on(open!.palette, palette_run.Kind.key, 0)
   palette_document.move_selected(open!.palette.document, to)
 end
 

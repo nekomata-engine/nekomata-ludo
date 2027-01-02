@@ -72,6 +72,12 @@ pub fn finish_change(d: !Document)
   d!.is_unsaved = true
 end
 
+-- The palette without the change that is under way: what the file is to have.
+pub fn finished(d: Document) -> palette.Palette
+  return d.before.palette if d.is_changing
+  d.palette
+end
+
 -- As if it had not begun.
 pub fn drop_change(d: !Document)
   return if not d.is_changing

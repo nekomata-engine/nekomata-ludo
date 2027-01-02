@@ -13,9 +13,6 @@ static void check_a_palette_keeps_its_history(void) {
 
 /* ---- The text field --------------------------------------------------------------------- */
 
-enum { BACK = 0x1e1e1e, TEXT = 0xd4d4d4, ACCENT = 0x569cd6 };
-
-static const ludo_key enter[] = {LUDO_KEY_ENTER};
 static const ludo_key keypad_enter[] = {LUDO_KEY_KEYPAD_ENTER};
 static const ludo_key escape[] = {LUDO_KEY_ESCAPE};
 static const ludo_key backspace[] = {LUDO_KEY_BACKSPACE};
@@ -175,44 +172,13 @@ static void check_a_field_has_the_keys_and_its_place(void) {
 
 /* ---- Changing a colour ------------------------------------------------------------------- */
 
-enum { DIM = 0xbcbcbc, DANGER = 0xe06c6c, ORANGE = 0xf0a050, DARK_BLUE = 0x1d2b53 };
-
-static const ludo_key undo[] = {LUDO_KEY_LEFT_CONTROL, LUDO_KEY_Z};
-
 /* Rooftops' second and first slot, and where the hex value of the selected one is. */
-#define SELECT_DARK_BLUE CLICK(200, 200)
 #define SELECT_BLACK CLICK(60, 200)
-#define OPEN_HEX CLICK(960, 310)
 /* Eight frames: the click on the slot, the one on the field, the text, Enter and its release, and
    one more. */
 #define SET(select, words) select, OPEN_HEX, TYPE(words), KEYS(enter), WAIT(1)
 
-/* Rooftops' palette.ludo with other text in place of `from`, as the tools are to write it. */
-static const char *rooftops_with(const char *from, const char *to) {
-    static char text[8192];
-    const char *at = strstr(rooftops(), from);
-    LUDO_CHECK(at != NULL);
-    if (at != NULL) {
-        (void)snprintf(text, sizeof text, "%.*s%s%s", (int)(at - rooftops()), rooftops(), to,
-                       at + strlen(from));
-    }
-    return text;
-}
-
 #define DARK_BLUE_ROW "painted = 0x1d2b53, colour = 0x1d2b53"
-
-static bool tools_play(const held *script, size_t script_count, unsigned frames,
-                       const file_change *folder, size_t folder_count, const char *const *shows,
-                       size_t show_count) {
-    const play how = {.frames = frames,
-                      .script = script,
-                      .script_count = script_count,
-                      .changes = folder,
-                      .change_count = folder_count,
-                      .shows = shows,
-                      .show_count = show_count};
-    return plays(&how);
-}
 
 static void check_a_hex_value_changes_the_slot_and_the_file(void) {
     const file_change folder[] = {ROOFTOPS, THE_LIBRARY};
@@ -228,7 +194,7 @@ static void check_a_hex_value_changes_the_slot_and_the_file(void) {
         in_frame(6, "write_file\tfolder=1\tpath='palette.ludo'"),
         in_frame(7, written("f0a050", 958, 305, 16, TEXT)),
     };
-    LUDO_CHECK(tools_play(script, COUNT(script), 10, folder, COUNT(folder), shows, COUNT(shows)));
+    LUDO_CHECK(tab_plays(script, COUNT(script), 10, folder, COUNT(folder), shows, COUNT(shows)));
     LUDO_CHECK(left_behind.writes == 1);
     LUDO_CHECK(strcmp(left_behind.palette,
                       rooftops_with(DARK_BLUE_ROW, "painted = 0x1d2b53, colour = 0xf0a050")) == 0);
@@ -256,11 +222,11 @@ static void check_undo_takes_back_one_change_after_the_other(void) {
         in_frame(21, filled(175, 136, 122, 150, DARK_BLUE)),
         in_frame(21, written("slot 2 of 10", 890, 126, 16, TEXT)),
     };
-    LUDO_CHECK(tools_play(changes, COUNT(changes), 19, folder, COUNT(folder), shows, 5));
+    LUDO_CHECK(tab_plays(changes, COUNT(changes), 19, folder, COUNT(folder), shows, 5));
     LUDO_CHECK(left_behind.writes == 3);
     LUDO_CHECK(strcmp(left_behind.palette,
                       rooftops_with(DARK_BLUE_ROW, "painted = 0x1d2b53, colour = 0xf0a050")) == 0);
-    LUDO_CHECK(tools_play(changes, COUNT(changes), 26, folder, COUNT(folder), shows, COUNT(shows)));
+    LUDO_CHECK(tab_plays(changes, COUNT(changes), 26, folder, COUNT(folder), shows, COUNT(shows)));
     LUDO_CHECK(left_behind.writes == 4);
     LUDO_CHECK(strcmp(left_behind.palette, rooftops()) == 0);
 }
@@ -283,7 +249,7 @@ static void check_what_changes_nothing_is_not_written(void) {
         in_frame(19, written("slot 1 of 10", 890, 126, 16, TEXT)),
         in_frame(19, written("000000", 958, 305, 16, TEXT)),
     };
-    LUDO_CHECK(tools_play(script, COUNT(script), 25, folder, COUNT(folder), shows, COUNT(shows)));
+    LUDO_CHECK(tab_plays(script, COUNT(script), 25, folder, COUNT(folder), shows, COUNT(shows)));
     LUDO_CHECK(left_behind.writes == 0);
 }
 
@@ -306,7 +272,7 @@ static void check_what_is_no_hex_value_is_refused_as_it_is_typed(void) {
         in_frame(13, written("a colour has six digits at most", 890, 334, 8, DANGER)),
         in_frame(14, filled(175, 136, 122, 150, ORANGE)),
     };
-    LUDO_CHECK(tools_play(script, COUNT(script), 17, folder, COUNT(folder), shows, COUNT(shows)));
+    LUDO_CHECK(tab_plays(script, COUNT(script), 17, folder, COUNT(folder), shows, COUNT(shows)));
     LUDO_CHECK(left_behind.writes == 1);
 }
 
@@ -314,7 +280,7 @@ static void check_what_is_no_hex_value_is_refused_as_it_is_typed(void) {
 static void check_a_shortcut_waits_for_the_text_field(void) {
     const file_change folder[] = {ROOFTOPS, THE_LIBRARY};
     static const held script[] = {SET(SELECT_DARK_BLUE, "f0a050"), OPEN_HEX, KEYS(undo)};
-    LUDO_CHECK(tools_play(script, COUNT(script), 14, folder, COUNT(folder), NULL, 0));
+    LUDO_CHECK(tab_plays(script, COUNT(script), 14, folder, COUNT(folder), NULL, 0));
     LUDO_CHECK(left_behind.writes == 1);
 }
 

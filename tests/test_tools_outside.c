@@ -4,15 +4,9 @@
 
 #include <string.h>
 
-enum { TEXT = 0xd4d4d4, DIM = 0xbcbcbc, DANGER = 0xe06c6c };
-enum { ORANGE = 0xf0a050, DARK_BLUE = 0x1d2b53, GREEN = 0x00aa55 };
-
-static const ludo_key enter[] = {LUDO_KEY_ENTER};
-static const ludo_key undo[] = {LUDO_KEY_LEFT_CONTROL, LUDO_KEY_Z};
+enum { GREEN = 0x00aa55 };
 
 /* Rooftops' second slot, and where the hex value of the selected one is. */
-#define SELECT_DARK_BLUE CLICK(200, 200)
-#define OPEN_HEX CLICK(960, 310)
 /* Eight frames. The sixth has Enter. */
 #define SET_DARK_BLUE(words) SELECT_DARK_BLUE, OPEN_HEX, TYPE(words), KEYS(enter), WAIT(1)
 
@@ -20,27 +14,14 @@ static const ludo_key undo[] = {LUDO_KEY_LEFT_CONTROL, LUDO_KEY_Z};
 #define DARK_BLUE_IS(colour) filled(175, 136, 122, 150, (colour))
 
 /* Rooftops' palette.ludo with another dark blue, as another program saves it. */
-static const char *edited(void) {
-    static char text[8192];
-    static const char from[] = "colour = 0x1d2b53";
-    const char *at = strstr(rooftops(), from);
-    LUDO_CHECK(at != NULL);
-    if (at != NULL) {
-        (void)snprintf(text, sizeof text, "%.*scolour = 0x00aa55%s", (int)(at - rooftops()),
-                       rooftops(), at + strlen(from));
-    }
-    return text;
-}
+#define EDITED rooftops_with("colour = 0x1d2b53", "colour = 0x00aa55")
 
-/* A message's first line and its second. */
-#define SAID(words) written(words, 850, 654, 8, TEXT)
-#define SAID_BELOW(words) written(words, 850, 666, 8, TEXT)
 #define READ_AGAIN SAID("palette.ludo was changed by another program and")
 
 /* The tools look in frame 1 and then once in 60 frames, so a change before frame 62 is the one
    that waits longest. */
 static void check_an_edit_shows_within_a_second(void) {
-    const file_change folder[] = {ROOFTOPS, THE_LIBRARY, {62, "palette.ludo", edited(), 0, 0}};
+    const file_change folder[] = {ROOFTOPS, THE_LIBRARY, {62, "palette.ludo", EDITED, 0, 0}};
     static const held script[] = {SET_DARK_BLUE("f0a050"), WAIT(120), KEYS(undo)};
     const char *const shows[] = {
         in_frame(61, DARK_BLUE_IS(ORANGE)),
@@ -58,27 +39,14 @@ static void check_an_edit_shows_within_a_second(void) {
                       .shows = shows,
                       .show_count = COUNT(shows)};
     LUDO_CHECK(plays(&how));
-    LUDO_CHECK(left_behind.writes == 1 && strcmp(left_behind.palette, edited()) == 0);
+    LUDO_CHECK(left_behind.writes == 1 && strcmp(left_behind.palette, EDITED) == 0);
 }
 
 #define DROPPED_BELOW SAID_BELOW("was read again. Your unfinished change is")
 
-static bool tools_play(const held *script, size_t script_count, unsigned frames,
-                       const file_change *folder, size_t folder_count, const char *const *shows,
-                       size_t show_count) {
-    const play how = {.frames = frames,
-                      .script = script,
-                      .script_count = script_count,
-                      .changes = folder,
-                      .change_count = folder_count,
-                      .shows = shows,
-                      .show_count = show_count};
-    return plays(&how);
-}
-
 /* The edit comes in the frame that has Enter, long before the next look. */
 static void check_an_edit_just_before_a_write_wins(void) {
-    const file_change folder[] = {ROOFTOPS, THE_LIBRARY, {6, "palette.ludo", edited(), 0, 0}};
+    const file_change folder[] = {ROOFTOPS, THE_LIBRARY, {6, "palette.ludo", EDITED, 0, 0}};
     static const held script[] = {SET_DARK_BLUE("f0a050"), SET_DARK_BLUE("f0a050")};
     const char *const shows[] = {
         in_frame(6, DARK_BLUE_IS(GREEN)),
@@ -86,26 +54,26 @@ static void check_an_edit_just_before_a_write_wins(void) {
         in_frame(6, DROPPED_BELOW),
         in_frame(14, DARK_BLUE_IS(ORANGE)),
     };
-    LUDO_CHECK(tools_play(script, COUNT(script), 8, folder, COUNT(folder), shows, 3));
-    LUDO_CHECK(left_behind.writes == 0 && strcmp(left_behind.palette, edited()) == 0);
-    LUDO_CHECK(tools_play(script, COUNT(script), 16, folder, COUNT(folder), shows, COUNT(shows)));
+    LUDO_CHECK(tab_plays(script, COUNT(script), 8, folder, COUNT(folder), shows, 3));
+    LUDO_CHECK(left_behind.writes == 0 && strcmp(left_behind.palette, EDITED) == 0);
+    LUDO_CHECK(tab_plays(script, COUNT(script), 16, folder, COUNT(folder), shows, COUNT(shows)));
     LUDO_CHECK(left_behind.writes == 1);
 }
 
 /* Undoing writes too, so it looks as well. */
 static void check_an_edit_just_before_an_undo_wins(void) {
-    const file_change folder[] = {ROOFTOPS, THE_LIBRARY, {9, "palette.ludo", edited(), 0, 0}};
+    const file_change folder[] = {ROOFTOPS, THE_LIBRARY, {9, "palette.ludo", EDITED, 0, 0}};
     static const held script[] = {SET_DARK_BLUE("f0a050"), KEYS(undo), KEYS(undo)};
     const char *const shows[] = {in_frame(9, DARK_BLUE_IS(GREEN)), in_frame(9, READ_AGAIN),
                                  in_frame(12, DARK_BLUE_IS(GREEN))};
-    LUDO_CHECK(tools_play(script, COUNT(script), 12, folder, COUNT(folder), shows, COUNT(shows)));
-    LUDO_CHECK(left_behind.writes == 1 && strcmp(left_behind.palette, edited()) == 0);
+    LUDO_CHECK(tab_plays(script, COUNT(script), 12, folder, COUNT(folder), shows, COUNT(shows)));
+    LUDO_CHECK(left_behind.writes == 1 && strcmp(left_behind.palette, EDITED) == 0);
 }
 
 /* The field closes, so what is typed after it and Enter go nowhere. The next change is made to
    what the file has now. */
 static void check_an_edit_in_the_middle_of_typing(void) {
-    const file_change folder[] = {ROOFTOPS, THE_LIBRARY, {30, "palette.ludo", edited(), 0, 0}};
+    const file_change folder[] = {ROOFTOPS, THE_LIBRARY, {30, "palette.ludo", EDITED, 0, 0}};
     static const held script[] = {SELECT_DARK_BLUE, OPEN_HEX,       TYPE("f0a"), WAIT(55),
                                   TYPE("050"),      KEYS(enter),    WAIT(1),     CLICK(60, 200),
                                   OPEN_HEX,         TYPE("111111"), KEYS(enter)};
@@ -116,7 +84,7 @@ static void check_an_edit_in_the_middle_of_typing(void) {
         in_frame(64, DARK_BLUE_IS(GREEN)),
         in_frame(71, filled(42, 136, 121, 150, 0x111111)),
     };
-    LUDO_CHECK(tools_play(script, COUNT(script), 74, folder, COUNT(folder), shows, COUNT(shows)));
+    LUDO_CHECK(tab_plays(script, COUNT(script), 74, folder, COUNT(folder), shows, COUNT(shows)));
     LUDO_CHECK(left_behind.writes == 1);
     LUDO_CHECK(strstr(left_behind.palette, "colour = 0x111111") != NULL);
     LUDO_CHECK(strstr(left_behind.palette, "colour = 0x00aa55") != NULL);
@@ -126,7 +94,7 @@ static void check_an_edit_in_the_middle_of_typing(void) {
 /* tests/palette_outside.ludo, which begins a change as a drag does and never ends it. */
 static void check_an_edit_drops_any_change_that_has_begun(void) {
     const file_change folder[] = {ROOFTOPS,
-                                  {2, "palette.ludo", edited(), 0, 0},
+                                  {2, "palette.ludo", EDITED, 0, 0},
                                   {.frame = 5, .failing = LUDO_FILE_FAILED},
                                   {.frame = 7}};
     static const char *const shows[] = {"line='the change is dropped'",
@@ -137,14 +105,14 @@ static void check_an_edit_drops_any_change_that_has_begun(void) {
                       .shows = shows,
                       .show_count = COUNT(shows)};
     LUDO_CHECK(plays_file("palette_outside.ludo", &how));
-    LUDO_CHECK(left_behind.writes == 0 && strcmp(left_behind.palette, edited()) == 0);
+    LUDO_CHECK(left_behind.writes == 0 && strcmp(left_behind.palette, EDITED) == 0);
 }
 
 /* Dark blue's red is dragged from 29 to 80 when the edit comes. The cursor is let go at the next
    look, and the hand that drags on turns nothing. The dials still show red, green and blue, and the
    next drag begins with what the file has now. */
 static void check_an_edit_in_the_middle_of_a_dials_drag(void) {
-    const file_change folder[] = {ROOFTOPS, THE_LIBRARY, {58, "palette.ludo", edited(), 0, 0}};
+    const file_change folder[] = {ROOFTOPS, THE_LIBRARY, {58, "palette.ludo", EDITED, 0, 0}};
     static const held script[] = {
         SELECT_DARK_BLUE,   CLICK(1130, 310),   WAIT(50),           PRESS(934, 402),
         DRAG(934, 402, 30), DRAG(934, 402, 0),  DRAG(934, 402, 0),  DRAG(934, 402, 0),
@@ -161,16 +129,16 @@ static void check_an_edit_in_the_middle_of_a_dials_drag(void) {
         in_frame(63, DARK_BLUE_IS(GREEN)),
         in_frame(66, DARK_BLUE_IS(0x33aa55)),
     };
-    LUDO_CHECK(tools_play(script, COUNT(script), 63, folder, COUNT(folder), shows, 7));
-    LUDO_CHECK(left_behind.writes == 0 && strcmp(left_behind.palette, edited()) == 0);
-    LUDO_CHECK(tools_play(script, COUNT(script), 67, folder, COUNT(folder), shows, COUNT(shows)));
+    LUDO_CHECK(tab_plays(script, COUNT(script), 63, folder, COUNT(folder), shows, 7));
+    LUDO_CHECK(left_behind.writes == 0 && strcmp(left_behind.palette, EDITED) == 0);
+    LUDO_CHECK(tab_plays(script, COUNT(script), 67, folder, COUNT(folder), shows, COUNT(shows)));
     LUDO_CHECK(left_behind.writes == 1);
 }
 
 /* Dark blue is on its way to the first place when the edit comes. It is let go there, and stays
    where the file has it. */
 static void check_an_edit_in_the_middle_of_a_slots_drag(void) {
-    const file_change folder[] = {ROOFTOPS, THE_LIBRARY, {58, "palette.ludo", edited(), 0, 0}};
+    const file_change folder[] = {ROOFTOPS, THE_LIBRARY, {58, "palette.ludo", EDITED, 0, 0}};
     static const held script[] = {
         WAIT(54),
         PRESS(200, 200),
@@ -194,12 +162,12 @@ static void check_an_edit_in_the_middle_of_a_slots_drag(void) {
                       .shows = shows,
                       .show_count = COUNT(shows)};
     LUDO_CHECK(never_does("tools.ludo", how, in_frame(61, lands)));
-    LUDO_CHECK(left_behind.writes == 0 && strcmp(left_behind.palette, edited()) == 0);
+    LUDO_CHECK(left_behind.writes == 0 && strcmp(left_behind.palette, EDITED) == 0);
 }
 
 /* A name and a dial's number that are being typed are unfinished as well. */
 static void check_an_edit_closes_every_field(void) {
-    const file_change folder[] = {ROOFTOPS, THE_LIBRARY, {30, "palette.ludo", edited(), 0, 0}};
+    const file_change folder[] = {ROOFTOPS, THE_LIBRARY, {30, "palette.ludo", EDITED, 0, 0}};
     static const held name[] = {SELECT_DARK_BLUE, CLICK(1000, 153), TYPE("glow")};
     static const held number[] = {SELECT_DARK_BLUE, CLICK(934, 402), CLICK(934, 402), TYPE("12")};
     const char *const shows[] = {in_frame(61, DROPPED_BELOW), in_frame(61, DARK_BLUE_IS(GREEN)),
@@ -227,7 +195,7 @@ static void check_an_edit_drops_what_was_not_saved(void) {
     const file_change folder[] = {ROOFTOPS,
                                   THE_LIBRARY,
                                   {.failing_writes = LUDO_FILE_FAILED},
-                                  {30, "palette.ludo", edited(), 0, 0}};
+                                  {30, "palette.ludo", EDITED, 0, 0}};
     static const held script[] = {SET_DARK_BLUE("f0a050")};
     const char *const not_saved = written("not saved", 890, 99, 16, DANGER);
     const char *const shows[] = {in_frame(60, DARK_BLUE_IS(ORANGE)), in_frame(60, not_saved),
@@ -265,9 +233,9 @@ static void check_a_damaged_file_is_read_only_until_it_is_mended(void) {
         const file_change folder[] = {ROOFTOPS,
                                       THE_LIBRARY,
                                       {30, "palette.ludo", damaged[i], 0, 0},
-                                      {90, "palette.ludo", edited(), 0, 0}};
+                                      {90, "palette.ludo", EDITED, 0, 0}};
         LUDO_CHECK(
-            tools_play(script, COUNT(script), 130, folder, COUNT(folder), shows, COUNT(shows)));
+            tab_plays(script, COUNT(script), 130, folder, COUNT(folder), shows, COUNT(shows)));
         /* The one of the mended file. */
         LUDO_CHECK(left_behind.writes == 1 && is_taken_by_ludo(left_behind.palette));
     }
@@ -283,7 +251,7 @@ static void check_a_file_that_cannot_be_read_for_a_while(void) {
         in_frame(61, SAID("palette.ludo can no longer be read.")),
         in_frame(121, TEN_SLOTS),
     };
-    LUDO_CHECK(tools_play(NULL, 0, 121, folder, COUNT(folder), shows, COUNT(shows)));
+    LUDO_CHECK(tab_plays(NULL, 0, 121, folder, COUNT(folder), shows, COUNT(shows)));
 }
 
 /* It is tried each second, which is nothing to say. */
@@ -305,7 +273,7 @@ static void check_a_deleted_file_is_not_written_again(void) {
     const file_change folder[] = {ROOFTOPS,
                                   THE_LIBRARY,
                                   {.frame = 6, .path = "palette.ludo"},
-                                  {90, "palette.ludo", edited(), 0, 0}};
+                                  {90, "palette.ludo", EDITED, 0, 0}};
     static const held script[] = {SET_DARK_BLUE("f0a050"), KEYS(undo), WAIT(111),
                                   SET_DARK_BLUE("f0a050")};
     const char *const shows[] = {
@@ -315,7 +283,7 @@ static void check_a_deleted_file_is_not_written_again(void) {
         in_frame(121, DARK_BLUE_IS(GREEN)),
         in_frame(127, DARK_BLUE_IS(ORANGE)),
     };
-    LUDO_CHECK(tools_play(script, COUNT(script), 130, folder, COUNT(folder), shows, COUNT(shows)));
+    LUDO_CHECK(tab_plays(script, COUNT(script), 130, folder, COUNT(folder), shows, COUNT(shows)));
     LUDO_CHECK(left_behind.writes == 1); /* of the file that is back */
 }
 

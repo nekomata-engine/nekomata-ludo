@@ -11,6 +11,7 @@ use "./palette.ludo"
 use "./palette_dials.ludo"
 use "./palette_document.ludo"
 use "./palette_file.ludo"
+use "./palette_run.ludo"
 
 pub const FILE: string = "palette.ludo"
 const LIBRARY: string = "libs/nekomata/nekomata.ludo"
@@ -39,6 +40,7 @@ pub type PaletteEditor = struct
   is_dragging: bool = false -- the selected slot, by its swatch
   repeat:      keys.Repeat = {} -- of the keys that move it
   dials:       palette_dials.PaletteDials = {}
+  run:         palette_run.Run = {}
 end
 
 pub fn is_empty(e: PaletteEditor) -> bool
@@ -158,7 +160,7 @@ pub fn save(e: !PaletteEditor, folder: $.storage.Folder, m: !message.Message)
   return if not e.document.is_unsaved -- it was dropped
   e!.document.is_unsaved = false
   file: !TextBuf[palette_file.LONGEST_FILE] = {}
-  palette_file.write(e.document.palette, file!)
+  palette_file.write(palette_document.finished(e.document), file!)
   e!.not_saved = true
   $.storage.write_file(folder, FILE, file.view()) rescue return
   e!.not_saved = false

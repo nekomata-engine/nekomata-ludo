@@ -13,6 +13,7 @@ use "./tools/palette/off_palette.ludo"
 use "./tools/palette/palette_document.ludo"
 use "./tools/palette/palette_editor.ludo"
 use "./tools/palette/palette_greyscale.ludo"
+use "./tools/palette/palette_run.ludo"
 use "./tools/palette/palette_tab.ludo"
 use "./tools/palette/preview.ludo"
 use "./tools/window/controls.ludo"
@@ -53,6 +54,7 @@ frame(screen: !Target, scratch: !Scratch)
     first_palette.offer(open!, colours.found)
   end
   open!.tab = controls.choose_tab(window, TABS, open.tab)
+  palette_document.keep(open!.palette.document, history!) if palette_run.hear(open!.palette, window)
   palette_tab.hear(open!, window!)
   controls.keep_pointer(window)
   has_changed := palette_document.needs_history(open.palette.document)

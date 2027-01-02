@@ -12,6 +12,11 @@ pub fn is_shift_down() -> bool
   $.input.key_down($.input.Key.left_shift) or $.input.key_down($.input.Key.right_shift)
 end
 
+pub fn is_arrow_pressed() -> bool
+  return true if $.input.key_pressed($.input.Key.left) or $.input.key_pressed($.input.Key.right)
+  $.input.key_pressed($.input.Key.up) or $.input.key_pressed($.input.Key.down)
+end
+
 -- ludo tells of a key once, when it goes down. This is for keys that go on working while they are
 -- held, as the system's do in any text. One value is enough for all the keys that one place asks for.
 pub type Repeat = struct

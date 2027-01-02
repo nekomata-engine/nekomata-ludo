@@ -12,9 +12,6 @@ static void check_the_colours_maths(void) {
 
 /* ---- A dial by itself ------------------------------------------------------------------ */
 
-enum { BACK = 0x1e1e1e, TEXT = 0xd4d4d4, ACCENT = 0x569cd6, HIGH = 0x333333 };
-
-static const ludo_key enter[] = {LUDO_KEY_ENTER};
 static const ludo_key escape[] = {LUDO_KEY_ESCAPE};
 static const ludo_key letter_z[] = {LUDO_KEY_Z};
 static const ludo_key control[] = {LUDO_KEY_RIGHT_CONTROL};
@@ -236,15 +233,11 @@ static void check_how_a_dial_looks(void) {
 
 /* ---- The four of the Palette tab ---------------------------------------------------------- */
 
-enum { MUTED = 0x9c9c9c, DANGER = 0xe06c6c, SURFACE = 0x2a2a2a };
-enum { DARK_BLUE = 0x1d2b53, RED_DIAL = 0xe84848, HUE_DIAL = 0xb870e8 };
-
-static const ludo_key undo[] = {LUDO_KEY_LEFT_CONTROL, LUDO_KEY_Z};
+enum { RED_DIAL = 0xe84848, HUE_DIAL = 0xb870e8 };
 
 /* Where the dials are. */
 enum { FIRST = 934, SECOND = 1024, THIRD = 1114, LIGHT = 1204, DOWN = 402 };
 /* Two frames, and Rooftops' slots. */
-#define SELECT_DARK_BLUE CLICK(200, 200)
 #define SELECT_RED CLICK(60, 400)
 #define SELECT_ORANGE CLICK(200, 400)
 #define TO_RGB CLICK(1130, 310)
@@ -268,17 +261,6 @@ static const char *says(int place, const char *number) {
      THE_LIBRARY}
 #define ONE_SLOT(rest) SLOTS("1", rest)
 
-static play tab_play(const held *script, size_t script_count, unsigned frames,
-                     const file_change *folder, const char *const *shows, size_t show_count) {
-    return (play){.frames = frames,
-                  .script = script,
-                  .script_count = script_count,
-                  .changes = folder,
-                  .change_count = 2,
-                  .shows = shows,
-                  .show_count = show_count};
-}
-
 /* nekomata's manual has 97 and 45. */
 static void check_the_dials_show_the_colour(void) {
     static const file_change yellow[] = ONE_SLOT("colour = 0xffff00");
@@ -301,10 +283,10 @@ static void check_the_dials_show_the_colour(void) {
         in_frame(5, says(0, "60")),
     };
     const char *const of_blue[] = {in_frame(1, says(0, "240")), in_frame(1, says(3, "45"))};
-    play how = tab_play(script, COUNT(script), 6, yellow, of_yellow, COUNT(of_yellow));
+    play how = tab_play(script, COUNT(script), 6, yellow, 2, of_yellow, COUNT(of_yellow));
     LUDO_CHECK(plays(&how));
     LUDO_CHECK(left_behind.writes == 0); /* through RGB and back */
-    how = tab_play(script, COUNT(script), 6, blue, of_blue, COUNT(of_blue));
+    how = tab_play(script, COUNT(script), 6, blue, 2, of_blue, COUNT(of_blue));
     LUDO_CHECK(plays(&how));
 }
 
@@ -330,16 +312,16 @@ static void check_a_drag_is_one_change(void) {
         in_frame(8, "write_file\tfolder=1\tpath='palette.ludo'"),
         in_frame(10, filled(175, 136, 122, 150, DARK_BLUE)),
     };
-    play how = tab_play(script, COUNT(script), 9, folder, shows, COUNT(shows) - 1);
+    play how = tab_play(script, COUNT(script), 9, folder, 2, shows, COUNT(shows) - 1);
     LUDO_CHECK(plays(&how));
     LUDO_CHECK(left_behind.writes == 1);
     LUDO_CHECK(strstr(left_behind.palette, "painted = 0x1d2b53, colour = 0x832b53") != NULL);
-    how = tab_play(script, COUNT(script), 12, folder, shows, COUNT(shows));
+    how = tab_play(script, COUNT(script), 12, folder, 2, shows, COUNT(shows));
     LUDO_CHECK(plays(&how));
     LUDO_CHECK(left_behind.writes == 2 && strcmp(left_behind.palette, rooftops()) == 0);
 }
 
-/* Each of the seven, by the wheel, which is a change for each notch. */
+/* Each of the seven, by the wheel. */
 static void check_every_dial_has_its_part(void) {
     static const file_change folder[] = ONE_SLOT("colour = 0x804040");
     static const held script[] = {
@@ -355,9 +337,9 @@ static void check_every_dial_has_its_part(void) {
         in_frame(10, colour_is(0xffffff)), in_frame(15, colour_is(0xb34040)),
         in_frame(16, colour_is(0xb37340)), in_frame(17, colour_is(0xb37373)),
     };
-    const play how = tab_play(script, COUNT(script), 18, folder, shows, COUNT(shows));
+    const play how = tab_play(script, COUNT(script), 18, folder, 2, shows, COUNT(shows));
     LUDO_CHECK(plays(&how));
-    LUDO_CHECK(left_behind.writes == 11);
+    LUDO_CHECK(left_behind.writes == 2); /* each was undone in its run, but the last three */
 }
 
 /* In one drag, and in two, which are two steps. Another slot in between makes the dials forget, and
@@ -372,10 +354,10 @@ static void check_an_end_and_back_brings_the_hue_back(void) {
                                 in_frame(5, colour_is(0xff004d))};
     const char *const black[] = {in_frame(4, colour_is(0x000000)), in_frame(4, says(0, "342")),
                                  in_frame(4, says(1, "100")), in_frame(5, colour_is(0xff004d))};
-    play how = tab_play(saturation, COUNT(saturation), 7, folder, grey, COUNT(grey));
+    play how = tab_play(saturation, COUNT(saturation), 7, folder, 2, grey, COUNT(grey));
     LUDO_CHECK(plays(&how));
     LUDO_CHECK(left_behind.writes == 0); /* it ended where it began */
-    how = tab_play(value, COUNT(value), 7, folder, black, COUNT(black));
+    how = tab_play(value, COUNT(value), 7, folder, 2, black, COUNT(black));
     LUDO_CHECK(plays(&how));
 
     static const held lightness[] = {
@@ -396,7 +378,7 @@ static void check_an_end_and_back_brings_the_hue_back(void) {
         in_frame(6, says(0, "342")),      in_frame(32, colour_is(0xffb9ba)),
         in_frame(32, says(3, "85")),
     };
-    how = tab_play(lightness, COUNT(lightness), 33, folder, light, COUNT(light));
+    how = tab_play(lightness, COUNT(lightness), 33, folder, 2, light, COUNT(light));
     LUDO_CHECK(plays(&how));
     LUDO_CHECK(left_behind.writes == 3);
 
@@ -405,7 +387,7 @@ static void check_an_end_and_back_brings_the_hue_back(void) {
     };
     const char *const forgotten[] = {in_frame(3, says(0, "342")), in_frame(6, says(0, "0")),
                                      in_frame(8, colour_is(0xff0000))};
-    how = tab_play(away, COUNT(away), 9, folder, forgotten, COUNT(forgotten));
+    how = tab_play(away, COUNT(away), 9, folder, 2, forgotten, COUNT(forgotten));
     LUDO_CHECK(plays(&how));
 }
 
@@ -417,7 +399,7 @@ static void check_what_is_remembered_is_the_slots_own(void) {
     const char *const shows[] = {in_frame(1, colour_is(0xffffff)), in_frame(1, says(0, "240")),
                                  in_frame(3, written("snow", 890, 150, 8, TEXT)),
                                  in_frame(3, says(0, "0"))};
-    const play how = tab_play(script, COUNT(script), 3, folder, shows, COUNT(shows));
+    const play how = tab_play(script, COUNT(script), 3, folder, 2, shows, COUNT(shows));
     LUDO_CHECK(plays(&how));
 }
 
@@ -425,7 +407,7 @@ static void check_what_is_remembered_is_the_slots_own(void) {
 static void check_no_hue_is_360(void) {
     static const file_change folder[] = ONE_SLOT("colour = 0xff0001");
     const char *const shows[] = {says(0, "359")};
-    const play how = tab_play(NULL, 0, 1, folder, shows, COUNT(shows));
+    const play how = tab_play(NULL, 0, 1, folder, 2, shows, COUNT(shows));
     LUDO_CHECK(plays(&how));
 }
 
@@ -439,13 +421,13 @@ static void check_a_number_can_be_typed(void) {
         in_frame(7, written("36", 898, 472, 16, TEXT)),
         in_frame(7, written("a whole number from 0 to 359", 890, 334, 8, DANGER)),
     };
-    play how = tab_play(script, COUNT(script), 11, folder, shows, COUNT(shows));
+    play how = tab_play(script, COUNT(script), 11, folder, 2, shows, COUNT(shows));
     LUDO_CHECK(plays(&how));
     LUDO_CHECK(left_behind.writes == 0);
     static const held green[] = {SELECT_RED, CLICK(FIRST, DOWN), CLICK(FIRST, DOWN), TYPE("120"),
                                  KEYS(enter)};
     const char *const is_green[] = {in_frame(8, colour_is(0x00ff00))};
-    how = tab_play(green, COUNT(green), 10, folder, is_green, 1);
+    how = tab_play(green, COUNT(green), 10, folder, 2, is_green, 1);
     LUDO_CHECK(plays(&how));
     LUDO_CHECK(left_behind.writes == 1);
 }
@@ -464,7 +446,7 @@ static void check_a_slot_goes_back_to_its_painted_colour(void) {
         in_frame(7, colour_is(0x8020a0)),
         in_frame(9, colour_is(0x8090a0)),
     };
-    const play how = tab_play(one_dial, COUNT(one_dial), 11, folder, shows, COUNT(shows));
+    const play how = tab_play(one_dial, COUNT(one_dial), 11, folder, 2, shows, COUNT(shows));
     LUDO_CHECK(plays(&how));
     LUDO_CHECK(left_behind.writes == 4);
 }
@@ -475,7 +457,7 @@ static void check_a_slot_without_a_painted_colour_has_no_reset(void) {
     const char *const shows[] = {in_frame(3, written("Reset to painted", 892, 524, 16, MUTED)),
                                  in_frame(3, filled(890, 514, 260, 36, SURFACE)),
                                  in_frame(5, colour_is(0x8090a0))};
-    const play how = tab_play(script, COUNT(script), 6, folder, shows, COUNT(shows));
+    const play how = tab_play(script, COUNT(script), 6, folder, 2, shows, COUNT(shows));
     LUDO_CHECK(plays(&how));
     LUDO_CHECK(left_behind.writes == 0);
 }
@@ -491,7 +473,7 @@ static void check_undo_ends_a_drag(void) {
                                   LET_GO(LIGHT, DOWN)};
     const char *const shows[] = {in_frame(5, colour_is(0xff004d)), in_frame(6, colour_is(0xff004d)),
                                  in_frame(8, colour_is(0xff004d))};
-    const play how = tab_play(script, COUNT(script), 8, folder, shows, COUNT(shows));
+    const play how = tab_play(script, COUNT(script), 8, folder, 2, shows, COUNT(shows));
     LUDO_CHECK(plays(&how));
     LUDO_CHECK(left_behind.writes == 0);
 }
@@ -513,7 +495,7 @@ static void check_a_read_only_palette_turns_no_dial(void) {
     const char *const shows[] = {
         in_frame(1, written("palette.ludo is read-only. Nothing can be", 850, 654, 8, TEXT)),
         in_frame(13, colour_is(0x8090a0))};
-    const play how = tab_play(script, COUNT(script), 13, folder, shows, COUNT(shows));
+    const play how = tab_play(script, COUNT(script), 13, folder, 2, shows, COUNT(shows));
     LUDO_CHECK(never_does("tools.ludo", how, outlined(1160, 465, 88, 30, 1, ACCENT)));
     LUDO_CHECK(never_does("tools.ludo", how, "request_pointer_lock"));
     LUDO_CHECK(left_behind.writes == 0);

@@ -14,18 +14,6 @@ static void check_the_palettes_file_is_read_and_written(void) {
 
 /* ---- The Palette tab ------------------------------------------------------------------ */
 
-enum {
-    BACK = 0x1e1e1e,
-    SURFACE = 0x2a2a2a,
-    BORDER = 0x444444,
-    TEXT = 0xd4d4d4,
-    DIM = 0xbcbcbc,
-    MUTED = 0x9c9c9c,
-    DANGER = 0xe06c6c,
-    ACCENT = 0x569cd6,
-    SELECTION = 0xe0c060
-};
-
 /* Rooftops' ten slots are four to a row. Each has its colour, its name below, and at its right the
    painted colour, or a stroke where there is none. */
 static void check_every_slot_has_a_swatch(void) {
@@ -118,7 +106,6 @@ static void check_the_palettes_here_are_ludos(void) {
 /* Clicks and keys all over it leave the file as it is. What could be read is shown. */
 static void check_what_is_not_understood_is_read_only(void) {
     static const char file[] = ONE_SLOT "const MINE: f32 = 1.0\n";
-    static const ludo_key undo[] = {LUDO_KEY_LEFT_CONTROL, LUDO_KEY_Z};
     static const file_change folder[] = {{.path = "palette.ludo", .text = file}, THE_LIBRARY};
     static const held script[] = {WAIT(1),         CLICK(100, 200), CLICK(960, 310), TYPE("ff"),
                                   CLICK(960, 530), KEYS(undo),      WAIT(70)};

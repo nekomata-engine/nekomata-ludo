@@ -4,6 +4,7 @@
 --
 --     if dial.hear(dials!, w!, row) then
 --       begin one change         if dials.has_begun
+--       begin one, or go on with it                                            if dials.is_wheel
 --       set dials.which to dials.value, in that change or as one of its own    if dials.has_turned
 --       set dials.which to what it is at first                                 if dials.is_reset
 --       finish the change        if dials.has_ended
@@ -43,6 +44,7 @@ pub type Dials = struct
   is_turning: bool = false -- it is dragged
   has_begun:  bool = false -- these are for this frame alone
   has_turned: bool = false
+  is_wheel:   bool = false -- by the wheel: one of several notches, after which nothing ends them
   has_ended:  bool = false
   is_reset:   bool = false
   value:      f64 = 0.0 -- what it was turned to, or what was typed
@@ -101,6 +103,7 @@ end
 pub fn hear(d: !Dials, w: !controls.Window, row: []Dial) -> bool
   d!.has_begun = false
   d!.has_turned = false
+  d!.is_wheel = false
   d!.has_ended = false
   d!.is_reset = false
   d!.frames += 1 if d.frames < LONG_AGO
@@ -114,7 +117,7 @@ pub fn hear(d: !Dials, w: !controls.Window, row: []Dial) -> bool
     return true
   end
   for i in 0..<row.len do
-    return touch(d!, w!, row[i], i) if is_over(w, row[i])
+    return touch(d!, w!, row[i], i) if is_over(w, row[i].x, row[i].y)
   end
   false
 end
@@ -124,17 +127,19 @@ pub fn let_go(d: !Dials)
   d!.is_turning = false
   d!.has_begun = false
   d!.has_turned = false
+  d!.is_wheel = false
   d!.has_ended = false
   d!.is_reset = false
   d!.frames = LONG_AGO
   text_field.close(d!.field)
 end
 
-fn is_over(w: controls.Window, one: Dial) -> bool
-  around: controls.Box = { x = one.x - RADIUS, y = one.y - RADIUS, w = RADIUS * 2.0, h = RADIUS * 2.0 }
+-- The pointer is on the dial whose middle is here.
+pub fn is_over(w: controls.Window, x: f32, y: f32) -> bool
+  around: controls.Box = { x = x - RADIUS, y = y - RADIUS, w = RADIUS * 2.0, h = RADIUS * 2.0 }
   return false if not controls.is_hovered(w, around)
-  across := w.pointer.x - one.x
-  down   := w.pointer.y - one.y
+  across := w.pointer.x - x
+  down   := w.pointer.y - y
   across * across + down * down <= RADIUS * RADIUS
 end
 
@@ -167,6 +172,7 @@ fn touch(d: !Dials, w: !controls.Window, one: Dial, i: usize) -> bool
   d!.at = place_of(one.scale, one.value) if d.which != i or precise.abs(d.value - one.value) > SAME
   d!.which = i
   turn(d!, one.scale, away * NOTCH)
+  d!.is_wheel = true
   true
 end
 

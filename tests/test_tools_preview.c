@@ -5,13 +5,7 @@
 
 #include <string.h>
 
-enum { DIM = 0xbcbcbc, TEXT = 0xd4d4d4, MUTED = 0x9c9c9c, DANGER = 0xe06c6c };
-enum { SURFACE = 0x2a2a2a, SURFACE_HIGH = 0x333333 };
-enum { DARK_BLUE = 0x1d2b53, RED = 0xff004d, PEACH = 0xffccaa, ORANGE = 0xf0a050 };
-enum { BACK = 0x1e1e1e, PINK = 0xff77a8, GREEN = 0x00aa33 };
-
-static const ludo_key enter[] = {LUDO_KEY_ENTER};
-static const ludo_key undo[] = {LUDO_KEY_LEFT_CONTROL, LUDO_KEY_Z};
+enum { GREEN = 0x00aa33 };
 
 /* The middle of a pixel of a cell of 16 by 16, in the picture as painted and in the other. */
 #define BEFORE(x, y) 594 + (x) * 8 + 4, 160 + (y) * 8 + 4
@@ -27,22 +21,8 @@ static const ludo_key undo[] = {LUDO_KEY_LEFT_CONTROL, LUDO_KEY_Z};
 #define LARGER CLICK(840, 450)
 #define SMALLER CLICK(610, 450)
 
-#define PNG(name, rows) {.path = (name), .text = (rows)}
-
 /* See-through, half see-through and off the palette, in two cells. */
 #define ODD_ROW "s.RxbrphRRssxx..rR.sxxbbbhhhpppRb\n"
-
-static bool tab_plays(const file_change *folder, size_t files, const held *script, size_t hands,
-                      unsigned frames, const char *const *shows, size_t show_count) {
-    const play how = {.frames = frames,
-                      .script = script,
-                      .script_count = hands,
-                      .changes = folder,
-                      .change_count = files,
-                      .shows = shows,
-                      .show_count = show_count};
-    return plays(&how);
-}
 
 /* ---- The two pictures --------------------------------------------------------------------- */
 
@@ -59,12 +39,12 @@ static void check_the_cat_is_shown_before_and_after(void) {
         written("sprite 1", 666, 307, 16, TEXT),
         in_frame(2, written("slot 2 of 10", 890, 126, 16, TEXT)),
     };
-    LUDO_CHECK(tab_plays(folder, COUNT(folder), script, 2, 2, shows, 3));
+    LUDO_CHECK(tab_plays(script, 2, 2, folder, COUNT(folder), shows, 3));
     LUDO_CHECK(pixel_at(BEFORE(0, 0)) == DARK_BLUE && pixel_at(AFTER(0, 0)) == DARK_BLUE);
-    LUDO_CHECK(tab_plays(folder, COUNT(folder), script, COUNT(script), 8, shows, COUNT(shows)));
+    LUDO_CHECK(tab_plays(script, COUNT(script), 8, folder, COUNT(folder), shows, COUNT(shows)));
     LUDO_CHECK(pixel_at(BEFORE(0, 0)) == DARK_BLUE && pixel_at(AFTER(0, 0)) == ORANGE);
     LUDO_CHECK(pixel_at(BEFORE(1, 3)) == PEACH && pixel_at(AFTER(1, 3)) == PEACH);
-    LUDO_CHECK(tab_plays(folder, COUNT(folder), script, COUNT(script), 12, shows, COUNT(shows)));
+    LUDO_CHECK(tab_plays(script, COUNT(script), 12, folder, COUNT(folder), shows, COUNT(shows)));
     LUDO_CHECK(pixel_at(AFTER(0, 0)) == DARK_BLUE);
 }
 
@@ -109,9 +89,9 @@ static void check_cells_that_draw_nothing_are_skipped(void) {
         in_frame(8, written("sprite 2", 666, 307, 16, TEXT)),
         in_frame(10, written("sprite 4", 666, 307, 16, TEXT)),
     };
-    LUDO_CHECK(tab_plays(folder, COUNT(folder), script, COUNT(script), 8, shows, 6));
+    LUDO_CHECK(tab_plays(script, COUNT(script), 8, folder, COUNT(folder), shows, 6));
     LUDO_CHECK(pixel_at(CORNER) == DARK_BLUE);
-    LUDO_CHECK(tab_plays(folder, COUNT(folder), script, COUNT(script), 10, shows, COUNT(shows)));
+    LUDO_CHECK(tab_plays(script, COUNT(script), 10, folder, COUNT(folder), shows, COUNT(shows)));
     LUDO_CHECK(pixel_at(CORNER) == PINK);
 }
 
@@ -119,12 +99,12 @@ static void check_a_png_that_draws_nothing_says_so(void) {
     static const file_change folder[] = {THE_LIBRARY, PNG("no.png", PICTURE "....\n....\n")};
     static const held script[] = {SMALLER, SMALLER, NEXT_SPRITE, CLICK_ON(AFTER(1, 1))};
     const char *const shows[] = {written("This PNG is smaller than a cell.", 594, 160, 8, DIM)};
-    LUDO_CHECK(tab_plays(folder, COUNT(folder), script, COUNT(script), 9, shows, COUNT(shows)));
+    LUDO_CHECK(tab_plays(script, COUNT(script), 9, folder, COUNT(folder), shows, COUNT(shows)));
     static const file_change clear[] = {
         THE_LIBRARY, PNG("no.png", PICTURE EMPTY_ROW EMPTY_ROW EMPTY_ROW EMPTY_ROW EMPTY_ROW
                                        EMPTY_ROW EMPTY_ROW EMPTY_ROW)};
     const char *const says[] = {in_frame(4, written("This PNG draws nothing.", 594, 160, 8, DIM))};
-    LUDO_CHECK(tab_plays(clear, COUNT(clear), script, COUNT(script), 9, says, COUNT(says)));
+    LUDO_CHECK(tab_plays(script, COUNT(script), 9, clear, COUNT(clear), says, COUNT(says)));
 }
 
 /* Larger cells keep the place on the sheet: the cat's second picture is cell 2 of 16 and cell 3 of
@@ -142,7 +122,7 @@ static void check_the_size_of_a_cell_is_kept(void) {
         in_frame(8, written("-", 606, 447, 16, MUTED)),
         in_frame(9, written("sprite 3", 666, 307, 16, TEXT)),
     };
-    LUDO_CHECK(tab_plays(folder, COUNT(folder), script, COUNT(script), 9, shows, COUNT(shows)));
+    LUDO_CHECK(tab_plays(script, COUNT(script), 9, folder, COUNT(folder), shows, COUNT(shows)));
     /* The start before is not one of this file's, and knows only ludo's own pictures: one of 32 by
        16 that is see-through. */
     static const file_change clear[] = {THE_LIBRARY, PNG("cat.png", "P\x20\x10\x07")};
@@ -172,7 +152,7 @@ static void check_a_large_cell_fits(void) {
         in_frame(16, written("cell 128", 666, 447, 16, TEXT)),
         in_frame(18, written("cell 128", 666, 447, 16, TEXT)),
     };
-    LUDO_CHECK(tab_plays(folder, COUNT(folder), script, COUNT(script), 18, shows, COUNT(shows)));
+    LUDO_CHECK(tab_plays(script, COUNT(script), 18, folder, COUNT(folder), shows, COUNT(shows)));
     LUDO_CHECK(pixel_at(594, 160) == DANGER && pixel_at(721, 287) == DANGER);
     LUDO_CHECK(pixel_at(722, 160) == BACK && pixel_at(738, 160) == DANGER);
 }
@@ -189,7 +169,7 @@ static void check_a_large_cell_fits(void) {
 /* A cross in both pictures, with the colour as it was painted beside it. */
 static void check_off_palette_pixels_are_marked(void) {
     const file_change folder[] = {ROOFTOPS, THE_LIBRARY, PNG("kinds.png", KINDS)};
-    LUDO_CHECK(tab_plays(folder, COUNT(folder), NULL, 0, 1, NULL, 0));
+    LUDO_CHECK(tab_plays(NULL, 0, 1, folder, COUNT(folder), NULL, 0));
     LUDO_CHECK(pixel_at(BEFORE(1, 0)) == DANGER && pixel_at(AFTER(1, 0)) == DANGER);
     LUDO_CHECK(pixel_at(594 + 8, 160) == DANGER && pixel_at(594 + 15, 160) == DANGER);
     LUDO_CHECK(pixel_at(594 + 10, 160) == GREEN && pixel_at(738 + 12, 160) == GREEN);
@@ -218,14 +198,14 @@ static void check_a_click_on_a_pixel_selects_its_slot(void) {
         in_frame(10, written("slot 5 of 10", 890, 126, 16, TEXT)),
         in_frame(12, written("slot 5 of 10", 890, 126, 16, TEXT)),
     };
-    LUDO_CHECK(tab_plays(folder, COUNT(folder), script, COUNT(script), 13, shows, COUNT(shows)));
+    LUDO_CHECK(tab_plays(script, COUNT(script), 13, folder, COUNT(folder), shows, COUNT(shows)));
 }
 
 /* Nothing can be off a palette that is not there. */
 static void check_without_a_palette_nothing_is_marked(void) {
     static const file_change folder[] = {THE_LIBRARY, PNG("kinds.png", KINDS)};
     static const held script[] = {WAIT(1), CLICK_ON(AFTER(0, 0))};
-    LUDO_CHECK(tab_plays(folder, COUNT(folder), script, COUNT(script), 3, NULL, 0));
+    LUDO_CHECK(tab_plays(script, COUNT(script), 3, folder, COUNT(folder), NULL, 0));
     LUDO_CHECK(pixel_at(BEFORE(1, 0)) == GREEN && pixel_at(AFTER(1, 0)) == GREEN);
 }
 
@@ -286,11 +266,11 @@ static void check_what_cannot_be_read_is_named_and_skipped(void) {
         in_frame(61, written("c.png", 594, 482, 8, DANGER)),
         in_frame(61, png_named("d.png")),
     };
-    LUDO_CHECK(tab_plays(folder, COUNT(folder), script, COUNT(script), 64, shows, COUNT(shows)));
+    LUDO_CHECK(tab_plays(script, COUNT(script), 64, folder, COUNT(folder), shows, COUNT(shows)));
     static const file_change bad[] = {THE_LIBRARY, PNG("a.png", "nothing")};
     const char *const says[] = {written("None of the PNGs can be read.", 594, 160, 8, DIM),
                                 written("a.png", 594, 482, 8, DANGER)};
-    LUDO_CHECK(tab_plays(bad, COUNT(bad), NULL, 0, 2, says, COUNT(says)));
+    LUDO_CHECK(tab_plays(NULL, 0, 2, bad, COUNT(bad), says, COUNT(says)));
 }
 
 /* Each within 60 frames: repainted, where the cell stays, another one added, damaged, so that the
@@ -312,9 +292,9 @@ static void check_a_png_that_changes_is_taken_in(void) {
         in_frame(182, written("m.png", 594, 482, 8, DANGER)),
         in_frame(301, png_named("m.png")),
     };
-    LUDO_CHECK(tab_plays(folder, COUNT(folder), script, 2, 70, shows, 1));
+    LUDO_CHECK(tab_plays(script, 2, 70, folder, COUNT(folder), shows, 1));
     LUDO_CHECK(pixel_at(AFTER(0, 1)) == RED);
-    LUDO_CHECK(tab_plays(folder, COUNT(folder), script, 2, 310, shows, COUNT(shows)));
+    LUDO_CHECK(tab_plays(script, 2, 310, folder, COUNT(folder), shows, COUNT(shows)));
     LUDO_CHECK(pixel_at(AFTER(0, 1)) == RED);
 }
 
@@ -329,7 +309,7 @@ static void check_a_folder_without_a_png_says_so(void) {
         in_frame(1, written("Those in libs/ do not count.", 594, 174, 8, DIM)),
         in_frame(61, png_named("red.png")),
     };
-    LUDO_CHECK(tab_plays(folder, COUNT(folder), NULL, 0, 61, shows, COUNT(shows)));
+    LUDO_CHECK(tab_plays(NULL, 0, 61, folder, COUNT(folder), shows, COUNT(shows)));
 }
 
 /* More than the tools look at. */
@@ -343,7 +323,7 @@ static void check_too_many_pngs_are_told(void) {
     const char *const shows[] = {
         written("only the first 128 PNGs are used", 594, 473, 8, DANGER),
     };
-    LUDO_CHECK(tab_plays(folder, COUNT(folder), NULL, 0, 2, shows, COUNT(shows)));
+    LUDO_CHECK(tab_plays(NULL, 0, 2, folder, COUNT(folder), shows, COUNT(shows)));
 }
 
 int main(int argc, char **argv) {

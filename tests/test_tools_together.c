@@ -5,12 +5,8 @@
 
 #include <string.h>
 
-enum { TEXT = 0xd4d4d4, ACCENT = 0x569cd6 };
-
-static const ludo_key enter[] = {LUDO_KEY_ENTER};
 static const ludo_key shift[] = {LUDO_KEY_LEFT_SHIFT};
 static const ludo_key letter_l[] = {LUDO_KEY_L};
-static const ludo_key undo[] = {LUDO_KEY_LEFT_CONTROL, LUDO_KEY_Z};
 static const ludo_key alt_right[] = {LUDO_KEY_LEFT_ALT, LUDO_KEY_RIGHT};
 
 /* Places on the tab: Rooftops' first two swatches, the first dial and the second, and the corner of
@@ -29,25 +25,11 @@ static const ludo_key alt_right[] = {LUDO_KEY_LEFT_ALT, LUDO_KEY_RIGHT};
 #define GREYSCALE 700, 370
 #define RED 100, 390
 #define ADD_COLOUR 640, 524
-/* A hand of tools_play.h at one of these. */
-#define ON(hand, ...) hand(__VA_ARGS__)
 
 #define THE_CAT {.path = "cat.png", .text = ROOFTOPS_CAT}
 #define HEX_IS_OPEN outlined(950, 298, 120, 30, 1, ACCENT)
 #define NAME_IS_OPEN outlined(884, 145, 366, 18, 1, ACCENT)
 #define NUMBER_IS_OPEN outlined(890, 465, 88, 30, 1, ACCENT)
-
-static play tab_play(const held *script, size_t script_count, unsigned frames,
-                     const file_change *folder, size_t files, const char *const *shows,
-                     size_t show_count) {
-    return (play){.frames = frames,
-                  .script = script,
-                  .script_count = script_count,
-                  .changes = folder,
-                  .change_count = files,
-                  .shows = shows,
-                  .show_count = show_count};
-}
 
 /* ---- One hand does one thing ------------------------------------------------------------- */
 

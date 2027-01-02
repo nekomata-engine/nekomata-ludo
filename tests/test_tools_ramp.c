@@ -4,14 +4,10 @@
 
 #include <string.h>
 
-enum { BACK = 0x1e1e1e, TEXT = 0xd4d4d4, SURFACE = 0x2a2a2a, ACCENT = 0x569cd6 };
-
 static const ludo_key shift[] = {LUDO_KEY_LEFT_SHIFT};
 static const ludo_key right_shift[] = {LUDO_KEY_RIGHT_SHIFT};
 static const ludo_key letter_l[] = {LUDO_KEY_L};
 static const ludo_key control_l[] = {LUDO_KEY_LEFT_CONTROL, LUDO_KEY_L};
-static const ludo_key enter[] = {LUDO_KEY_ENTER};
-static const ludo_key undo[] = {LUDO_KEY_LEFT_CONTROL, LUDO_KEY_Z};
 
 /* Places on the swatches of Rooftops, four to a row. Three slots are between the first two here. */
 #define DARK_PURPLE 370, 200
@@ -22,21 +18,7 @@ static const ludo_key undo[] = {LUDO_KEY_LEFT_CONTROL, LUDO_KEY_Z};
 #define HEX 960, 310
 #define NAME 1000, 153
 #define DIAL 934, 402
-/* A hand of tools_play.h at one of these. */
-#define ON(hand, ...) hand(__VA_ARGS__)
 #define SHIFT_CLICK(...) CLICK_WITH(shift, __VA_ARGS__)
-
-static play tab_play(const held *script, size_t script_count, unsigned frames,
-                     const file_change *folder, size_t files, const char *const *shows,
-                     size_t show_count) {
-    return (play){.frames = frames,
-                  .script = script,
-                  .script_count = script_count,
-                  .changes = folder,
-                  .change_count = files,
-                  .shows = shows,
-                  .show_count = show_count};
-}
 
 /* ---- Ramps ------------------------------------------------------------------------------- */
 
