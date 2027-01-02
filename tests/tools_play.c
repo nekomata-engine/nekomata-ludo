@@ -90,10 +90,53 @@ const char *cat_with(const char *from, const char *to) {
 static const ludo_host *stub;
 static ludo_host ours;
 
+/* Whether `ludo check` takes this text as a file of the folder that is played. */
+static bool is_taken_as(const char *file, const char *text) {
+    char path[PATH];
+    subject program;
+    path_of(path, file);
+    FILE *it = fopen(path, "wb");
+    if (it == NULL) {
+        return false;
+    }
+    const bool wrote = fputs(text, it) >= 0;
+    if (fclose(it) != 0 || !wrote) {
+        return false;
+    }
+    const bool good = subject_open(&program, path) && program.checked != NULL;
+    subject_close(&program);
+    return good;
+}
+
+bool is_taken_by_ludo(const char *text) { return is_taken_as("palette.ludo", text); }
+
+static void keep_animation(const uint8_t *bytes, size_t length) {
+    static char taken[sizeof left_behind.animation]; /* so that one text is asked for once */
+    if (length >= sizeof taken) {
+        give_up("the tools wrote an animation file that is too long for the tests");
+        return;
+    }
+    memcpy(left_behind.animation, bytes, length);
+    left_behind.animation[length] = '\0';
+    if (strcmp(taken, left_behind.animation) != 0) {
+        if (!is_taken_as("written_animation.ludo", left_behind.animation)) {
+            (void)fputs(left_behind.animation, stderr);
+            give_up("ludo does not take the animation file that the tools wrote");
+        }
+        memcpy(taken, left_behind.animation, length + 1);
+    }
+}
+
 static ludo_file_status write_file(void *context, ludo_folder_id id, const uint8_t *path,
                                    size_t path_length, const uint8_t *bytes, size_t length) {
+    static const char folder[] = "animations/";
     left_behind.writes++;
-    return stub->write_file(context, id, path, path_length, bytes, length);
+    const ludo_file_status status = stub->write_file(context, id, path, path_length, bytes, length);
+    if (status == LUDO_FILE_OK && path_length > sizeof folder - 1 &&
+        memcmp(path, folder, sizeof folder - 1) == 0) {
+        keep_animation(bytes, length);
+    }
+    return status;
 }
 
 static ludo_file_status read_folder_file(void *context, ludo_folder_id id, const uint8_t *path,
@@ -377,23 +420,6 @@ bool never_does(const char *file, play how, const char *part) {
     }
     subject_close(&program);
     return !does;
-}
-
-bool is_taken_by_ludo(const char *text) {
-    char path[PATH];
-    subject program;
-    path_of(path, "palette.ludo");
-    FILE *file = fopen(path, "wb");
-    if (file == NULL) {
-        return false;
-    }
-    const bool wrote = fputs(text, file) >= 0;
-    if (fclose(file) != 0 || !wrote) {
-        return false;
-    }
-    const bool good = subject_open(&program, path) && program.checked != NULL;
-    subject_close(&program);
-    return good;
 }
 
 /* ---- What is drawn ----------------------------------------------------------------- */

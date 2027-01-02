@@ -35,6 +35,18 @@ pub fn block_x(t: Timeline, it: anim.Animation, frames: []anim.AnimationFrame, p
   x
 end
 
+-- The place of the block at `x`, from 0 in its animation, or none beside them. The pixel between two is of the one
+-- before.
+pub fn block_at(t: Timeline, it: anim.Animation, frames: []anim.AnimationFrame, x: f64) -> ?usize
+  left := -t.scroll
+  return none if x < left
+  for i in 0..<it.count do
+    left += block_width(t, frames[it.first + i].ms)
+    return i if x < left
+  end
+  return none
+end
+
 -- The line that goes through the block of the frame that is shown, as far as its time has passed. `round_ms` is how
 -- far into its round the animation is.
 pub fn playhead_x(t: Timeline, it: anim.Animation, frames: []anim.AnimationFrame, place: usize,

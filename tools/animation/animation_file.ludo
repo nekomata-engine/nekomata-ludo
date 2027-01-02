@@ -1,4 +1,4 @@
--- Reads an animation file. It takes the form that the editor writes, which libs/anim/anim.ludo shows, with other
+-- Reads an animation file and writes one. It reads the form that it writes, which libs/anim/anim.ludo shows, with other
 -- spacing, comments, and a number or a list written another way. It refuses all else with the reason, because the
 -- whole file is written again, and what was not understood would be lost.
 
@@ -78,8 +78,8 @@ fn check_event(s: !scan.Scan, line: usize, a: animations.Animations, constant: [
     scan.refuse(s!, line, "an event's constant has its name, as `STEP_EVENT` has")
     return
   end
-  for i in 0..<a.frame_count do
-    return if letters.is_same(a.events[i].text.view(), event)
+  if _event := animations.find_event(a, event) then
+    return
   end
   scan.refuse(s!, line, "no animation frame has the event of this constant")
 end
@@ -236,7 +236,15 @@ fn read_frames(s: !scan.Scan, bytes: []u8, into: !animations.Animations)
     it := read_frame(s!, bytes, into, event!)
     return if s.why.len > 0
     into!.frames[into.frame_count] = it
-    into!.events[into.frame_count] = event
+    if event.text.len > 0 then
+      place := animations.take_event(into!, event.text.view()) or animations.NO_EVENT
+      if place == animations.NO_EVENT then
+        scan.refuse(s!, s.line, format(room!, "the tools have room for {} different events in a file",
+                                       animations.MOST_EVENTS))
+        return
+      end
+      into!.event_of[into.frame_count] = place
+    end
     into!.frame_count += 1
     break unless scan.is_at(s, bytes, ",")
     scan.take(s!, bytes, ",")
@@ -294,4 +302,64 @@ fn read_event(s: !scan.Scan, bytes: []u8, a: animations.Animations, out: !TextBu
       scan.refuse(s!, line, "an animation has the constant of this event")
     end
   end
+end
+
+-- ---------------------------------------------------------------------------
+-- Writing
+-- ---------------------------------------------------------------------------
+
+pub const LONGEST_FILE: usize = 131072 -- with the longest names and numbers everywhere it needs 117,000
+
+-- What was read from a file of this form gives the same bytes again. The events are to be tidy.
+pub fn write(a: animations.Animations, out: !TextBuf[LONGEST_FILE])
+  out!.clear()
+  out!.append("use \"anim\"\n\n")
+  write_constants(a, out!)
+  write_animations(a.animations[0..<a.count], a.names[0..<a.count], out!)
+  write_frames(a.frames[0..<a.frame_count], a.event_of[0..<a.frame_count], a.events[0..<a.event_count], out!)
+end
+
+fn write_constants(a: animations.Animations, out: !TextBuf[LONGEST_FILE])
+  room: ![LONGEST_LINE]u8 = { [_] = 0 }
+  for i in 0..<a.count do
+    constant := animations.constant_of(a.names[i].text.view())
+    out!.append(format(room!, "pub const {}: usize = {}\n", constant.text.view(), i))
+  end
+  out!.append("\n") if a.count > 0
+  for i in 0..<a.event_count do
+    event    := a.events[i].text.view()
+    constant := animations.constant_of(event)
+    out!.append(format(room!, "pub const {}_EVENT: string = \"{}\"\n", constant.text.view(), event))
+  end
+  out!.append("\n") if a.event_count > 0
+end
+
+const LONGEST_LINE: usize = 120
+
+fn write_animations(playing: []anim.Animation, names: []animations.Name, out: !TextBuf[LONGEST_FILE])
+  room: ![LONGEST_LINE]u8 = { [_] = 0 }
+  out!.append(format(room!, "pub const ANIMATIONS: [{}]anim.Animation = {", playing.len))
+  out!.append("\n") if playing.len > 0
+  for i in 0..<playing.len do
+    mode: string = ""
+    mode = " mode = anim.Mode.once," if playing[i].mode == anim.Mode.once
+    out!.append(format(room!, "  { name = \"{}\",{} first = {}, count = {} },\n", names[i].text.view(), mode,
+                       playing[i].first, playing[i].count))
+  end
+  out!.append("}\n\n")
+end
+
+fn write_frames(frames: []anim.AnimationFrame, event_of: []usize, events: []animations.Name,
+                out: !TextBuf[LONGEST_FILE])
+  room: ![LONGEST_LINE]u8 = { [_] = 0 }
+  out!.append(format(room!, "pub const FRAMES: [{}]anim.AnimationFrame = {", frames.len))
+  out!.append("\n") if frames.len > 0
+  for i in 0..<frames.len do
+    out!.append(format(room!, "  { sprite = {}, ms = {}", frames[i].sprite, frames[i].ms))
+    if event_of[i] != animations.NO_EVENT then
+      out!.append(format(room!, ", event = \"{}\"", animations.event_at(events, event_of[i])))
+    end
+    out!.append(" },\n")
+  end
+  out!.append("}\n")
 end

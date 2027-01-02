@@ -82,7 +82,7 @@ pub fn hear(open: !editors.Editors, w: controls.Window)
   return if count == 0
   for i in 0..<shown(open.animation.files) do
     if controls.is_clicked(w, animation_layout.file(i)) then
-      animation_editor.open_file_at(open!.animation, open.animation.files.first + i)
+      open!.animation.wanted = open.animation.files.first + i
       return
     end
   end
@@ -96,9 +96,9 @@ pub fn hear_shortcuts(open: !editors.Editors)
   return if count == 0
   at := open.animation.files.at
   if $.input.key_pressed($.input.Key.page_up) then
-    animation_editor.open_file_at(open!.animation, (at + count - 1) % count)
+    open!.animation.wanted = (at + count - 1) % count
   elseif $.input.key_pressed($.input.Key.page_down) then
-    animation_editor.open_file_at(open!.animation, (at + 1) % count)
+    open!.animation.wanted = (at + 1) % count
   end
 end
 

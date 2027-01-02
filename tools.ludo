@@ -5,6 +5,7 @@
 -- Each editor is a tab. This file has only what ludo takes from no other: the folder, what is kept
 -- between two frames, and the frame.
 
+use "./tools/animation/animation_document.ludo"
 use "./tools/animation/animation_frame.ludo"
 use "./tools/animation/animation_sheet.ludo"
 use "./tools/animation/animation_tab.ludo"
@@ -31,6 +32,7 @@ $.graphics.set_canvas($.graphics.Style.crisp)
 persist window:  !controls.Window = {}
 persist open:    !editors.Editors = { preview = preview.make(settings.read()), sheet = animation_sheet.make() }
 persist history: !palette_document.History = {}
+persist steps:   !animation_document.History = {} -- of the Animation tab
 persist pngs:    !art.Art = art.make()
 persist colours: !art_colours.ArtColours = {}
 persist frames:  !u32 = 0 -- since the folder was last looked at
@@ -66,6 +68,9 @@ frame(screen: !Target, scratch: !Scratch)
   preview.turn(open!.preview, pngs, project) if preview.needs_turn(open.preview, pngs.changes)
   preview_colours.recolour(open!)
   preview.keep(open!.preview, settings)
+  if open.tab == editors.ANIMATION and animation_document.needs_history(open.animation.document) then
+    animation_frame.keep_history(open!, steps!)
+  end
   animation_frame.finish(open!, project) if open.tab == editors.ANIMATION
 
   controls.fill(screen!, { w = $.graphics.canvas_size.x, h = $.graphics.canvas_size.y }, theme.back())

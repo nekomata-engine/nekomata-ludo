@@ -2,12 +2,16 @@
 
 The **tools window** works on the files of one game. Its tab *Animation* shows the game's **animation files**: those
 right in `animations/`, each with the animations of one character or object. It plays them as the game does, by the
-same functions of the library `anim`. It cannot change a file yet.
+same functions of the library `anim`. You add, rename, copy and delete animations in it, and each change is saved at
+once, so that the running game takes it on.
 
 - [Start](#start)
 - [Mouse and keys](#mouse-and-keys)
 - [What plays](#what-plays)
 - [The rows](#the-rows)
+- [Changing an animation](#changing-an-animation)
+- [Names](#names)
+- [Saving and undo](#saving-and-undo)
 - [The sprites](#the-sprites)
 - [Your text editor at the same time](#your-text-editor-at-the-same-time)
 - [A file that is read-only](#a-file-that-is-read-only)
@@ -32,7 +36,11 @@ works, and says in red that the files will not compile.
 |---|---|
 | Click a file, or Page Up and Page Down | Opens it |
 | Wheel over the files | Goes to more of them |
-| Click a row, or Up and Down | Selects an animation |
+| Click a row, or Up and Down | Selects an animation. Down on the last one brings *+ Add* into view |
+| Click a block | Selects it. A click beside the blocks selects none |
+| Click `loop` or `once` in a row | Switches between the two |
+| Click `ren`, `dup` or `del` in a row | Renames, duplicates or deletes the animation |
+| Control+Z, or *Undo* | Takes back the last change |
 | P | Play and pause |
 | Home | Starts all animations again |
 | Wheel over the text | Scrolls it |
@@ -52,7 +60,42 @@ number in the sheet, and the milliseconds where there is room. A flag above a bl
 shown has a blue edge, and the red line is the time. A very short block is drawn wider than its time, so that you can
 see it.
 
-Five rows are shown. Up and Down go to the others. What is longer than the ruler is cut at its end.
+Five rows are shown, and after the last animation is one with *+ Add*. Up and Down go to the others. A block that you
+select is yellow. What is longer than the ruler is cut at its end.
+
+## Changing an animation
+
+- ***+ Add***, after the last row, adds an animation at the end. Type its name and press Enter.
+- **`loop` and `once`** say what it does after its last frame: it starts over, or it stays.
+- **`ren`** opens its name. Enter takes what you typed, and Escape leaves the name as it was.
+- **`dup`** puts a copy after it, with its frames and events. The copy of `walk` is `walk_copy`, and the next one
+  `walk_copy_2`. Its name opens at once: type another, or press Escape to keep it.
+- **`del`** deletes it. A file keeps one animation at least.
+- ***Reverse*** puts the frames of the selected animation in the other order. An event stays with its frame.
+- ***Even out*** gives each frame of the selected animation the same time. Choose first how many frames there are in a
+  second: 6, 8, 12 or 24. At 8 each lasts 125 ms.
+
+## Names
+
+An animation's name is its constant in the file, in capitals: `walk` is `cat.WALK` in the game. An event has `_EVENT`
+after it: `step` is `cat.STEP_EVENT`. The tab writes these constants. A name that cannot be is refused while you type,
+with the reason beside it:
+
+- It has small letters, digits and `_`, begins with no digit, and has 40 letters at most.
+- No other animation of the file has it.
+- It would not have the constant of an event: with an event `step` there can be no animation `step_event`.
+- `animations` and `frames` are the names of the two lists.
+
+The tab never changes your game's code. After you rename or delete an animation that the game uses, its compile errors
+in the terminal name the places.
+
+## Saving and undo
+
+Each finished change is one step of undo, and is saved at once. Undo is saved too. The tab keeps 64 steps, and begins
+anew when you open another file or when another program changes this one.
+
+When a file cannot be written, *not saved* shows in red at the top. The next change writes the whole file, and so that
+one too.
 
 ## The sprites
 
@@ -63,14 +106,15 @@ have is left empty.
 ## Your text editor at the same time
 
 A change to the file or to `sprites.png` shows within a second. What plays goes on, and the selected animation stays
-selected. When the open file is deleted, the one beside it opens.
+selected. The file on the disk always wins: a name that you are typing, or a change that could not be saved, is dropped
+then, and a message says so. When the open file is deleted, the one beside it opens.
 
 ## A file that is read-only
 
-The tools will write these files whole, so they take only what they understand: the two lists in the form above,
-with any spacing and with comments, and the constants of the animations and events. Anything else makes the file
+The tools write these files whole, so they take only what they understand: the two lists in the form above,
+with any spacing and with comments, which are lost when the tab writes the file, and the constants of the animations and events. Anything else makes the file
 **read-only**. The tab shows the reason with its line, and the text, and never writes the file.
 
 - Names have small letters, digits and `_`, with 40 letters at most.
 - The animation frames are in the order of the animations. None is used twice, and none is left over.
-- A file has up to 64 animations and 1024 animation frames.
+- A file has up to 64 animations, 1024 animation frames and 64 different events.

@@ -193,8 +193,9 @@ const char *cat_with(const char *from, const char *to);
 /* Of the play before, in each of its two runs the same. */
 typedef struct left {
     bool has_palette;
-    char palette[65536]; /* palette.ludo as it is at the end */
-    size_t writes;       /* how often the tools wrote a file, or tried to */
+    char palette[65536];   /* palette.ludo as it is at the end */
+    size_t writes;         /* how often the tools wrote a file, or tried to */
+    char animation[65536]; /* the animation file that was written last, whichever it was, or "" */
 } left;
 extern left left_behind;
 
@@ -225,6 +226,9 @@ bool never_does(const char *file, play how, const char *part);
 /* Whether `ludo check` takes this text as the palette.ludo of a game that has the library. It
    prints what is wrong. */
 bool is_taken_by_ludo(const char *text);
+
+/* `ludo check` takes each animation file that a play writes, in a game that has the library. It is
+   asked as the file is written, and the program ends where it does not. */
 
 /* ---- What is drawn ----------------------------------------------------------------- */
 
