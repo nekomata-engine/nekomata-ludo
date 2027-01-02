@@ -1,6 +1,6 @@
--- Reads palette.ludo. It takes the form that the tools write, with other spacing, comments, and a
--- number or a list written another way. It refuses all else with the reason, because the tools
--- write the whole file, and what they did not understand would be lost.
+-- Reads and writes palette.ludo. Reading takes the form that is written here, with other spacing,
+-- comments, and a number or a list written another way. It refuses all else with the reason, because
+-- the whole file is written again, and what was not understood would be lost.
 
 use "./palette.ludo"
 
@@ -318,4 +318,64 @@ fn read_function(s: !Scan, bytes: []u8, slot: usize)
   take(s!, bytes, "]")
   take(s!, bytes, ")")
   take(s!, bytes, "end")
+end
+
+-- ---------------------------------------------------------------------------
+-- Writing
+-- ---------------------------------------------------------------------------
+
+pub const LONGEST_FILE: usize = 65536 -- 256 slots with the longest names need 50,000
+
+-- The columns are as wide as the longest name needs. What was read from a file of this form gives the
+-- same bytes again.
+pub fn write(p: palette.Palette, out: !TextBuf[LONGEST_FILE])
+  room: ![80]u8 = { [_] = 0 }
+  longest: usize = 0
+  has_painted := false
+  for i in 0..<p.count do
+    longest = p.slots[i].name.len if p.slots[i].name.len > longest
+    if _painted := p.slots[i].painted then
+      has_painted = true
+    end
+  end
+  out!.clear()
+  out!.append("use \"nekomata\"\n\n")
+  out!.append(format(room!, "pub const SLOTS: [{}]nekomata.PaletteSlot = {\n", p.count))
+  for i in 0..<p.count do
+    write_slot(p.slots[i], longest, has_painted, out!)
+  end
+  out!.append("}\n\n")
+  for i in 0..<p.count do
+    name := p.slots[i].name.view()
+    out!.append(format(room!, "pub fn {}() -> $.Color", name))
+    write_spaces(longest - name.len + 2, out!)
+    out!.append(format(room!, "nekomata.colour(SLOTS[{}]) end\n", i))
+  end
+end
+
+fn write_slot(slot: palette.Slot, longest: usize, has_painted: bool, out: !TextBuf[LONGEST_FILE])
+  room: ![80]u8 = { [_] = 0 }
+  out!.append(format(room!, "  { name = \"{}\",", slot.name.view()))
+  write_spaces(longest - slot.name.len + 1, out!)
+  if painted := slot.painted then
+    write_colour("painted = 0x", painted, out!)
+    out!.append(", ")
+  elseif has_painted then
+    write_spaces(20, out!) -- as wide as one
+  end
+  write_colour("colour = 0x", slot.colour, out!)
+  out!.append(" },\n")
+end
+
+fn write_colour(before: []u8, rgb: u32, out: !TextBuf[LONGEST_FILE])
+  digits: ![6]u8 = { [_] = 0 }
+  palette.put_hex(digits!, rgb)
+  out!.append(before)
+  out!.append(digits)
+end
+
+fn write_spaces(count: usize, out: !TextBuf[LONGEST_FILE])
+  for _i in 0..<count do
+    out!.append(" ")
+  end
 end

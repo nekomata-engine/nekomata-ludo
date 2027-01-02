@@ -24,6 +24,20 @@ pub fn is_same(a: []u8, b: []u8) -> bool
   true
 end
 
+pub fn is_same_palette(a: Palette, b: Palette) -> bool
+  return false if a.count != b.count
+  for i in 0..<a.count do
+    return false if a.slots[i].colour != b.slots[i].colour
+    return false if painted_or_none(a.slots[i]) != painted_or_none(b.slots[i])
+    return false if not is_same(a.slots[i].name.view(), b.slots[i].name.view())
+  end
+  true
+end
+
+fn painted_or_none(slot: Slot) -> u32
+  slot.painted or 0xffffffff -- which no colour is
+end
+
 -- The slot of this name.
 pub fn find(p: Palette, name: []u8) -> ?usize
   for i in 0..<p.count do

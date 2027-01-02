@@ -5,8 +5,8 @@
 
 #include <string.h>
 
-static void check_the_palettes_file_is_read(void) {
-    static const char *const shows[] = {"line='the palette's file is read as it should be'"};
+static void check_the_palettes_file_is_read_and_written(void) {
+    static const char *const shows[] = {"line='the palette's file is read and written as it should be'"};
     static const play how = {.shows = shows, .show_count = COUNT(shows)};
     LUDO_CHECK(plays_file("palette_file.ludo", &how));
 }
@@ -309,7 +309,7 @@ int main(int argc, char **argv) {
     if (!tools_begin(argc, argv)) {
         return 2;
     }
-    check_the_palettes_file_is_read();
+    check_the_palettes_file_is_read_and_written();
     check_every_slot_has_a_swatch();
     check_a_click_selects();
     check_the_palettes_here_are_ludos();

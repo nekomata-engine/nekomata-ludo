@@ -1,5 +1,5 @@
--- What the tools read as a palette's file, and what they refuse with its reason. test_tools.c plays
--- this beside a copy of the tools.
+-- What the tools read as a palette's file, what they refuse with its reason, and what they write.
+-- test_tools.c plays this beside a copy of the tools.
 
 use "./tools/palette/palette.ludo"
 use "./tools/palette/palette_file.ludo"
@@ -147,4 +147,41 @@ fn expect_after(list: []u8, rest: []u8, want: []u8)
 end
 what_is_more_than_a_palette_is_refused()
 
-$.print("the palette's file is read as it should be")
+-- ---------------------------------------------------------------------------
+-- Writing
+-- ---------------------------------------------------------------------------
+
+fn expect_written(from: []u8, want: []u8)
+  written: !TextBuf[palette_file.LONGEST_FILE] = {}
+  palette_file.write(expect_read(from), written!)
+  $.assert(same(written.view(), want), "the file is written in its form")
+  palette_file.write(expect_read(want), written!)
+  $.assert(same(written.view(), want), "and written again it is the same")
+end
+
+fn a_file_is_written_in_its_form()
+  expect_written("use \"nekomata\" pub const SLOTS: [2]nekomata.PaletteSlot = {{ name = \"dark_blue\", painted = 0x1d2b53, colour = 0xF0A050 },{ colour = 255, name = \"glow\" }} -- mine",
+    "use \"nekomata\"\n\npub const SLOTS: [2]nekomata.PaletteSlot = {\n  { name = \"dark_blue\", painted = 0x1d2b53, colour = 0xf0a050 },\n  { name = \"glow\",                          colour = 0x0000ff },\n}\n\npub fn dark_blue() -> $.Color  nekomata.colour(SLOTS[0]) end\npub fn glow() -> $.Color       nekomata.colour(SLOTS[1]) end\n")
+  -- With no painted colour there is no column for one.
+  expect_written("use \"nekomata\" pub const SLOTS: [2]nekomata.PaletteSlot = {{ name = \"a\", colour = 1 },{ name = \"bcd\", colour = 2 }}",
+    "use \"nekomata\"\n\npub const SLOTS: [2]nekomata.PaletteSlot = {\n  { name = \"a\",   colour = 0x000001 },\n  { name = \"bcd\", colour = 0x000002 },\n}\n\npub fn a() -> $.Color    nekomata.colour(SLOTS[0]) end\npub fn bcd() -> $.Color  nekomata.colour(SLOTS[1]) end\n")
+end
+a_file_is_written_in_its_form()
+
+fn the_largest_file_is_whole()
+  p: !palette.Palette = {}
+  room: ![60]u8 = { [_] = 0 }
+  p!.count = palette.MOST_SLOTS
+  for i in 0..<p.count do
+    p!.slots[i].name.append(format(room!, "a_name_of_forty_letters_has_no_more_{}", 1000 + i))
+    p!.slots[i].colour = i as u32
+    p!.slots[i].painted = i as u32
+  end
+  written: !TextBuf[palette_file.LONGEST_FILE] = {}
+  palette_file.write(p, written!)
+  $.assert(written.len < palette_file.LONGEST_FILE, "it fits")
+  $.assert(palette.is_same_palette(expect_read(written.view()), p), "and can be read again")
+end
+the_largest_file_is_whole()
+
+$.print("the palette's file is read and written as it should be")
