@@ -7,8 +7,8 @@ use "../editors.ludo"
 use "../palette/palette.ludo"
 use "../palette/preview.ludo"
 use "../window/controls.ludo"
-use "../window/theme.ludo"
 use "./animation_layout.ludo"
+use "./sheet_view.ludo"
 
 const FILE: string = "sprites.png"
 
@@ -20,6 +20,21 @@ pub type Sheet = struct
 
   state:   State = State.unknown
   version: u64 = 0 -- of the file that was read last, or 0 while there is nothing to draw
+
+  drawer: $.graphics.Image -- made before the first frame too: animation_cells.ludo draws the drawer into it
+
+  -- How it is shown, which a new sheet keeps.
+  view:     sheet_view.View = {}
+  ground:   usize = 0 -- the colour behind it, in animation_cells.ludo
+  is_plain: bool = false -- without the grid and the numbers
+  grip:     Grip = Grip.none
+end
+
+-- What pulls the sheet to another place.
+pub type Grip = enum
+  none
+  middle -- button of the mouse
+  space -- and the left button
 end
 
 pub type State = enum
@@ -32,7 +47,8 @@ end
 -- Before the first frame.
 pub fn make() -> Sheet
   painted := $.graphics.create_pixel_image($.vec2(1.0, 1.0))
-  { painted = painted, recoloured = nekomata.recoloured(painted, {}) }
+  drawer := $.graphics.create_target_image($.vec2(animation_layout.SHEET.w, animation_layout.SHEET.h))
+  { painted = painted, recoloured = nekomata.recoloured(painted, {}), drawer = drawer }
 end
 
 -- Once a second.
@@ -51,7 +67,14 @@ pub fn look(s: !Sheet, folder: $.storage.Folder)
   if art.read(s!.painted, FILE, folder) then
     s!.state = State.good
     s!.version = version
+    place(s!) if not s.view.is_placed
   end
+end
+
+-- As at the start, or so as soon as there is a sheet.
+pub fn place(s: !Sheet)
+  s!.view.is_placed = false
+  sheet_view.reset(s!.view, s.painted.image_size(), s.drawer.image_size()) if s.version != 0
 end
 
 -- Once in each frame, after everything that can change the palette. It goes through the pixels only where the sheet
@@ -67,9 +90,9 @@ pub fn recolour(open: !editors.Editors)
   open!.sheet.recoloured.follow(open.sheet.painted, slots[0..<count])
 end
 
-fn cells(sheet: $.graphics.Image, size: f32) -> usize
-  across := (sheet.image_size().x / size) as usize
-  across * (sheet.image_size().y / size) as usize
+-- What `cut` gives, in cells.
+pub fn grid_of(cut: nekomata.Sheet) -> sheet_view.Grid
+  sheet_view.grid(cut.image.image_size(), cut.cell.x)
 end
 
 -- The sheet to draw from in this frame, for `draw_sprite`, or none while there is none.
@@ -84,7 +107,7 @@ end
 pub fn draw_sprite(cut: ?nekomata.Sheet, number: usize, b: controls.Box, screen: !Target)
   return unless sheet := cut
   size := sheet.cell.x
-  return if number > cells(sheet.image, size)
+  return if number > sheet_view.cells(grid_of(sheet))
   side := b.w
   side = b.h if b.h < b.w
   side = (side / size) as u32 as f32 * size if side >= size
@@ -94,20 +117,4 @@ pub fn draw_sprite(cut: ?nekomata.Sheet, number: usize, b: controls.Box, screen:
     size     = $.vec2(side, side),
     anchor   = $.vec2(0.0, 0.0),
   })
-end
-
--- In the drawer: why there are no sprites.
-pub fn draw(state: State, screen: !Target)
-  b := animation_layout.SHEET
-  controls.fill(screen!, b, theme.back())
-  controls.outline(screen!, b, 1.0, theme.border())
-  if state == State.missing then
-    say(screen!, "no sprites.png", theme.text_muted())
-  elseif state == State.bad then
-    say(screen!, "sprites.png cannot be read", theme.danger())
-  end
-end
-
-fn say(screen: !Target, text: []u8, colour: $.Color)
-  controls.write_in(screen!, text, controls.inset(animation_layout.SHEET, 10.0), controls.LARGE, colour)
 end

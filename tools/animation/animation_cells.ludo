@@ -1,0 +1,321 @@
+-- The drawer's sprite sheet: its cells with their numbers, those of the selected animation with their places in it, and
+-- what the mouse and the keys do there. A press on a cell begins a drag across cells, which adds animation frames when
+-- it ends. A click is a drag across one cell.
+--
+-- ludo cannot clip a drawing to a box (ludo-lang/ludo#387). So all of it is drawn into an image that is as large as
+-- the panel, and the image on the window: nothing that is drawn into an image is ever outside it.
+
+use "anim"
+use "nekomata"
+use "../editors.ludo"
+use "../palette/preview.ludo"
+use "../window/controls.ludo"
+use "../window/message.ludo"
+use "../window/theme.ludo"
+use "./animation_add_frames.ludo"
+use "./animation_document.ludo"
+use "./animation_editor.ludo"
+use "./animation_layout.ludo"
+use "./animation_rows.ludo"
+use "./animation_sheet.ludo"
+use "./animations.ludo"
+use "./sheet_view.ludo"
+
+const PAN: f32 = 400.0 / 60.0 -- pixels in a turn of the tools, while a key is held
+
+-- ---------------------------------------------------------------------------
+-- Input
+-- ---------------------------------------------------------------------------
+
+pub fn hear(open: !editors.Editors, w: controls.Window)
+  return if open.animation.file.path.len == 0 -- the drawer is not shown
+  if open.sheet.version != 0 then
+    size := preview.SIZES[open.preview.size] as f32
+    hear_view(open!.sheet, w)
+    hear_cells(open!, sheet_view.grid(open.sheet.recoloured.image.image_size(), size), w)
+  else
+    let_go(open!.animation)
+    open!.sheet.grip = animation_sheet.Grip.none
+  end
+end
+
+-- From the panel's corner.
+fn place_of(pointer: $.vec2) -> $.vec2
+  pointer - $.vec2(animation_layout.SHEET.x, animation_layout.SHEET.y)
+end
+
+-- The wheel zooms. The middle button pans, and so does the left one while Space is held, also outside the panel once
+-- it began there.
+fn hear_view(s: !animation_sheet.Sheet, w: controls.Window)
+  is_over := not w.is_taken and controls.is_under_pointer(w, animation_layout.SHEET)
+  has_space := $.input.key_down($.input.Key.space)
+  if is_over and $.input.pointer_pressed($.input.PointerButton.middle) then
+    s!.grip = animation_sheet.Grip.middle
+  elseif has_space and controls.is_pressed(w, animation_layout.SHEET) then
+    s!.grip = animation_sheet.Grip.space
+  end
+  is_held := s.grip == animation_sheet.Grip.middle and $.input.pointer_down($.input.PointerButton.middle)
+  is_held = true if s.grip == animation_sheet.Grip.space and has_space and w.held
+  if is_held then
+    s!.view.at = s.view.at + $.input.pointer_motion()
+  else
+    s!.grip = animation_sheet.Grip.none
+  end
+  turned := -$.input.scroll().y
+  if is_over and turned != 0.0 then
+    sheet_view.zoom_by(s!.view, turned * sheet_view.STEP, place_of(w.pointer))
+  end
+end
+
+-- The keys of nekomata's Sheet tab. They change nothing in the file, so they work during a drag too.
+pub fn hear_shortcuts(open: !editors.Editors)
+  return if open.animation.file.path.len == 0
+  at: !$.vec2 = open.sheet.view.at
+  at!.x += PAN if $.input.key_down($.input.Key.a)
+  at!.x -= PAN if $.input.key_down($.input.Key.d)
+  at!.y += PAN if $.input.key_down($.input.Key.w)
+  at!.y -= PAN if $.input.key_down($.input.Key.s)
+  open!.sheet.view.at = at
+  sheet_view.zoom_by(open!.sheet.view, -sheet_view.STEP, at) if $.input.key_pressed($.input.Key.q)
+  sheet_view.zoom_by(open!.sheet.view, sheet_view.STEP, at) if $.input.key_pressed($.input.Key.e)
+  open!.sheet.is_plain = not open.sheet.is_plain if $.input.key_pressed($.input.Key.r)
+  open!.sheet.ground = (open.sheet.ground + 1) % GROUNDS if $.input.key_pressed($.input.Key.b)
+  animation_sheet.place(open!.sheet) if $.input.key_pressed($.input.Key.digit_0)
+end
+
+fn hear_cells(open: !editors.Editors, g: sheet_view.Grid, w: controls.Window)
+  v := open.sheet.view
+  if controls.is_pressed(w, animation_layout.SHEET) and open.sheet.grip == animation_sheet.Grip.none then
+    if cell := sheet_view.cell_at(v, g, place_of(w.pointer)) then
+      begin(open!, cell)
+    end
+  end
+  return unless from := open.animation.picking
+  if not open.animation.document.changes.is_changing or not sheet_view.has(g, from) then
+    let_go(open!.animation) -- another file came, or a sheet without that cell
+  elseif not w.held then
+    add(open!, g, from, sheet_view.nearest_cell(v, g, place_of(w.pointer)))
+    let_go(open!.animation)
+  end
+end
+
+fn begin(open: !editors.Editors, cell: sheet_view.Cell)
+  return if not animation_editor.may_change(open.animation, open!.message)
+  if open.animation.document.animations.count == 0 then
+    message.say(open!.message, "This file has no animation to add frames to.")
+    return
+  end
+  open!.animation.picking = cell if animation_document.begin_change(open!.animation.document)
+end
+
+-- The drag is over. Where nothing came of it, it was no change.
+fn let_go(e: !animation_editor.AnimationEditor)
+  return unless _cell := e.picking
+  e!.picking = none
+  animation_document.finish_change(e!.document)
+end
+
+fn add(open: !editors.Editors, g: sheet_view.Grid, from: sheet_view.Cell, to: sheet_view.Cell)
+  count := sheet_view.run_len(from, to)
+  return if not animation_editor.has_room(open.animation, count, open!.message)
+  sprites: ![animations.MOST_FRAMES]usize = { [_] = 0 }
+  for i in 0..<count do
+    sprites![i] = sheet_view.sprite_of(g, sheet_view.in_run(from, to, i))
+  end
+  animation_add_frames.add_frames(open!.animation.document, sprites[0..<count])
+  animation_rows.bring_into_view(open!.animation, open.animation.document.selected)
+end
+
+-- ---------------------------------------------------------------------------
+-- Drawing
+-- ---------------------------------------------------------------------------
+
+-- `sheet` is what animation_sheet.ludo cut.
+pub fn draw(open: editors.Editors, sheet: ?nekomata.Sheet, w: controls.Window, screen: !Target)
+  b := animation_layout.SHEET
+  if cut := sheet then
+    v      := open.sheet.view
+    g      := animation_sheet.grid_of(cut)
+    list   := open.animation.document.animations.animations[0..<open.animation.document.animations.count]
+    frames := open.animation.document.animations.frames[0..<open.animation.document.animations.frame_count]
+    into: !$.graphics.Image = open.sheet.drawer
+    page: !Target = $.graphics.draw_into(into!)
+    draw_sheet(cut, v, g, ground(open.sheet.ground), open.sheet.is_plain, page!)
+    if list.len > 0 then
+      it := list[open.animation.document.selected]
+      draw_places(frames[it.first..<it.first + it.count], v, g, page!)
+    end
+    from := open.animation.picking
+    from = none if sheet_view.cells(g) == 0
+    if first := from then
+      across := sheet_view.box_of(v, g, first, sheet_view.nearest_cell(v, g, place_of(w.pointer)))
+      controls.outline(page!, across, edge_of(v), theme.accent())
+    end
+    if place := first_missing(frames, sheet_view.cells(g)) then
+      number := animation_of(list, place)
+      say_missing(frames[place].sprite, open.animation.document.animations.names[number].text.view(), page!)
+    end
+    screen!.fill_sprite({ image = into, position = $.vec2(b.x, b.y), size = $.vec2(b.w, b.h),
+                          anchor = $.vec2(0.0, 0.0) })
+  else
+    controls.fill(screen!, b, theme.back())
+  end
+  controls.outline(screen!, b, 1.0, theme.border())
+  if open.sheet.state == animation_sheet.State.missing then
+    say_state(screen!, "no sprites.png", theme.text_muted())
+  elseif open.sheet.state == animation_sheet.State.bad then
+    say_state(screen!, "sprites.png cannot be read", theme.danger())
+  end
+end
+
+-- Over the cells where they are still there.
+fn say_state(screen: !Target, text: []u8, colour: $.Color)
+  b := animation_layout.SHEET
+  controls.fill(screen!, { x = b.x + 6.0, y = b.y + 6.0, w = controls.width(text, controls.LARGE) + 8.0, h = 24.0 },
+                theme.back())
+  controls.write_in(screen!, text, controls.inset(b, 10.0), controls.LARGE, colour)
+end
+
+-- Places are on the page from here on, whose left top corner is the panel's.
+const PAGE: controls.Box = { w = animation_layout.SHEET.w, h = animation_layout.SHEET.h }
+
+fn draw_sheet(cut: nekomata.Sheet, v: sheet_view.View, g: sheet_view.Grid, behind: $.Color, is_plain: bool,
+              page: !Target)
+  controls.fill(page!, PAGE, behind)
+  page!.fill_sprite({ image = cut.image, position = sheet_view.corner(v), size = g.size * v.zoom,
+                      anchor = $.vec2(0.0, 0.0) })
+  return if is_plain or sheet_view.cells(g) == 0
+  seen := sheet_view.seen(v, g, $.vec2(PAGE.w, PAGE.h))
+  draw_lines(v, g, seen, page!)
+  draw_cell_numbers(v, g, seen, page!)
+end
+
+const GROUNDS: usize = 3
+
+fn ground(number: usize) -> $.Color
+  return $.rgb8(0x82, 0x82, 0x82) if number == 0
+  return $.rgb8(0, 0, 0) if number == 1
+  $.rgb8(0xff, 0xff, 0xff)
+end
+
+-- On each of the grounds.
+fn grid_colour() -> $.Color  $.rgb8(0, 180, 200) end
+
+-- The lines go round what is no whole cell too, as the sheet does.
+fn draw_lines(v: sheet_view.View, g: sheet_view.Grid, seen: sheet_view.Seen, page: !Target)
+  at := sheet_view.corner(v)
+  size := g.size * v.zoom
+  thick := thickness(v.zoom / 2.0, 1)
+  before := (thick as u32 / 2) as f32 -- so much of a line is at the left of its place, or above it
+  for column in seen.first.column..<seen.last.column + 2 do
+    controls.fill(page!, { x = at.x + sheet_view.line_at(v, g, column) - before, y = at.y, w = thick, h = size.y },
+                  grid_colour())
+  end
+  for row in seen.first.row..<seen.last.row + 2 do
+    controls.fill(page!, { x = at.x, y = at.y + sheet_view.line_at(v, g, row) - before, w = size.x, h = thick },
+                  grid_colour())
+  end
+end
+
+fn draw_cell_numbers(v: sheet_view.View, g: sheet_view.Grid, seen: sheet_view.Seen, page: !Target)
+  letter := number_size(g, g.cell * v.zoom)
+  return if letter == 0.0
+  room: ![24]u8 = { [_] = 0 }
+  for row in seen.first.row..<seen.last.row + 1 do
+    for column in seen.first.column..<seen.last.column + 1 do
+      cell: sheet_view.Cell = { column = column, row = row }
+      b := sheet_view.box_of(v, g, cell, cell)
+      controls.write(page!, format(room!, "{}", sheet_view.sprite_of(g, cell)), b.x + 2.0, b.y + 2.0, letter,
+                     grid_colour())
+    end
+  end
+end
+
+fn thickness(wanted: f32, least: u32) -> f32
+  whole := wanted as u32
+  return least as f32 if whole < least
+  whole as f32
+end
+
+-- For the numbers of the cells: one size for all, or 0 where the largest number has no room in a cell.
+fn number_size(g: sheet_view.Grid, side: f32) -> f32
+  digits: f32 = 1.0
+  left := sheet_view.cells(g) / 10
+  while left > 0 do
+    digits += 1.0
+    left = left / 10
+  end
+  return controls.LARGE if digits * controls.LARGE + 4.0 <= side
+  return controls.SMALL if digits * controls.SMALL + 4.0 <= side
+  0.0
+end
+
+fn edge_of(v: sheet_view.View) -> f32
+  thickness(v.zoom * 0.75, 2)
+end
+
+-- Each cell that the animation uses has an edge and the numbers of all animation frames that show it, in the order in
+-- which they play.
+fn draw_places(frames: []anim.AnimationFrame, v: sheet_view.View, g: sheet_view.Grid, page: !Target)
+  return if sheet_view.cells(g) == 0
+  seen := sheet_view.seen(v, g, $.vec2(PAGE.w, PAGE.h))
+  for i in 0..<frames.len do
+    cell := sheet_view.cell_of(g, frames[i].sprite) or { column = g.columns, row = 0 } -- which is never seen
+    continue if not sheet_view.is_seen(seen, cell) or was_before(frames, i)
+    b := sheet_view.box_of(v, g, cell, cell)
+    controls.outline(page!, b, edge_of(v), theme.selection())
+    draw_numbers(frames, i, sheet_view.sprite_of(g, cell), b, edge_of(v), page!)
+  end
+end
+
+fn was_before(frames: []anim.AnimationFrame, at: usize) -> bool
+  for i in 0..<at do
+    return true if frames[i].sprite == frames[at].sprite
+  end
+  false
+end
+
+const MOST_NUMBERS: usize = 240 -- letters of a label, far more than the panel is wide
+
+-- It can be wider than the cell. It hides the cell's own number, so that the two are not read as one.
+fn draw_numbers(frames: []anim.AnimationFrame, first: usize, sprite: usize, b: controls.Box, edge: f32, page: !Target)
+  text: !TextBuf[MOST_NUMBERS] = {}
+  room: ![24]u8 = { [_] = 0 }
+  text!.append(format(room!, "{}", first + 1))
+  for i in first + 1..<frames.len do
+    continue if frames[i].sprite != sprite
+    break if text.len + 24 > MOST_NUMBERS
+    text!.append(format(room!, ",{}", i + 1))
+  end
+  letter := controls.SMALL
+  letter = controls.LARGE if controls.width(text.view(), controls.LARGE) + edge * 2.0 + 2.0 <= b.w
+  ground_w := controls.width(text.view(), letter) + 2.0
+  number_w := controls.width(format(room!, "{}", sprite), letter)
+  ground_w = number_w if number_w > ground_w and number_w <= b.w - edge * 2.0
+  controls.fill(page!, { x = b.x + edge, y = b.y + edge, w = ground_w + 2.0, h = letter + 2.0 }, theme.back())
+  controls.write(page!, text.view(), b.x + edge + 2.0, b.y + edge, letter, theme.selection())
+end
+
+-- A new sheet can have fewer cells than before, and the file stays as it is.
+fn first_missing(frames: []anim.AnimationFrame, cells: usize) -> ?usize
+  for place in 0..<frames.len do
+    return place if frames[place].sprite > cells
+  end
+  return none
+end
+
+fn animation_of(list: []anim.Animation, place: usize) -> usize
+  number: usize = 0
+  while place >= list[number].first + list[number].count do
+    number += 1
+  end
+  number
+end
+
+fn say_missing(sprite: usize, name: []u8, page: !Target)
+  room: ![120]u8 = { [_] = 0 }
+  b: controls.Box = { x = 0.0, y = PAGE.h - 16.0, w = PAGE.w, h = 16.0 }
+  controls.fill(page!, b, theme.back())
+  controls.write_in(page!, format(room!, "the sheet has no sprite {} for {}", sprite, name), controls.inset(b, 4.0),
+                    controls.SMALL, theme.danger())
+end

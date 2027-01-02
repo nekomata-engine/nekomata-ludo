@@ -19,6 +19,7 @@ use "./animation_name.ludo"
 use "./animation_rows.ludo"
 use "./animation_text.ludo"
 use "./animations.ludo"
+use "./sheet_view.ludo"
 use "./timeline.ludo"
 
 const LIBRARY: string = "libs/anim/anim.ludo"
@@ -40,6 +41,7 @@ pub type AnimationEditor = struct
   -- What is under way.
   naming:       animation_name.Naming = {}
   file_actions: animation_file_actions.FileActions = {}
+  picking:      ?sheet_view.Cell = none -- the cell of the sheet where a drag across cells began
 end
 
 pub fn has_file(e: AnimationEditor) -> bool
@@ -114,6 +116,7 @@ pub fn look_at_file(e: !AnimationEditor, folder: $.storage.Folder, m: !message.M
     animation_document.open(e!.document, a, e.file.state == open_file.State.ready)
     e!.naming = {}
     e!.file_actions = {}
+    e!.picking = none
     animation_rows.keep_in_view(e!)
     animation_band.forget_events(e!.band)
     e!.text.is_stale = true
@@ -162,6 +165,7 @@ fn start_afresh(e: !AnimationEditor)
   e!.document = {}
   e!.naming = {}
   e!.file_actions = {}
+  e!.picking = none
   e!.why.clear()
   e!.first_row = 0
   e!.text = {}

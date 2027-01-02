@@ -57,8 +57,8 @@ and renaming colours, and your text editor at the same time.
 
 The tab *Animation* of the same window plays all animations of a file in `animations/` side by side, as the game
 plays them, with their frames on a ruler and their events. A change that you save in your text editor shows within
-a second. [The Animation tab](docs/animation-tab.md) describes it. It changes whole animations, makes,
-renames and deletes the files, and saves each change at once.
+a second. [The Animation tab](docs/animation-tab.md) describes it. It makes animations from the cells of your
+sprite sheet, makes, renames and deletes the files, and saves each change at once.
 
 ## Work on it
 

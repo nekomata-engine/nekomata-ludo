@@ -1,0 +1,26 @@
+-- The command that adds animation frames, as the commands of animation_commands.ludo.
+
+use "./animation_document.ludo"
+use "./animations.ludo"
+
+const FIRST_MS: u32 = 100 -- of a frame in an empty animation
+
+-- One for each of these sprites: after the selected one, or at the end. Each lasts as long as the animation's last
+-- frame did, and the last new one is selected then. There must be an animation, and room for them in the file.
+pub fn add_frames(d: !animation_document.Document, sprites: []usize)
+  is_alone := animation_document.begin_change(d!)
+  return if not d.changes.is_changing
+  it := d.animations.animations[d.selected]
+  at := it.count
+  if place := d.selected_frame then
+    at = place + 1
+  end
+  ms := FIRST_MS
+  ms = d.animations.frames[it.first + it.count - 1].ms if it.count > 0
+  animations.insert_frames(d!.animations, d.selected, at, sprites.len)
+  for i in 0..<sprites.len do
+    d!.animations.frames[it.first + at + i] = { sprite = sprites[i], ms = ms }
+  end
+  d!.selected_frame = at + sprites.len - 1 if sprites.len > 0
+  animation_document.finish_change(d!) if is_alone
+end
