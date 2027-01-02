@@ -5,16 +5,18 @@ TEST_CFLAGS = $(ALL_CFLAGS) $(SAN) -Isrc/driver/tests -Isrc/platform/include
 TEST_HEADERS = $(HEADERS) $(DRIVER_HEADERS) $(COMPILER_HEADERS) $(wildcard src/driver/tests/*.h) \
                src/platform/include/ludo_platform.h
 OBJECTS = $(patsubst %.c,$(BUILD)/objects/%.o,$(1))
+# A program for each tests/test_tools*.c.
+TOOLS_TESTS = $(patsubst $(HERE)/tests/test_%.c,$(BUILD)/play_%,$(wildcard $(HERE)/tests/test_tools*.c))
 
 .PHONY: nekomata-tests
-nekomata-tests: $(BUILD)/play_library $(BUILD)/play_reload
+nekomata-tests: $(BUILD)/play_library $(BUILD)/play_reload $(TOOLS_TESTS)
 
 # -w: warnings about ludo are for ludo's checks to give.
 $(BUILD)/objects/%.o: %.c $(TEST_HEADERS)
 	@mkdir -p $(@D)
 	@$(CC) $(TEST_CFLAGS) -w -c -o $@ $<
 
-$(BUILD)/objects/ours/%.o: $(HERE)/tests/%.c $(TEST_HEADERS)
+$(BUILD)/objects/ours/%.o: $(HERE)/tests/%.c $(HERE)/tests/tools_play.h $(TEST_HEADERS)
 	@mkdir -p $(@D)
 	@$(CC) $(TEST_CFLAGS) -c -o $@ $<
 
@@ -22,4 +24,8 @@ $(BUILD)/play_library: $(BUILD)/objects/ours/test_library.o $(call OBJECTS,$(COM
 	$(CC) $(SAN) -o $@ $^ $(LDLIBS)
 
 $(BUILD)/play_reload: $(BUILD)/objects/ours/test_reload.o $(call OBJECTS,$(TURN_SRC) $(COMPILER_SRC) $(LIB_SRC))
+	$(CC) $(SAN) -o $@ $^ $(LDLIBS)
+
+$(TOOLS_TESTS): $(BUILD)/play_%: $(BUILD)/objects/ours/test_%.o $(BUILD)/objects/ours/tools_play.o \
+                $(call OBJECTS,$(COMPARE_SRC) $(COMPILER_SRC) $(LIB_SRC))
 	$(CC) $(SAN) -o $@ $^ $(LDLIBS)

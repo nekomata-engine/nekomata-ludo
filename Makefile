@@ -14,15 +14,30 @@ BUILD = build
 # One for each folder of ludo: make would take the objects of another for new enough.
 BUILT = $(BUILD)/$(subst /,_,$(abspath $(LUDO)))
 PLAYED = $(BUILD)/played
+# play_tools, and one for each other test_tools_*.c.
+TOOLS_TESTS = $(patsubst tests/test_%.c,play_%,$(wildcard tests/test_tools*.c))
+TEST ?= play_tools
 
-.PHONY: check ludo version-check format format-check clean
+.PHONY: check tools-test played ludo version-check format format-check clean
 
 check: version-check ludo
 	@$(MAKE) --no-print-directory -j$(JOBS) -C "$(LUDO)" -f Makefile -f "$(CURDIR)/tests/ludo.mk" CC="$(TEST_CC)" \
 	  HERE="$(CURDIR)" BUILD="$(CURDIR)/$(BUILT)" nekomata-tests
-	@rm -rf $(PLAYED) && mkdir -p $(PLAYED) && cp -r libs tests/*.ludo $(PLAYED)
+	@$(MAKE) --no-print-directory played
 	$(BUILT)/play_library $(PLAYED)
 	$(BUILT)/play_reload $(PLAYED)
+	@for test in $(TOOLS_TESTS); do echo "$(BUILT)/$$test $(PLAYED)"; $(BUILT)/$$test $(PLAYED) || exit 1; done
+
+# One program of the tools' tests, with nothing else: make tools-test TEST=play_tools
+tools-test: ludo played
+	@$(MAKE) --no-print-directory -j$(JOBS) -C "$(LUDO)" -f Makefile -f "$(CURDIR)/tests/ludo.mk" CC="$(TEST_CC)" \
+	  HERE="$(CURDIR)" BUILD="$(CURDIR)/$(BUILT)" "$(CURDIR)/$(BUILT)/$(TEST)"
+	$(BUILT)/$(TEST) $(PLAYED)
+
+# What the tests play: the library and the tools as they stand here, and a palette that a game has.
+played:
+	@rm -rf $(PLAYED) && mkdir -p $(PLAYED) && cp -r libs tools tools.ludo tests/*.ludo $(PLAYED)
+	@cp "$(LUDO)/examples/rooftops/palette.ludo" $(PLAYED)/rooftops_palette.ludo
 
 # Only the default folder is moved to the commit.
 ludo:
@@ -34,10 +49,10 @@ version-check:
 	@tools/check-version.sh
 
 format: ludo
-	$(CLANG_FORMAT) -i --style="file:$(LUDO)/.clang-format" tests/*.c
+	$(CLANG_FORMAT) -i --style="file:$(LUDO)/.clang-format" tests/*.[ch]
 
 format-check: ludo
-	$(CLANG_FORMAT) --dry-run -Werror --style="file:$(LUDO)/.clang-format" tests/*.c
+	$(CLANG_FORMAT) --dry-run -Werror --style="file:$(LUDO)/.clang-format" tests/*.[ch]
 
 clean:
 	rm -rf $(BUILD)
