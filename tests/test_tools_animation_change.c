@@ -88,7 +88,7 @@ static void check_an_animation_is_added(void) {
         in_frame(2, written("Undo", 750, 135, 16, MUTED)),
         in_frame(6, SELECTED("hop", 3)),
         in_frame(6, written("+ Add", 290, 429, 16, TEXT)),
-        in_frame(6, written("no frames", 988, 203, 8, DIM)),
+        in_frame(6, written("no animation frames", 988, 203, 8, DIM)),
         in_frame(6, written("Undo", 750, 135, 16, TEXT)),
         in_frame(6, INTRO("4 animations in animations/cat.ludo")),
     };

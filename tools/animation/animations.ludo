@@ -255,7 +255,7 @@ pub fn why_no_new_event(a: Animations, place: usize, event: []u8) -> ?string
     return reason
   end
   for i in 0..<a.count do
-    return "an animation has the constant of this event" if has_constant_of(a.names[i].text.view(), event)
+    return "an animation has the constant of this animation event" if has_constant_of(a.names[i].text.view(), event)
   end
   return none if a.event_count < MOST_EVENTS
   if _it := find_event(a, event) then
@@ -263,9 +263,9 @@ pub fn why_no_new_event(a: Animations, place: usize, event: []u8) -> ?string
   end
   had := a.event_of[place]
   for i in 0..<a.frame_count do
-    return "the tools have room for 64 different events" if i != place and a.event_of[i] == had
+    return "the tools have room for 64 different animation events" if i != place and a.event_of[i] == had
   end
-  return "the tools have room for 64 different events" if had == NO_EVENT
+  return "the tools have room for 64 different animation events" if had == NO_EVENT
   return none
 end
 

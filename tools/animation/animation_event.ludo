@@ -14,7 +14,7 @@ use "./timeline.ludo"
 pub type EventNaming = struct
   field:  text_field.TextField = {}
   number: usize = 0 -- the animation
-  place:  usize = 0 -- its frame, from 0
+  place:  usize = 0 -- its animation frame, from 0
 end
 
 pub fn open(e: !animation_editor.AnimationEditor, number: usize, place: usize)
@@ -58,12 +58,12 @@ pub fn draw(e: animation_editor.AnimationEditor, screen: !Target)
   b := box(e)
   text_field.draw(e.event_naming.field, screen!, b)
   if e.event_naming.field.text.len == 0 then
-    controls.write(screen!, "event name", b.x + 12.0, b.y + 11.0, controls.LARGE, theme.text_muted())
+    controls.write(screen!, "name", b.x + 12.0, b.y + 11.0, controls.LARGE, theme.text_muted())
   end
   if e.event_naming.field.why.len > 0 then
     draw_beside(e.event_naming.field.why.view(), theme.danger(), b, screen!)
   elseif e.event_naming.field.text.len == 0 then
-    draw_beside("Enter: no event  Esc: cancel", theme.text_dim(), b, screen!)
+    draw_beside("Enter: no animation event  Esc: cancel", theme.text_dim(), b, screen!)
   else
     draw_beside("Enter: name  Esc: cancel", theme.text_dim(), b, screen!)
   end

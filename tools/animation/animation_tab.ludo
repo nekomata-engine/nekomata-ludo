@@ -21,7 +21,7 @@ use "./animation_sheet.ludo"
 use "./animation_text.ludo"
 
 const HINT_BLOCKS: [2]string = {
-  "drag a block: move    its right edge: time (Shift: 1 ms)    double click: event    Del: delete",
+  "drag a block: move    its right edge: time (Shift: 1 ms)    double click: animation event    Del: delete",
   "wheel: zoom    Shift+wheel: scroll",
 }
 

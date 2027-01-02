@@ -162,7 +162,7 @@ static void check_a_block_is_deleted(void) {
     LUDO_CHECK(strstr(left_behind.animation, "  { sprite = 2, ms = 80, event = \"bonk\" },\n"
                                              "  { sprite = 2, ms = 400 },\n}") != NULL);
     const char *const fewer[] = {in_frame(7, BONK_BLOCK(425, 39, SELECTION)),
-                                 in_frame(9, written("no frames", 988, 203, 8, DIM))};
+                                 in_frame(9, written("no animation frames", 988, 203, 8, DIM))};
     LUDO_CHECK(tab_plays(all, COUNT(all), 12, folder, COUNT(folder), fewer, COUNT(fewer)));
     LUDO_CHECK(left_behind.writes == 3);
     LUDO_CHECK(strstr(left_behind.animation, "first = 4, count = 0 },") != NULL);
@@ -192,8 +192,8 @@ static void check_an_event_is_named(void) {
     const file_change folder[] = {CAT, THE_ANIM_LIBRARY, SPRITES};
     const char *const shows[] = {
         in_frame(5, EVENT_FIELD(500)),
-        in_frame(5, written("event name", 512, 297, 16, MUTED)),
-        in_frame(5, BESIDE("Enter: no event  Esc: cancel", DIM)),
+        in_frame(5, written("name", 512, 297, 16, MUTED)),
+        in_frame(5, BESIDE("Enter: no animation event  Esc: cancel", DIM)),
         in_frame(8, BESIDE("Enter: name  Esc: cancel", DIM)),
         in_frame(9, written("land", 509, 286, 8, ACCENT)),
     };
@@ -217,7 +217,7 @@ static void check_an_event_is_taken_away(void) {
     static const held left_be[] = {OPEN_ANIMATION, TWICE(440, WALK_Y), WAIT(1), KEYS(backspace),
                                    KEYS(escape)};
     const file_change folder[] = {CAT, THE_ANIM_LIBRARY, SPRITES};
-    const char *const shows[] = {in_frame(9, written("event name", 437, 297, 16, MUTED))};
+    const char *const shows[] = {in_frame(9, written("name", 437, 297, 16, MUTED))};
     LUDO_CHECK(tab_plays(script, COUNT(script), 12, folder, COUNT(folder), shows, COUNT(shows)));
     LUDO_CHECK(left_behind.writes == 1 && strstr(left_behind.animation, "step") == NULL);
     LUDO_CHECK(strstr(left_behind.animation, "STEP_EVENT") == NULL);
@@ -242,7 +242,7 @@ static void check_an_event_is_refused_as_it_is_typed(void) {
         in_frame(8, BESIDE_FIRST("a name has only small letters, digits and _")),
         in_frame(9, BESIDE_FIRST("a name begins with a letter or _")),
         in_frame(10, BESIDE_FIRST("_ alone is no name")),
-        in_frame(13, BESIDE_FIRST("an animation has the constant of this event")),
+        in_frame(13, BESIDE_FIRST("an animation has the constant of this animation event")),
         in_frame(15, EVENT_FIELD(425)),
         in_frame(16, written("Enter: name  Esc: cancel", 633, 301, 8, DIM)),
     };

@@ -74,7 +74,7 @@ fn what_is_no_animation_file()
   expect_refused("use \"nekomata\"\n", "line 1: `\"anim\"` was expected")
   expect_refused("use \"anim\"\n\nfn f() end\n", "line 3: `pub` was expected")
   expect_refused("use \"anim\"\npub const SPEED: f32 = 1.0\n",
-                 "line 2: only numbers of animations and names of events can be before `ANIMATIONS`")
+                 "line 2: only numbers of animations and animation events can be before `ANIMATIONS`")
   expect_lists_refused("", WALK, "[2]anim.AnimationFrame = { { sprite = 3, ms = 125 }, { sprite = 4, ms = 125 } } pub",
                        "line 4: nothing can follow `FRAMES`")
 end
@@ -86,9 +86,9 @@ fn constants_that_are_not_the_lists()
   expect_lists_refused("pub const RUN: usize = 0", WALK, TWO, "line 2: no animation has the name of this constant")
   expect_lists_refused("pub const walk: usize = 0", WALK, TWO, "line 2: no animation has the name of this constant")
   expect_lists_refused("pub const HOP_EVENT: string = \"hop\"", WALK, TWO,
-                       "line 2: no animation frame has the event of this constant")
+                       "line 2: no animation frame has the animation event of this constant")
   expect_lists_refused("pub const FOOT: string = \"step\"", WALK, TWO,
-                       "line 2: an event's constant has its name, as `STEP_EVENT` has")
+                       "line 2: an animation event's constant has its name, as `STEP_EVENT` has")
 end
 constants_that_are_not_the_lists()
 
@@ -104,7 +104,7 @@ fn names_that_cannot_be()
   expect_lists_refused("", "[2]anim.Animation = { { name = \"a\", first = 0, count = 2 }, { name = \"a\", first = 2, count = 0 } }",
                        TWO, "line 3: another animation has this name")
   expect_lists_refused("", "[1]anim.Animation = { { name = \"step_event\", first = 0, count = 2 } }", TWO,
-                       "line 4: an animation has the constant of this event")
+                       "line 4: an animation has the constant of this animation event")
   expect_lists_refused("", WALK, "[2]anim.AnimationFrame = { { sprite = 1, ms = 1, event = \"foot step\" }, { sprite = 1, ms = 1 } }",
                        "line 4: a name has only letters a to z, digits and _")
 end
@@ -117,11 +117,11 @@ fn lists_that_do_not_fit()
   expect_lists_refused("", WALK, "[3]anim.AnimationFrame = { { sprite = 1, ms = 1 } }",
                        "line 4: `[1]` was expected, as the list has so many animation frames")
   expect_lists_refused("", WALK, "[1]anim.AnimationFrame = { { sprite = 1, ms = 1 } }",
-                       "line 4: the animations have 2 frames, and `FRAMES` has 1")
+                       "line 4: the animations have 2 animation frames, and `FRAMES` has 1")
   expect_lists_refused("", "[1]anim.Animation = { { name = \"walk\", first = 0, count = 1 } }", TWO,
-                       "line 4: the animations have 1 frames, and `FRAMES` has 2")
+                       "line 4: the animations have 1 animation frames, and `FRAMES` has 2")
   expect_lists_refused("", "[2]anim.Animation = { { name = \"a\", first = 0, count = 2 }, { name = \"b\", first = 0, count = 2 } }",
-                       TWO, "line 3: `first` is to be 2 here, after the frames of the animations before")
+                       TWO, "line 3: `first` is to be 2 here, after the animation frames before")
   expect_lists_refused("", WALK, "[2]anim.AnimationFrame = { { sprite = 1, ms = 0 }, { sprite = 1, ms = 1 } }",
                        "line 4: an animation frame lasts 1 ms at least")
   expect_lists_refused("", WALK, "[2]anim.AnimationFrame = { { sprite = 0, ms = 1 }, { sprite = 1, ms = 1 } }",
@@ -171,7 +171,7 @@ fn files_that_are_too_large()
   for i in 0 as u32..<65 do
     many!.append(format(room!, "{ sprite = 1, ms = 1, event = \"e{}\" },", i))
   end
-  expect_refused(many.view(), "line 3: the tools have room for 64 different events in a file")
+  expect_refused(many.view(), "line 3: the tools have room for 64 different animation events in a file")
 end
 files_that_are_too_large()
 

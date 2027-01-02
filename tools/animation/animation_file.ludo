@@ -58,7 +58,7 @@ fn pass_constants(s: !scan.Scan, bytes: []u8, known: ?animations.Animations)
         check_event(s!, line, a, bytes[from..<to], event.view())
       end
     else
-      scan.refuse(s!, line, "only numbers of animations and names of events can be before `ANIMATIONS`")
+      scan.refuse(s!, line, "only numbers of animations and animation events can be before `ANIMATIONS`")
     end
   end
 end
@@ -75,13 +75,13 @@ end
 
 fn check_event(s: !scan.Scan, line: usize, a: animations.Animations, constant: []u8, event: []u8)
   if not animations.is_event_constant(constant, event) then
-    scan.refuse(s!, line, "an event's constant has its name, as `STEP_EVENT` has")
+    scan.refuse(s!, line, "an animation event's constant has its name, as `STEP_EVENT` has")
     return
   end
   if _event := animations.find_event(a, event) then
     return
   end
-  scan.refuse(s!, line, "no animation frame has the event of this constant")
+  scan.refuse(s!, line, "no animation frame has the animation event of this constant")
 end
 
 -- ---------------------------------------------------------------------------
@@ -162,7 +162,7 @@ fn read_animation(s: !scan.Scan, bytes: []u8, before: animations.Animations,
   it: anim.Animation = { name = "", mode = mode, first = frames_of(before), count = (count or 0) as usize }
   if it.count > 0 and (first or 0) as usize != it.first then
     room: ![scan.LONGEST_REASON]u8 = { [_] = 0 }
-    scan.refuse(s!, line, format(room!, "`first` is to be {} here, after the frames of the animations before",
+    scan.refuse(s!, line, format(room!, "`first` is to be {} here, after the animation frames before",
                                  it.first))
   end
   it
@@ -239,7 +239,7 @@ fn read_frames(s: !scan.Scan, bytes: []u8, into: !animations.Animations)
     if event.text.len > 0 then
       place := animations.take_event(into!, event.text.view()) or animations.NO_EVENT
       if place == animations.NO_EVENT then
-        scan.refuse(s!, s.line, format(room!, "the tools have room for {} different events in a file",
+        scan.refuse(s!, s.line, format(room!, "the tools have room for {} different animation events in a file",
                                        animations.MOST_EVENTS))
         return
       end
@@ -254,8 +254,8 @@ fn read_frames(s: !scan.Scan, bytes: []u8, into: !animations.Animations)
                                  into.frame_count))
   end
   if frames_of(into) != into.frame_count then
-    scan.refuse(s!, line, format(room!, "the animations have {} frames, and `FRAMES` has {}", frames_of(into),
-                                 into.frame_count))
+    scan.refuse(s!, line, format(room!, "the animations have {} animation frames, and `FRAMES` has {}",
+                                 frames_of(into), into.frame_count))
   end
   scan.take(s!, bytes, "}")
 end
@@ -299,7 +299,7 @@ fn read_event(s: !scan.Scan, bytes: []u8, a: animations.Animations, out: !TextBu
   read_name(s!, bytes, out!)
   for i in 0..<a.count do
     if animations.has_constant_of(a.names[i].text.view(), out.view()) then
-      scan.refuse(s!, line, "an animation has the constant of this event")
+      scan.refuse(s!, line, "an animation has the constant of this animation event")
     end
   end
 end
