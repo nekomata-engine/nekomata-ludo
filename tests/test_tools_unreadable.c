@@ -8,7 +8,7 @@
 enum { GREEN = 0x00aa55 };
 
 #define READ_ONLY written("palette.ludo is read-only", 30, 99, 16, DANGER)
-#define TEN_SLOTS written("10 slots in palette.ludo", 30, 99, 16, DIM)
+#define TEN_SLOTS written("10 colours in palette.ludo", 30, 99, 16, DIM)
 #define READ_AGAIN SAID("palette.ludo was changed by another program and")
 #define DROPPED_BELOW SAID_BELOW("was read again. Your unfinished change is")
 
@@ -31,7 +31,7 @@ static void check_a_file_that_cannot_be_read_for_a_while(void) {
         in_frame(61, written("the file could not be read", 30, 119, 8, DANGER)),
         in_frame(61, SAID("palette.ludo can no longer be read.")),
         in_frame(61, DARK_BLUE_IS(ORANGE)),
-        in_frame(71, written("slot 1 of 10", 890, 126, 16, TEXT)),
+        in_frame(71, written("colour 1 of 10", 890, 126, 16, TEXT)),
         in_frame(73, SAID("palette.ludo is read-only. Nothing can be")),
         in_frame(121, TEN_SLOTS),
         in_frame(121, SAID("palette.ludo can be read again.")),

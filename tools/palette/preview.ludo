@@ -1,38 +1,23 @@
--- A cell of one of the folder's PNGs, twice: as it was painted, and with the palette. A press on a pixel
--- selects its palette slot. Arrows go to other cells and other PNGs, and the size of a cell is chosen here,
--- as no PNG says it.
+-- The preview: a cell of one of the folder's PNGs, twice, as it was painted and with the palette. Here is
+-- which PNG and which cell of it are shown. Arrows go to others, and the size of a cell is chosen, as no PNG
+-- says it. preview_colours.ludo makes the picture with the palette, and preview_view.ludo has the input and the
+-- drawing.
 
 use "nekomata"
 use "../art.ludo"
-use "../editors.ludo"
-use "../window/controls.ludo"
-use "../window/theme.ludo"
+use "../letters.ludo"
 use "./palette.ludo"
+use "./palette_layout.ludo"
 
-const SIDE: usize = 128 -- of each of the two pictures
-const BEFORE: controls.Box = { x = 594.0, y = 160.0, w = 128.0, h = 128.0 }
-const AFTER:  controls.Box = { x = 738.0, y = 160.0, w = 128.0, h = 128.0 }
-const CAPTIONS_Y: f32 = 146.0
-
--- Three rows with an arrow at each end: the cell, the PNG, and the size of a cell.
-const SPRITE: controls.Box = { x = 594.0, y = 300.0, w = 272.0, h = 30.0 }
-const PNG:    controls.Box = { x = 594.0, y = 400.0, w = 272.0, h = 30.0 }
-const SIZE:   controls.Box = { x = 594.0, y = 440.0, w = 272.0, h = 30.0 }
-const ARROW_W: f32 = 40.0
-
-const SKIPPED: controls.Box = { x = 594.0, y = 473.0, w = 272.0, h = 8.0 } -- three lines
-const LINE_H:  f32 = 9.0
-
-const SIZES: [11]usize = { 8, 12, 16, 20, 24, 32, 40, 48, 64, 96, 128 }
+pub const SIZES: [11]usize = { 8, 12, 16, 20, 24, 32, 40, 48, 64, 96, 128 }
 const FIRST_SIZE: usize = 2 -- cells of 16, until another is chosen
 
-const RGB:   u32 = 0xffffff
-const ALPHA: u32 = 0xff000000
+pub const ALPHA: u32 = 0xff000000
 
 pub type Step = enum
   stay
   next
-  last
+  back -- to the one before
 end
 
 pub type Preview = struct
@@ -95,13 +80,13 @@ fn image() -> $.graphics.Image
   $.graphics.create_pixel_image($.vec2(1.0, 1.0))
 end
 
--- A slot that refuses it keeps what it had.
-pub fn keep(p: !Preview, slot: $.storage.Slot)
+-- In one of ludo's slots for saved bytes, which keeps what it had where it refuses this.
+pub fn keep(p: !Preview, save: $.storage.Slot)
   return if not p.is_unkept
   p!.is_unkept = false
   bytes: ![nekomata.ENTRY_SIZE]u8 = { [_] = 0 }
   nekomata.put_entry(bytes!, 0, SIZES[p.size] as u32, 0)
-  _ = slot.write(bytes)
+  _ = save.write(bytes)
 end
 
 -- ---------------------------------------------------------------------------
@@ -131,7 +116,7 @@ pub fn turn(p: !Preview, a: art.Art, folder: $.storage.Folder)
       return if open(p!, a, i, folder)
     end
     from = i + 1
-    from = i + a.count - 1 if step == Step.last
+    from = i + a.count - 1 if step == Step.back
   end
   if p.left.len == 0 and step == Step.stay then
     p!.left = p.path
@@ -139,7 +124,7 @@ pub fn turn(p: !Preview, a: art.Art, folder: $.storage.Folder)
   end
   for n in 0..<a.count do
     i := (from + n) % a.count
-    i = (from + a.count - n) % a.count if step == Step.last
+    i = (from + a.count - n) % a.count if step == Step.back
     return if a.pictures[i].state == art.State.good and open(p!, a, i, folder)
   end
   p!.path.clear()
@@ -180,7 +165,7 @@ end
 fn open(p: !Preview, a: art.Art, i: usize, folder: $.storage.Folder) -> bool
   path := a.pictures[i].path.view()
   return false if not art.read(p!.sheet, path, folder)
-  is_again := palette.is_same(p.path.view(), path)
+  is_again := letters.is_same(p.path.view(), path)
   from: usize = 1
   from = p.sprite if is_again and p.sprite > 0
   p!.path.clear()
@@ -205,7 +190,7 @@ fn columns(p: Preview) -> usize
 end
 
 -- Whole cells only, as the library has them.
-fn cells(p: Preview) -> usize
+pub fn cells(p: Preview) -> usize
   columns(p) * (p.sheet.image_size().y as usize / SIZES[p.size])
 end
 
@@ -218,7 +203,7 @@ fn show_from(p: !Preview, sprite: usize, way: Step)
   pixels := p.sheet.read_pixels()
   for n in 0..<count do
     at := (sprite - 1 + n) % count
-    at = (sprite - 1 + count - n) % count if way == Step.last
+    at = (sprite - 1 + count - n) % count if way == Step.back
     if draws(pixels, p.sheet.image_size().x as usize, at, columns(p), SIZES[p.size]) then
       p!.sprite = at + 1
       return
@@ -230,7 +215,7 @@ end
 pub fn go(p: !Preview, way: Step)
   count := cells(p)
   from := p.sprite % count + 1
-  from = (p.sprite + count - 2) % count + 1 if way == Step.last
+  from = (p.sprite + count - 2) % count + 1 if way == Step.back
   show_from(p!, from, way)
   keep_corner(p!)
 end
@@ -252,7 +237,7 @@ fn draws(pixels: []u32, across: usize, at: usize, columns: usize, size: usize) -
 end
 
 -- Its pixels on the sheet.
-fn cell(p: Preview) -> $.graphics.Image
+pub fn cell(p: Preview) -> $.graphics.Image
   at := p.sprite - 1
   size := SIZES[p.size] as f32
   p.sheet.slice_image({
@@ -263,7 +248,7 @@ end
 
 -- The cell that has the corner of the one that was gone to: a few sizes there and back end where they
 -- began.
-fn choose_size(p: !Preview, size: usize)
+pub fn choose_size(p: !Preview, size: usize)
   p!.size = size
   p!.left_sprite = 0 -- the number of a cell of another size
   p!.is_unkept = true
@@ -275,271 +260,7 @@ fn choose_size(p: !Preview, size: usize)
   show_from(p!, from, Step.next)
 end
 
--- ---------------------------------------------------------------------------
--- The palette's colours
--- ---------------------------------------------------------------------------
-
--- Once in each frame, after everything that can change the palette or the cell. It goes through the
--- pixels only after such a change.
-pub fn recolour(open: !editors.Editors)
-  return if open.preview.sprite == 0
-  return if not open.preview.is_stale and is_known(open.preview.known, open.palette.document.palette)
-  learn(open!.preview.known, open.palette.document.palette)
-  open!.preview.is_stale = false
-  paint(open!.preview)
-end
-
-fn is_known(known: Known, now: palette.Palette) -> bool
-  return false if known.count != now.count
-  for i in 0..<now.count do
-    return false if known.colours[i] != now.slots[i].colour
-    return false if known.painted[i] != palette.painted_or_none(now.slots[i])
-  end
-  true
-end
-
-fn learn(known: !Known, now: palette.Palette)
-  known!.count = now.count
-  for i in 0..<now.count do
-    known!.colours[i] = now.slots[i].colour
-    known!.painted[i] = palette.painted_or_none(now.slots[i])
-  end
-end
-
--- The slot that a pixel belongs to: the first that has its colour as the painted one.
-fn slot_of(known: Known, pixel: u32) -> ?usize
-  return none if pixel & ALPHA == 0
-  for i in 0..<known.count do
-    return i if known.painted[i] == pixel & RGB
-  end
-  return none
-end
-
 -- On the window, a pixel of the cell is a square of so many.
-fn zoom(p: Preview) -> usize
-  SIDE / SIZES[p.size]
-end
-
-fn paint(p: !Preview)
-  size := SIZES[p.size]
-  from := cell(p).read_pixels()
-  paint_ground(p!.ground, size)
-  side := size as f32
-  p!.after.resize_image($.vec2(side, side)) if p.after.image_size().x != side
-  after: ![]u32 = p!.after.get_pixels()
-  seen: !Seen = {}
-  for i in 0..<from.len do
-    after![i] = from[i]
-    if slot := slot_again(seen!, p.known, from[i]) then
-      after![i] = from[i] & ALPHA | p.known.colours[slot]
-    end
-  end
-  zoom := zoom(p)
-  across := size * zoom
-  marks_side := across as f32
-  p!.marks.resize_image($.vec2(marks_side, marks_side)) if p.marks.image_size().x != marks_side
-  marks: ![]u32 = p!.marks.get_pixels()
-  for i in 0..<marks.len do
-    marks![i] = 0
-  end
-  return if p.known.count == 0 -- without a palette nothing is off it
-  for i in 0..<from.len do
-    continue if from[i] & ALPHA == 0
-    if _slot := slot_again(seen!, p.known, from[i]) then
-      continue
-    end
-    mark(marks!, i % size, i / size, zoom, across)
-  end
-end
-
--- Neighbours are mostly of one colour, which is then looked up once.
-type Seen = struct
-  pixel: u32 = 0
-  slot:  ?usize = none
-end
-
-fn slot_again(seen: !Seen, known: Known, pixel: u32) -> ?usize
-  if pixel != seen.pixel then
-    seen!.pixel = pixel
-    seen!.slot = slot_of(known, pixel)
-  end
-  seen.slot
-end
-
-fn paint_ground(ground: !$.graphics.Image, size: usize)
-  return if ground.image_size().x == size as f32
-  ground!.resize_image($.vec2(size as f32, size as f32))
-  pixels: ![]u32 = ground!.get_pixels()
-  for i in 0..<pixels.len do
-    pixels![i] = pixel_of(theme.surface())
-    pixels![i] = pixel_of(theme.surface_high()) if (i % size + i / size) % 2 == 1
-  end
-end
-
-fn pixel_of(colour: $.Color) -> u32
-  ALPHA | colour.r as u32 << 16 | colour.g as u32 << 8 | colour.b as u32
-end
-
--- A cross over a pixel, or all of it where a cross would have no room.
-fn mark(marks: ![]u32, x: usize, y: usize, zoom: usize, across: usize)
-  reach := zoom / 8 -- to each side of its two strokes
-  colour := pixel_of(theme.danger())
-  for down in 0..<zoom do
-    for right in 0..<zoom do
-      slash := right + down + 1
-      is_on := zoom < 3
-      is_on = true if right <= down + reach and down <= right + reach
-      is_on = true if slash <= zoom + reach and zoom <= slash + reach
-      marks![(y * zoom + down) * across + x * zoom + right] = colour if is_on
-    end
-  end
-end
-
--- ---------------------------------------------------------------------------
--- Input
--- ---------------------------------------------------------------------------
-
-fn back_arrow(row: controls.Box) -> controls.Box
-  { x = row.x, y = row.y, w = ARROW_W, h = row.h }
-end
-
-fn forward_arrow(row: controls.Box) -> controls.Box
-  { x = row.x + row.w - ARROW_W, y = row.y, w = ARROW_W, h = row.h }
-end
-
-pub fn hear(open: !editors.Editors, w: !controls.Window)
-  return if not is_open(open.preview)
-  open!.preview.step = Step.last if controls.is_clicked(w, back_arrow(PNG))
-  open!.preview.step = Step.next if controls.is_clicked(w, forward_arrow(PNG))
-  size := open.preview.size
-  if controls.is_clicked(w, back_arrow(SIZE)) and size > 0 then
-    choose_size(open!.preview, size - 1)
-  elseif controls.is_clicked(w, forward_arrow(SIZE)) and size + 1 < SIZES.len then
-    choose_size(open!.preview, size + 1)
-  end
-  return if open.preview.sprite == 0
-  go(open!.preview, Step.last) if controls.is_clicked(w, back_arrow(SPRITE))
-  go(open!.preview, Step.next) if controls.is_clicked(w, forward_arrow(SPRITE))
-  pick(open!, w, BEFORE)
-  pick(open!, w, AFTER)
-end
-
--- The pixel's slot by its painted colour, in both pictures. The palette may be another than the one that
--- these were made with in the frame before.
-fn pick(open: !editors.Editors, w: controls.Window, picture: controls.Box)
-  b := shown_in(open.preview, picture)
-  return if not controls.is_pressed(w, b)
-  zoom := zoom(open.preview)
-  x := (w.pointer.x - b.x) as usize / zoom
-  y := (w.pointer.y - b.y) as usize / zoom
-  pixels := cell(open.preview).read_pixels()
-  pixel := pixels[y * SIZES[open.preview.size] + x]
-  return if pixel & ALPHA == 0
-  if slot := palette.find_painted(open.palette.document.palette, pixel & RGB) then
-    open!.palette.document.selected = slot
-  end
-end
-
--- ---------------------------------------------------------------------------
--- Drawing
--- ---------------------------------------------------------------------------
-
--- The cell, in whole pixels of the window and in the middle of its place.
-fn shown_in(p: Preview, picture: controls.Box) -> controls.Box
-  side := SIZES[p.size] * zoom(p)
-  controls.inset(picture, ((SIDE - side) / 2) as f32)
-end
-
-pub fn draw(p: Preview, w: controls.Window, screen: !Target)
-  draw_skipped(p, screen!)
-  if not is_open(p) then
-    say(screen!, "This folder has no PNG.", "Those in libs/ do not count.") if p.state == State.no_png
-    say(screen!, "None of the PNGs can be used.", "") if p.state == State.none_good
-    return
-  end
-  draw_png(p, w, screen!)
-  if p.sprite == 0 then
-    if cells(p) == 0 then
-      say(screen!, "This PNG is smaller than a cell.", "Choose a smaller cell below.")
-    else
-      say(screen!, "This PNG draws nothing.", "")
-    end
-    return
-  end
-  controls.write(screen!, "as painted", BEFORE.x, CAPTIONS_Y, controls.SMALL, theme.text_dim())
-  controls.write(screen!, "with the palette", AFTER.x, CAPTIONS_Y, controls.SMALL, theme.text_dim())
-  draw_picture(p, cell(p), shown_in(p, BEFORE), screen!)
-  draw_picture(p, p.after, shown_in(p, AFTER), screen!)
-  room: ![40]u8 = { [_] = 0 }
-  draw_row(screen!, w, SPRITE, "<", ">", false, false)
-  controls.write_in_middle(screen!, format(room!, "sprite {}", p.sprite), SPRITE, controls.LARGE, theme.text())
-end
-
-fn draw_picture(p: Preview, picture: $.graphics.Image, b: controls.Box, screen: !Target)
-  draw_image(screen!, p.ground, b)
-  draw_image(screen!, picture, b)
-  draw_image(screen!, p.marks, b)
-  controls.outline(screen!, controls.inset(b, -1.0), 1.0, theme.border())
-end
-
-fn draw_image(screen: !Target, image: $.graphics.Image, b: controls.Box)
-  screen!.fill_sprite({ image = image, position = $.vec2(b.x, b.y), size = $.vec2(b.w, b.h),
-                        anchor = $.vec2(0.0, 0.0) })
-end
-
-fn draw_row(screen: !Target, w: controls.Window, row: controls.Box, back: string, forward: string,
-            is_first: bool, is_last: bool)
-  controls.draw_button(screen!, w, back_arrow(row), back, { is_off = is_first })
-  controls.draw_button(screen!, w, forward_arrow(row), forward, { is_off = is_last })
-end
-
-fn draw_png(p: Preview, w: controls.Window, screen: !Target)
-  room: ![40]u8 = { [_] = 0 }
-  draw_row(screen!, w, PNG, "<", ">", false, false)
-  controls.write_in_middle(screen!, ending(p.path.view(), 22), PNG, controls.SMALL, theme.text())
-  draw_row(screen!, w, SIZE, "-", "+", p.size == 0, p.size + 1 == SIZES.len)
-  controls.write_in_middle(screen!, format(room!, "cell {}", SIZES[p.size]), SIZE, controls.LARGE, theme.text())
-end
-
--- So many bytes at most of its end, where the file's own name is.
-fn ending(path: []u8, most: usize) -> []u8
-  from: usize = 0
-  from = path.len - most if path.len > most
-  while from < path.len and not controls.begins_letter(path[from]) do
-    from += 1
-  end
-  path[from..<path.len]
-end
-
-fn say(screen: !Target, first: []u8, second: []u8)
-  controls.write(screen!, first, BEFORE.x, BEFORE.y, controls.SMALL, theme.text_dim())
-  controls.write(screen!, second, BEFORE.x, BEFORE.y + 14.0, controls.SMALL, theme.text_dim())
-end
-
--- What is not read, and why: two lines, and one more where there are too many PNGs.
-fn draw_skipped(p: Preview, screen: !Target)
-  room: ![80]u8 = { [_] = 0 }
-  line: u32 = 0
-  if p.bad + p.long > 0 then
-    say_skipped(screen!, 0, why_skipped(room!, p.bad, p.long))
-    say_skipped(screen!, 1, ending(p.skipped.view(), 34))
-    line = 2
-  end
-  if p.has_more then
-    say_skipped(screen!, line, format(room!, "only the first {} PNGs are read", art.MOST))
-  end
-end
-
--- In 34 letters, so that it fits.
-fn why_skipped(room: ![80]u8, bad: usize, long: usize) -> []u8
-  return format(room!, "skipped, as {} cannot be read:", bad) if long == 0
-  paths: string = "paths"
-  paths = "path" if long == 1
-  return format(room!, "{} unreadable, {} {} too long:", bad, long, paths) if bad > 0
-  return "skipped: 1 path is too long:" if long == 1
-  format(room!, "skipped: {} paths are too long:", long)
-end
-
-fn say_skipped(screen: !Target, line: u32, text: []u8)
-  controls.write(screen!, text, SKIPPED.x, SKIPPED.y + line as f32 * LINE_H, controls.SMALL, theme.danger())
+pub fn zoom(p: Preview) -> usize
+  palette_layout.PICTURE_SIDE / SIZES[p.size]
 end

@@ -10,8 +10,9 @@
 
 use "./colours.ludo"
 use "./palette.ludo"
+use "../letters.ludo"
 
-pub const MOST_STEPS: usize = 64 -- with more, the oldest is forgotten
+const MOST_STEPS: usize = 64 -- with more, the oldest is forgotten
 
 type Step = struct
   palette:  palette.Palette = {}
@@ -20,7 +21,7 @@ end
 
 pub type Document = struct
   palette:     palette.Palette = {} -- as it is shown, with the change that is under way
-  selected:    usize = 0 -- a slot's index, where there is one
+  selected:    usize = 0 -- a palette slot's index, where there is one
   can_change:  bool = false
   is_changing: bool = false
   is_unsaved:  bool = false -- a change was finished, and nobody has tried to write it yet
@@ -126,7 +127,7 @@ end
 fn name_gone(from: palette.Palette, to: palette.Palette) -> TextBuf[palette.LONGEST_NAME]
   for i in 0..<from.count do
     name := from.slots[i].name
-    continue if i < to.count and palette.is_same(name.view(), to.slots[i].name.view())
+    continue if i < to.count and letters.is_same(name.view(), to.slots[i].name.view())
     if _still := palette.find(to, name.view()) then
       continue
     end
@@ -153,7 +154,7 @@ end
 
 -- Puts this slot at `at`, before the one that is there, and selects it. A palette that is full stays
 -- as it is.
-pub fn put_slot(d: !Document, at: usize, slot: palette.Slot)
+pub fn put_slot(d: !Document, at: usize, slot: palette.PaletteSlot)
   return if d.palette.count == palette.MOST_SLOTS
   is_alone := begin_change(d!)
   return if not d.is_changing

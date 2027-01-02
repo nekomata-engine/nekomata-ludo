@@ -131,6 +131,11 @@ pub fn fitting(text: []u8, room: f32, size: f32) -> []u8
   text
 end
 
+-- From the box's left top corner, and no wider than the box.
+pub fn write_in(screen: !Target, text: []u8, b: Box, size: f32, colour: $.Color)
+  write(screen!, fitting(text, b.w, size), b.x, b.y, size, colour)
+end
+
 pub fn write_in_middle(screen: !Target, text: []u8, b: Box, size: f32, colour: $.Color)
   shown := fitting(text, b.w, size)
   x := b.x + (b.w - width(shown, size)) / 2.0
@@ -176,7 +181,7 @@ const TAB_H:   f32 = 36.0
 const TAB_GAP: f32 = 4.0
 
 -- The tab at `i` of those with these names, from the window's left.
-pub fn tab_box(names: []string, i: usize) -> Box
+fn tab_box(names: []string, i: usize) -> Box
   x: f32 = TABS_AT
   for before in 0..<i do
     x += width(names[before], LARGE) + 20.0 + TAB_GAP

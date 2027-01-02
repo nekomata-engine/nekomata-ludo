@@ -7,14 +7,13 @@ use "../window/keys.ludo"
 use "./colours.ludo"
 use "./palette.ludo"
 use "./palette_editor.ludo"
-
-const BUTTON: controls.Box = { x = 594.0, y = 354.0, w = 272.0, h = 36.0 }
+use "./palette_layout.ludo"
 
 -- ludo's interpreter is slow at this maths, so the greys are kept until the colours are others. At
 -- first all are black, whose grey is black too.
 pub type Greyscale = struct
   is_on:   bool = false
-  colours: [palette.MOST_SLOTS]u32 = { [_] = 0 } -- that the slots had last
+  colours: [palette.MOST_SLOTS]u32 = { [_] = 0 } -- that the palette slots had last
   greys:   [palette.MOST_SLOTS]u32 = { [_] = 0 } -- of these
 end
 
@@ -23,7 +22,8 @@ fn grey_of(colour: u32) -> u32
 end
 
 pub fn hear(open: !editors.Editors, w: controls.Window)
-  turn(open!.greyscale) if not palette_editor.is_empty(open.palette) and controls.is_clicked(w, BUTTON)
+  return if palette_editor.is_empty(open.palette)
+  turn(open!.greyscale) if controls.is_clicked(w, palette_layout.GREYSCALE)
 end
 
 -- L alone.
@@ -48,5 +48,5 @@ pub fn follow(open: !editors.Editors)
 end
 
 pub fn draw(g: Greyscale, w: controls.Window, screen: !Target)
-  controls.draw_button(screen!, w, BUTTON, "Greyscale (L)", { is_on = g.is_on })
+  controls.draw_button(screen!, w, palette_layout.GREYSCALE, "Greyscale (L)", { is_on = g.is_on })
 end

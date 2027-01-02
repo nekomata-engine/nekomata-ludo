@@ -1,5 +1,8 @@
 -- What the Palette tab has open: the folder's palette, whether it may be changed, and whether the
--- file has it. Here the folder is looked at and written to. Input and drawing are the tab's.
+-- file has it. Here the folder is looked at and written to.
+--
+-- The fields, the drags and the run that are under way are kept here too, as all of them end when the file
+-- is read anew. What they do with input, and how they look, is in the files of their own.
 --
 -- The file on the disk always wins: `look` takes what another program did to it, and nothing is
 -- written over that. But a file that cannot be read for a while is no other file: what was read stays.
@@ -13,7 +16,7 @@ use "./palette_document.ludo"
 use "./palette_file.ludo"
 use "./palette_run.ludo"
 
-pub const FILE: string = "palette.ludo"
+const FILE: string = "palette.ludo"
 const LIBRARY: string = "libs/nekomata/nekomata.ludo"
 
 -- What stands for a file's version where it has none. ludo gives neither.
@@ -29,16 +32,18 @@ end
 
 pub type PaletteEditor = struct
   state:       State = State.unread -- of the file, as it was when it could be read last
-  is_unreadable: bool = false -- since then: nothing can be changed until it can be read again
+  is_unreadable: bool = false -- since then, and nothing can be changed until it is again
   version:     u64 = NO_FILE -- of the file as it was last read or written
   document:    palette_document.Document = {} -- of a file that is read-only, what could be read
   why:         TextBuf[palette_file.LONGEST_REASON] = {} -- it is read-only
   offered:     u32 = 0 -- the number of the art's colours that the first palette was made of
   not_saved:   bool = false -- the last write failed, so the file has not what the document has
   has_library: bool = false -- the game has nekomata, which its palette's file needs
+
+  -- What is under way.
   hex:         text_field.TextField = {}
   name:        text_field.TextField = {}
-  is_dragging: bool = false -- the selected slot, by its swatch
+  is_dragging: bool = false -- the selected palette slot, by its swatch
   repeat:      keys.Repeat = {} -- of the keys that move it
   dials:       palette_dials.PaletteDials = {}
   run:         palette_run.Run = {}
@@ -48,13 +53,18 @@ pub fn is_empty(e: PaletteEditor) -> bool
   e.document.palette.count == 0
 end
 
+-- The folder is to be looked at now.
+pub fn is_unread(e: PaletteEditor) -> bool
+  e.state == State.unread
+end
+
 -- It is known that there is no file.
 pub fn is_missing(e: PaletteEditor) -> bool
   e.state == State.missing and not e.is_unreadable
 end
 
 -- There must be one.
-pub fn selected_slot(e: PaletteEditor) -> palette.Slot
+pub fn selected_slot(e: PaletteEditor) -> palette.PaletteSlot
   e.document.palette.slots[e.document.selected]
 end
 
@@ -91,9 +101,22 @@ pub fn look(e: !PaletteEditor, folder: $.storage.Folder, m: !message.Message)
   take(e!, version, bytes, m!)
 end
 
+pub fn is_full(e: PaletteEditor) -> bool
+  e.document.palette.count == palette.MOST_SLOTS
+end
+
+-- To be asked before one is added. Says why where the answer is no.
+pub fn may_add(e: PaletteEditor, m: !message.Message) -> bool
+  return false if not may_change(e, m!)
+  return true if not is_full(e)
+  room: ![message.LONGEST]u8 = { [_] = 0 }
+  message.say(m!, format(room!, "A palette has {} colours at most.", palette.MOST_SLOTS))
+  false
+end
+
 -- Each text field of the tab belongs here.
 pub fn has_open_field(e: PaletteEditor) -> bool
-  e.hex.is_open or e.name.is_open or e.dials.dials.field.is_open
+  e.hex.is_open or e.name.is_open or palette_dials.is_typing(e.dials)
 end
 
 -- Whether there is something that the file does not have. A drag is a change that the document has begun.
@@ -184,8 +207,8 @@ fn say_what_happened(version: u64, before: u64, is_dropping: bool, m: !message.M
 end
 
 -- Once in each frame, after all input. Writes the file when a change was finished since the last time,
--- an undone one too. A write that fails, or that cannot be as the file cannot be read, is not tried again by itself: the next change writes the
--- whole palette, and so this one with it.
+-- an undone one too. A write that fails is not tried again by itself: the next change writes the whole palette,
+-- and so this one with it. While the file cannot be read nothing is written either.
 pub fn save(e: !PaletteEditor, folder: $.storage.Folder, m: !message.Message)
   return if not e.document.is_unsaved
   look(e!, folder, m!)

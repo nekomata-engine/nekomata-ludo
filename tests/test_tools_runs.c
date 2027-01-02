@@ -157,9 +157,9 @@ static void check_a_held_key_is_one_change(void) {
         WAIT(1),
     };
     const char *const shows[] = {
-        in_frame(7, NUMBER("slot 2 of 10")),
-        in_frame(96, NUMBER("slot 10 of 10")),
-        in_frame(99, NUMBER("slot 1 of 10")),
+        in_frame(7, NUMBER("colour 2 of 10")),
+        in_frame(96, NUMBER("colour 10 of 10")),
+        in_frame(99, NUMBER("colour 1 of 10")),
         in_frame(99, filled(42, 136, 121, 150, 0x111111)),
         in_frame(101, filled(42, 136, 121, 150, 0x000000)),
     };
@@ -184,16 +184,16 @@ static void check_a_press_ends_a_held_keys_run(void) {
         WAIT(1),
         KEYS(undo),
     };
-    const char *const shows[] = {in_frame(31, NUMBER("slot 3 of 10")),
-                                 in_frame(33, NUMBER("slot 5 of 10")),
-                                 in_frame(83, NUMBER("slot 5 of 10"))};
+    const char *const shows[] = {in_frame(31, NUMBER("colour 3 of 10")),
+                                 in_frame(33, NUMBER("colour 5 of 10")),
+                                 in_frame(83, NUMBER("colour 5 of 10"))};
     LUDO_CHECK(tab_plays(script, COUNT(script), 83, folder, COUNT(folder), shows, COUNT(shows)));
     LUDO_CHECK(left_behind.writes == 1);
     LUDO_CHECK(tab_plays(script, COUNT(script), 85, folder, COUNT(folder), shows, COUNT(shows)));
     LUDO_CHECK(left_behind.writes == 2 && strcmp(left_behind.palette, rooftops()) == 0);
 }
 
-/* Ctrl+Z while it is held: the slot is back, and stays there though the key is held on. */
+/* Ctrl+Z while it is held: the palette slot is back, and stays there though the key is held on. */
 static void check_undo_ends_a_held_keys_run(void) {
     const file_change folder[] = {ROOFTOPS, THE_LIBRARY};
     static const ludo_key with_undo[] = {LUDO_KEY_LEFT_ALT, LUDO_KEY_RIGHT, LUDO_KEY_LEFT_CONTROL,
@@ -204,8 +204,8 @@ static void check_undo_ends_a_held_keys_run(void) {
         {.frames = 50, .keys = alt_right, .key_count = COUNT(alt_right)},
         WAIT(2),
     };
-    const char *const shows[] = {in_frame(51, NUMBER("slot 1 of 10")),
-                                 in_frame(103, NUMBER("slot 1 of 10"))};
+    const char *const shows[] = {in_frame(51, NUMBER("colour 1 of 10")),
+                                 in_frame(103, NUMBER("colour 1 of 10"))};
     LUDO_CHECK(tab_plays(script, COUNT(script), 103, folder, COUNT(folder), shows, COUNT(shows)));
     LUDO_CHECK(left_behind.writes == 0);
 }

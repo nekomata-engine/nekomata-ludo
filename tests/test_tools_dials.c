@@ -237,7 +237,7 @@ enum { RED_DIAL = 0xe84848, HUE_DIAL = 0xb870e8 };
 
 /* Where the dials are. */
 enum { FIRST = 934, SECOND = 1024, THIRD = 1114, LIGHT = 1204, DOWN = 402 };
-/* Two frames, and Rooftops' slots. */
+/* Two frames, and Rooftops' palette slots. */
 #define SELECT_RED CLICK(60, 400)
 #define SELECT_ORANGE CLICK(200, 400)
 #define TO_RGB CLICK(1130, 310)
@@ -496,6 +496,9 @@ static void check_a_read_only_palette_turns_no_dial(void) {
         in_frame(1, written("palette.ludo is read-only. Nothing can be", 850, 654, 8, TEXT)),
         in_frame(13, colour_is(0x8090a0))};
     const play how = tab_play(script, COUNT(script), 13, folder, 2, shows, COUNT(shows));
+    static const held reset[] = {RESET};
+    const char *const why[] = {in_frame(2, SAID("palette.ludo is read-only. Nothing can be"))};
+    LUDO_CHECK(tab_plays(reset, COUNT(reset), 2, folder, 2, why, 1));
     LUDO_CHECK(never_does("tools.ludo", how, outlined(1160, 465, 88, 30, 1, ACCENT)));
     LUDO_CHECK(never_does("tools.ludo", how, "request_pointer_lock"));
     LUDO_CHECK(left_behind.writes == 0);

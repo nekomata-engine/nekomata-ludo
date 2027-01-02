@@ -1,11 +1,13 @@
--- A palette as the tools have it in hand: its slots, and which names they may have. It knows
+-- A palette as the tools have it in hand: its palette slots, and which names they may have. It knows
 -- nothing of files, of input or of drawing.
+
+use "../letters.ludo"
 
 pub const MOST_SLOTS: usize = 256
 pub const LONGEST_NAME: usize = 40 -- in letters; the column beside the swatches has room for no more
 
--- The library has a type for one too, but its name can only be written in a program's source.
-pub type Slot = struct
+-- The library has a type with this name too, but its `name` can only be written in a program's source.
+pub type PaletteSlot = struct
   name:    TextBuf[LONGEST_NAME] = {}
   painted: ?u32 = none -- 0xrrggbb, as the PNGs have it
   colour:  u32 = 0
@@ -13,16 +15,8 @@ pub type Slot = struct
 end
 
 pub type Palette = struct
-  slots: [MOST_SLOTS]Slot = { [_] = {} }
+  slots: [MOST_SLOTS]PaletteSlot = { [_] = {} }
   count: usize = 0
-end
-
-pub fn is_same(a: []u8, b: []u8) -> bool
-  return false if a.len != b.len
-  for i in 0..<a.len do
-    return false if a[i] != b[i]
-  end
-  true
 end
 
 pub fn is_same_palette(a: Palette, b: Palette) -> bool
@@ -30,20 +24,20 @@ pub fn is_same_palette(a: Palette, b: Palette) -> bool
   for i in 0..<a.count do
     return false if a.slots[i].colour != b.slots[i].colour
     return false if painted_or_none(a.slots[i]) != painted_or_none(b.slots[i])
-    return false if not is_same(a.slots[i].name.view(), b.slots[i].name.view())
+    return false if not letters.is_same(a.slots[i].name.view(), b.slots[i].name.view())
   end
   true
 end
 
 -- Or 0xffffffff, which no colour is.
-pub fn painted_or_none(slot: Slot) -> u32
+pub fn painted_or_none(slot: PaletteSlot) -> u32
   slot.painted or 0xffffffff
 end
 
 -- The slot of this name.
 pub fn find(p: Palette, name: []u8) -> ?usize
   for i in 0..<p.count do
-    return i if is_same(p.slots[i].name.view(), name)
+    return i if letters.is_same(p.slots[i].name.view(), name)
   end
   return none
 end
@@ -94,11 +88,11 @@ pub fn why_no_name(name: []u8) -> ?string
   if reason := why_no_beginning(name) then
     return reason
   end
-  return "_ alone is no name" if is_same(name, "_")
+  return "_ alone is no name" if letters.is_same(name, "_")
   for word in KEYWORDS do
-    return "this name is a word of ludo's own" if is_same(name, word)
+    return "this name is a word of ludo's own" if letters.is_same(name, word)
   end
-  if is_same(name, "SLOTS") or is_same(name, "nekomata") then
+  if letters.is_same(name, "SLOTS") or letters.is_same(name, "nekomata") then
     return "palette.ludo itself uses this name"
   end
   return none
@@ -107,7 +101,7 @@ end
 -- The same for the slot at `slot`, which can keep the name that it has.
 pub fn why_no_new_name(p: Palette, slot: usize, name: []u8) -> ?string
   if taken := find(p, name) then
-    return "another slot has this name" if taken != slot
+    return "another colour has this name" if taken != slot
   end
   why_no_name(name)
 end

@@ -31,7 +31,7 @@ fn expect_refused(bytes: []u8, want: []u8)
   $.assert(same(why.view(), want), format(room!, "the reason is \"{}\" and not \"{}\"", why.view(), want))
 end
 
--- With a list of one slot, after `HEAD`.
+-- With a list of one palette slot, after `HEAD`.
 fn expect_list_refused(rest: []u8, want: []u8)
   file: !TextBuf[1000] = {}
   file!.append(HEAD)
@@ -68,7 +68,7 @@ fn a_palette_is_full()
   file!.clear()
   file!.append("use \"nekomata\"\npub const SLOTS: [257]nekomata.PaletteSlot = {")
   add_slots(file!, 257)
-  expect_refused(file.view(), "line 2: a palette has 256 slots at most")
+  expect_refused(file.view(), "line 2: a palette has 256 colours at most")
 end
 
 fn add_slots(file: !TextBuf[20000], count: u32)
@@ -84,23 +84,23 @@ fn another_file_is_refused()
   expect_refused("", "line 1: `use` was expected")
   expect_refused("-- a\n\nuse \"precise\"", "line 3: `\"nekomata\"` was expected")
   expect_refused("use \"nekomata\"\nconst W: f32 = 1.0", "line 2: `pub` was expected")
-  expect_refused("use \"nekomata\" pub const SLOTS: [n]", "line 1: the number of slots was expected")
-  expect_refused("use \"nekomata\" pub const SLOTS: [0]nekomata.PaletteSlot = {}", "line 1: a palette has a slot at least")
-  expect_list_refused("}", "line 3: a palette has a slot at least")
+  expect_refused("use \"nekomata\" pub const SLOTS: [n]", "line 1: the number of palette slots was expected")
+  expect_refused("use \"nekomata\" pub const SLOTS: [0]nekomata.PaletteSlot = {}", "line 1: a palette has a colour at least")
+  expect_list_refused("}", "line 3: a palette has a colour at least")
   expect_list_refused("{ name = \"a\", colour = 1 } { name", "line 3: `}` was expected")
-  expect_list_refused("{ name = \"a\", colour = 1 },\n{ name = \"b\", colour = 1 } }", "line 2: `[2]` was expected, as the list has so many slots")
+  expect_list_refused("{ name = \"a\", colour = 1 },\n{ name = \"b\", colour = 1 } }", "line 2: `[2]` was expected, as the list has so many palette slots")
   expect_list_refused("{ name = \"a\", colour = 1 }", "line 3: `}` was expected")
   expect_list_refused("[_] = { name = \"a\", colour = 1 } }", "line 3: `{` was expected")
 end
 another_file_is_refused()
 
 fn another_slot_is_refused()
-  expect_list_refused("{ colour = 1 } }", "line 3: a slot has no name")
-  expect_list_refused("{ name = \"a\" } }", "line 3: a slot has no colour")
+  expect_list_refused("{ colour = 1 } }", "line 3: a palette slot has no name")
+  expect_list_refused("{ name = \"a\" } }", "line 3: a palette slot has no colour")
   expect_list_refused("{ name = \"a\", name = \"b\", colour = 1 } }", "line 3: `name` is there twice")
   expect_list_refused("{ name = \"a\",\ncolour = 1, colour = 2 } }", "line 4: `colour` is there twice")
   expect_list_refused("{ name = \"a\", painted = 1, painted = 2 } }", "line 3: `painted` is there twice")
-  expect_list_refused("{ name = \"a\", alpha = 1 } }", "line 3: a slot has only `name`, `painted` and `colour`")
+  expect_list_refused("{ name = \"a\", alpha = 1 } }", "line 3: a palette slot has only `name`, `painted` and `colour`")
   expect_list_refused("{ name = a, colour = 1 } }", "line 3: a name in quotes was expected")
   expect_list_refused("{ name = \"a, colour = 1 } }", "line 3: a name in quotes was expected")
   expect_list_refused("{ name = \"a\", colour = 0x1000000 } }", "line 3: a colour was expected, such as 0x1d2b53")
@@ -122,20 +122,20 @@ fn a_name_is_refused()
   expect_list_refused("{ name = \"SLOTS\", colour = 1 } }", "line 3: palette.ludo itself uses this name")
   expect_list_refused("{ name = \"nekomata\", colour = 1 } }", "line 3: palette.ludo itself uses this name")
   expect_list_refused("{ name = \"a2345678901234567890123456789012345678901\", colour = 1 } }", "line 3: a name has 40 letters at most")
-  expect_refused("use \"nekomata\" pub const SLOTS: [2]nekomata.PaletteSlot = {\n{ name = \"a\", colour = 1 },\n{ name = \"a\", colour = 1 } }", "line 3: another slot has this name")
+  expect_refused("use \"nekomata\" pub const SLOTS: [2]nekomata.PaletteSlot = {\n{ name = \"a\", colour = 1 },\n{ name = \"a\", colour = 1 } }", "line 3: another colour has this name")
 end
 a_name_is_refused()
 
 -- What an author added would be lost when the tools write the file.
 fn what_is_more_than_a_palette_is_refused()
   one := "{ name = \"a\", colour = 1 } }\n"
-  expect_after(one, "const W: f32 = 1.0", "line 4: only the slots' functions can follow the list")
-  expect_after(one, "pub const W: f32 = 1.0", "line 4: only the slots' functions can follow the list")
-  expect_after(one, "}", "line 4: only the slots' functions can follow the list")
-  expect_after(one, "pub fn sky() -> $.Color nekomata.colour(SLOTS[0]) end", "line 4: no slot has the name of this function")
+  expect_after(one, "const W: f32 = 1.0", "line 4: only the colours' functions can follow the list")
+  expect_after(one, "pub const W: f32 = 1.0", "line 4: only the colours' functions can follow the list")
+  expect_after(one, "}", "line 4: only the colours' functions can follow the list")
+  expect_after(one, "pub fn sky() -> $.Color nekomata.colour(SLOTS[0]) end", "line 4: no colour has the name of this function")
   expect_after(one, "pub fn a(x: u32) -> $.Color nekomata.colour(SLOTS[0]) end", "line 4: `)` was expected")
   expect_after(one, "pub fn a() -> $.Color $.rgb8(1, 2, 3) end", "line 4: `nekomata` was expected")
-  expect_after(one, "pub fn a() -> $.Color nekomata.colour(SLOTS[1]) end", "line 4: this function gives the colour of another slot")
+  expect_after(one, "pub fn a() -> $.Color nekomata.colour(SLOTS[1]) end", "line 4: this function gives the colour of another palette slot")
   expect_after(one, "pub fn a() -> $.Color nekomata.colour(SLOTS[0]) end\npub fn a() -> $.Color nekomata.colour(SLOTS[0]) end", "line 5: this function is there twice")
 end
 

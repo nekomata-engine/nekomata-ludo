@@ -1,0 +1,39 @@
+-- What the Palette tab does in each frame beside its input and its drawing. tools.ludo makes these calls, in this
+-- order: `take_art`, `end_run` where a run is over, the tab's input, `keep_history` where there is something to
+-- keep, and `finish`.
+
+use "../art_colours.ludo"
+use "../editors.ludo"
+use "./first_palette.ludo"
+use "./off_palette.ludo"
+use "./palette_document.ludo"
+use "./palette_editor.ludo"
+use "./palette_greyscale.ludo"
+use "./palette_name.ludo"
+
+-- The colours that were found in the PNGs. While these are gone through again, they are the ones of before.
+pub fn take_art(open: !editors.Editors, found: art_colours.Found, is_looking: bool)
+  open!.off_palette.is_looking = is_looking
+  first_palette.follow(open!, found)
+end
+
+-- The history is a value of its own, and large. So these two are only called when it is to change.
+
+-- To be called when `palette_run.hear` has finished one, so that the input of this frame can begin another change.
+pub fn end_run(open: !editors.Editors, history: !palette_document.History)
+  palette_document.keep(open!.palette.document, history!)
+  open!.off_palette.is_stale = true
+end
+
+pub fn keep_history(open: !editors.Editors, history: !palette_document.History)
+  palette_document.keep(open!.palette.document, history!)
+  palette_name.say_what_undo_took(open!)
+  open!.off_palette.is_stale = true
+end
+
+-- After everything that can change the palette.
+pub fn finish(open: !editors.Editors, found: art_colours.Found, folder: $.storage.Folder)
+  palette_editor.save(open!.palette, folder, open!.message)
+  off_palette.follow(open!, found)
+  palette_greyscale.follow(open!)
+end

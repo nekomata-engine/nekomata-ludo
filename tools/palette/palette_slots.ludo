@@ -1,4 +1,4 @@
--- The list of slots: the buttons that add, insert and delete one, and moving one by dragging its
+-- The list of palette slots: the buttons that add, insert and delete one, and moving one by dragging its
 -- swatch or with Alt and the arrow keys.
 
 use "../editors.ludo"
@@ -6,50 +6,39 @@ use "../window/controls.ludo"
 use "../window/keys.ludo"
 use "../window/message.ludo"
 use "../window/theme.ludo"
-use "./palette.ludo"
 use "./palette_document.ludo"
 use "./palette_editor.ludo"
 use "./palette_layout.ludo"
 use "./palette_name.ludo"
 use "./palette_run.ludo"
 
-const ADD:    controls.Box = { x = 890.0, y = 560.0, w = 113.0, h = 36.0 }
-const INSERT: controls.Box = { x = 1013.0, y = 560.0, w = 113.0, h = 36.0 }
-const DELETE: controls.Box = { x = 1136.0, y = 560.0, w = 113.0, h = 36.0 }
-const HINT:   controls.Box = { x = 30.0, y = 676.0, w = 800.0, h = 8.0 }
-
 -- ---------------------------------------------------------------------------
 -- The buttons
 -- ---------------------------------------------------------------------------
-
-fn is_full(e: palette_editor.PaletteEditor) -> bool
-  e.document.palette.count == palette.MOST_SLOTS
-end
 
 fn has_one(e: palette_editor.PaletteEditor) -> bool
   e.document.palette.count == 1
 end
 
 fn hear_buttons(open: !editors.Editors, w: controls.Window)
-  adds    := controls.is_clicked(w, ADD)
-  inserts := controls.is_clicked(w, INSERT)
-  deletes := controls.is_clicked(w, DELETE)
+  adds    := controls.is_clicked(w, palette_layout.ADD)
+  inserts := controls.is_clicked(w, palette_layout.INSERT)
+  deletes := controls.is_clicked(w, palette_layout.DELETE)
   return if not adds and not inserts and not deletes
-  return if not palette_editor.may_change(open.palette, open!.message)
   if deletes then
     delete(open!)
-  elseif is_full(open.palette) then
-    message.say(open!.message, "A palette has 256 slots at most.")
-  elseif adds then
-    palette_document.add_slot_after(open!.palette.document, open.palette.document.palette.count - 1)
-  else
-    palette_document.add_slot_after(open!.palette.document, open.palette.document.selected)
+    return
   end
+  return if not palette_editor.may_add(open.palette, open!.message)
+  before := open.palette.document.selected
+  before = open.palette.document.palette.count - 1 if adds
+  palette_document.add_slot_after(open!.palette.document, before)
 end
 
 fn delete(open: !editors.Editors)
+  return if not palette_editor.may_change(open.palette, open!.message)
   if has_one(open.palette) then
-    message.say(open!.message, "A palette has one slot at least.")
+    message.say(open!.message, "A palette has one colour at least.")
     return
   end
   name := palette_editor.selected_slot(open.palette).name
@@ -126,9 +115,9 @@ end
 
 pub fn draw(e: palette_editor.PaletteEditor, w: controls.Window, screen: !Target)
   is_fixed := not e.document.can_change
-  controls.draw_button(screen!, w, ADD, "Add", { is_off = is_fixed or is_full(e) })
-  controls.draw_button(screen!, w, INSERT, "Insert", { is_off = is_fixed or is_full(e) })
-  controls.draw_button(screen!, w, DELETE, "Delete", { is_off = is_fixed or has_one(e) })
-  controls.write(screen!, "drag or Alt+arrows: move    Shift+click: colour ramp to there    Ctrl+Z: undo", HINT.x, HINT.y,
-                 controls.SMALL, theme.text_dim())
+  controls.draw_button(screen!, w, palette_layout.ADD, "Add", { is_off = is_fixed or palette_editor.is_full(e) })
+  controls.draw_button(screen!, w, palette_layout.INSERT, "Insert", { is_off = is_fixed or palette_editor.is_full(e) })
+  controls.draw_button(screen!, w, palette_layout.DELETE, "Delete", { is_off = is_fixed or has_one(e) })
+  controls.write_in(screen!, "drag or Alt+arrows: move    Shift+click: colour ramp to there    Ctrl+Z: undo",
+                    palette_layout.HINT, controls.SMALL, theme.text_dim())
 end

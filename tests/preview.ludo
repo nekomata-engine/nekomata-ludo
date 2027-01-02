@@ -6,6 +6,7 @@ use "nekomata"
 use "./tools/art.ludo"
 use "./tools/editors.ludo"
 use "./tools/palette/preview.ludo"
+use "./tools/palette/preview_colours.ludo"
 
 extern folder project
 
@@ -66,7 +67,7 @@ for _png in 0..<pngs.count do
       open!.palette.document.palette.slots[i].colour = slots[i].colour
     end
     for _cell in 0 as u32..<2 do
-      preview.recolour(open!)
+      preview_colours.recolour(open!)
       $.assert(is_as_in_the_game(open!, in_game), "the preview has the game's pixels")
       compared! += 1
       preview.go(open!.preview, preview.Step.next)

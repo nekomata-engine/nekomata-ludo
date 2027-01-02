@@ -1,4 +1,4 @@
--- A colour ramp between the selected slot and another, which Shift and a press on its swatch makes.
+-- A colour ramp between the selected palette slot and another, which Shift and a press on its swatch makes.
 
 use "../editors.ludo"
 use "../window/message.ludo"
@@ -10,7 +10,7 @@ pub fn make(open: !editors.Editors, to: usize)
   from := open.palette.document.selected
   return if to == from or not palette_editor.may_change(open.palette, open!.message)
   if to + 1 == from or from + 1 == to then
-    message.say(open!.message, "There is no slot between the two for a ramp. Insert one there first.")
+    message.say(open!.message, "There is no colour between the two for a ramp. Insert one there first.")
     return
   end
   palette_document.make_ramp(open!.palette.document, to)

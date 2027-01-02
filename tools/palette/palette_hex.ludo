@@ -1,4 +1,4 @@
--- The selected slot's colour as six digits, which can be typed.
+-- The selected palette slot's colour as six digits, which can be typed.
 
 use "../editors.ludo"
 use "../window/controls.ludo"
@@ -7,10 +7,7 @@ use "../window/theme.ludo"
 use "./palette.ludo"
 use "./palette_document.ludo"
 use "./palette_editor.ludo"
-
-const LABEL: controls.Box = { x = 890.0, y = 305.0, w = 50.0, h = 16.0 }
-const FIELD: controls.Box = { x = 950.0, y = 298.0, w = 120.0, h = 30.0 }
-const WHY:   controls.Box = { x = 890.0, y = 334.0, w = 360.0, h = 8.0 }
+use "./palette_layout.ludo"
 
 -- Why a colour cannot begin with this, or nothing. Other programs write a # before one.
 fn why_no_hex(text: []u8) -> ?string
@@ -39,14 +36,14 @@ end
 pub fn hear(open: !editors.Editors, w: !controls.Window)
   return if palette_editor.is_empty(open.palette)
   if not open.palette.hex.is_open then
-    if controls.is_pressed(w, FIELD) and palette_editor.may_change(open.palette, open!.message) then
+    if controls.is_pressed(w, palette_layout.HEX) and palette_editor.may_change(open.palette, open!.message) then
       digits: ![6]u8 = { [_] = 0 }
       palette.put_hex(digits!, palette_editor.selected_slot(open.palette).colour)
       text_field.open(open!.palette.hex, digits, controls.LARGE)
     end
     return
   end
-  text_field.hear(open!.palette.hex, w!, FIELD)
+  text_field.hear(open!.palette.hex, w!, palette_layout.HEX)
   while text_field.take_letter(open!.palette.hex) do
     if reason := why_no_hex(open.palette.hex.text.view()) then
       text_field.refuse(open!.palette.hex, reason)
@@ -67,15 +64,15 @@ fn enter(e: !palette_editor.PaletteEditor)
 end
 
 pub fn draw(e: palette_editor.PaletteEditor, w: controls.Window, screen: !Target)
-  controls.write(screen!, "hex", LABEL.x, LABEL.y, controls.LARGE, theme.text())
+  controls.write_in(screen!, "hex", palette_layout.HEX_LABEL, controls.LARGE, theme.text())
   if e.hex.is_open then
-    text_field.draw(e.hex, screen!, FIELD)
-    controls.write(screen!, controls.fitting(e.hex.why.view(), WHY.w, controls.SMALL), WHY.x, WHY.y,
-                   controls.SMALL, theme.danger())
+    text_field.draw(e.hex, screen!, palette_layout.HEX)
+    text_field.draw_why(e.hex, screen!, palette_layout.WHY_VALUE)
     return
   end
-  text_field.draw_closed(screen!, w, FIELD)
+  text_field.draw_closed(screen!, w, palette_layout.HEX)
   digits: ![6]u8 = { [_] = 0 }
   palette.put_hex(digits!, palette_editor.selected_slot(e).colour)
-  controls.write(screen!, digits, FIELD.x + text_field.inset(controls.LARGE), LABEL.y, controls.LARGE, theme.text())
+  controls.write(screen!, digits, palette_layout.HEX.x + text_field.inset(controls.LARGE), palette_layout.HEX_LABEL.y,
+                 controls.LARGE, theme.text())
 end

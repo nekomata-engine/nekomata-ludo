@@ -1,9 +1,10 @@
 -- A palette's commands and its history. test_tools_change.c plays this beside a copy of the tools.
 
+use "./tools/letters.ludo"
 use "./tools/palette/palette.ludo"
 use "./tools/palette/palette_document.ludo"
 
--- Three slots, with the colours 1, 2 and 3.
+-- Three palette slots, with the colours 1, 2 and 3.
 fn make(d: !palette_document.Document, can_change: bool)
   p: !palette.Palette = {}
   p!.count = 3
@@ -138,7 +139,7 @@ fn another_palette_has_no_history(d: !palette_document.Document, h: !palette_doc
 end
 
 fn is_named(d: palette_document.Document, slot: usize, name: []u8) -> bool
-  palette.is_same(d.palette.slots[slot].name.view(), name)
+  letters.is_same(d.palette.slots[slot].name.view(), name)
 end
 
 -- a, b and c, with the colours 1, 2 and 3. Each has been painted.

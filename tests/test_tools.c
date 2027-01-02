@@ -14,12 +14,12 @@ static void check_the_palettes_file_is_read_and_written(void) {
 
 /* ---- The Palette tab ------------------------------------------------------------------ */
 
-/* Rooftops' ten slots are four to a row. Each has its colour, its name below, and at its right the
-   painted colour, or a stroke where there is none. */
+/* Rooftops' ten palette slots are four to a row. Each has its colour, its name below, and at its
+   right the painted colour, or a stroke where there is none. */
 static void check_every_slot_has_a_swatch(void) {
     const file_change folder[] = {ROOFTOPS, THE_LIBRARY};
     const char *const shows[] = {
-        written("10 slots in palette.ludo", 30, 99, 16, DIM),
+        written("10 colours in palette.ludo", 30, 99, 16, DIM),
         filled(42, 136, 121, 150, 0x000000),
         written("black", 42, 290, 8, DIM),
         filled(133, 136, 30, 150, SURFACE),
@@ -64,22 +64,22 @@ static void check_a_click_selects(void) {
                                   POINT(60, 200)};
     const char *const shows[] = {
         in_frame(1, outlined(42, 136, 121, 150, 3, SELECTION)),
-        in_frame(1, written("slot 1 of 10", 890, 126, 16, TEXT)),
+        in_frame(1, written("colour 1 of 10", 890, 126, 16, TEXT)),
         in_frame(1, written("000000", 958, 305, 16, TEXT)),
         in_frame(1, written("not painted", 1080, 258, 8, DIM)),
         in_frame(1, line_drawn(1080, 254, 1250, 164, 1, MUTED)),
         in_frame(2, outlined(175, 312, 122, 151, 3, SELECTION)),
         in_frame(2, outlined(42, 136, 121, 150, 1, BORDER)),
-        in_frame(2, written("slot 6 of 10", 890, 126, 16, TEXT)),
+        in_frame(2, written("colour 6 of 10", 890, 126, 16, TEXT)),
         in_frame(2, written("orange", 890, 150, 8, TEXT)),
         in_frame(2, filled(890, 164, 170, 90, 0xffa300)),
         in_frame(2, written("ffa300", 958, 305, 16, TEXT)),
-        in_frame(4, written("slot 2 of 10", 890, 126, 16, TEXT)),
+        in_frame(4, written("colour 2 of 10", 890, 126, 16, TEXT)),
         in_frame(4, filled(1080, 164, 170, 90, 0x1d2b53)),
         in_frame(4, written("painted", 1080, 258, 8, DIM)),
-        in_frame(7, written("slot 2 of 10", 890, 126, 16, TEXT)),
+        in_frame(7, written("colour 2 of 10", 890, 126, 16, TEXT)),
         in_frame(8, outlined(42, 136, 121, 150, 3, ACCENT)),
-        in_frame(8, written("slot 2 of 10", 890, 126, 16, TEXT)),
+        in_frame(8, written("colour 2 of 10", 890, 126, 16, TEXT)),
     };
     const play how = {.frames = 8,
                       .script = script,
@@ -111,7 +111,7 @@ static void check_what_is_not_understood_is_read_only(void) {
                                   CLICK(960, 530), KEYS(undo),      WAIT(70)};
     const char *const shows[] = {
         written("palette.ludo is read-only", 30, 99, 16, DANGER),
-        written("line 5: only the slots' functions can follow the list", 30, 119, 8, DANGER),
+        written("line 5: only the colours' functions can follow the list", 30, 119, 8, DANGER),
         written("sky", 42, 644, 8, DIM),
     };
     const play how = {.frames = 80,
@@ -161,7 +161,7 @@ static void check_a_game_without_the_library_is_told(void) {
     const char *const shows[] = {
         written("palette.ludo will not compile:", 890, 614, 8, DANGER),
         written("this game has no libs/nekomata.", 890, 628, 8, DANGER),
-        written("10 slots in palette.ludo", 30, 99, 16, DIM),
+        written("10 colours in palette.ludo", 30, 99, 16, DIM),
     };
     const play how = {.frames = 1,
                       .changes = folder,
@@ -196,7 +196,7 @@ static void check_256_slots_fit(void) {
         filled(42, 136, 21, 21, 0),
         filled(542, 632, 22, 22, 255),
         outlined(542, 632, 22, 22, 3, SELECTION),
-        written("slot 256 of 256", 890, 126, 16, TEXT),
+        written("colour 256 of 256", 890, 126, 16, TEXT),
         written("c255", 890, 150, 8, TEXT),
     };
     const play how = {.frames = 2,

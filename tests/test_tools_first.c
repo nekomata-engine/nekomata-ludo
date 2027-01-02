@@ -13,7 +13,7 @@ enum { GREEN = 0x00aa33 };
 #define MAKE CLICK(700, 114)
 #define ADD_FIRST CLICK(640, 534)
 #define ADD_SECOND CLICK(780, 534)
-/* The hex value of the first slot, which is selected. */
+/* The hex value of the first palette slot, which is selected. */
 #define SET_FIRST(words) CLICK(960, 310), TYPE(words), KEYS(enter), WAIT(1)
 
 #define NO_FILE written("This folder has no palette.ludo", 30, 99, 16, DIM)
@@ -73,7 +73,8 @@ static void check_rooftops_gets_its_colours_by_name(void) {
 static void check_the_button_makes_the_file(void) {
     static const file_change folder[] = {THE_LIBRARY, THE_CAT};
     static const held script[] = {WAIT(1), MAKE, KEYS(undo), MAKE};
-    const char *const shows[] = {in_frame(3, written("4 slots in palette.ludo", 30, 99, 16, DIM))};
+    const char *const shows[] = {
+        in_frame(3, written("4 colours in palette.ludo", 30, 99, 16, DIM))};
     const play how = tab_play(script, COUNT(script), 70, folder, COUNT(folder), shows, 1);
     LUDO_CHECK(never_does("tools.ludo", how, "by another program"));
     LUDO_CHECK(left_behind.writes == 1 && strcmp(left_behind.palette, CATS_FILE) == 0);
@@ -84,8 +85,8 @@ static void check_the_button_makes_the_file(void) {
 static void check_the_first_change_makes_the_file(void) {
     static const file_change folder[] = {THE_LIBRARY, THE_CAT};
     static const held script[] = {WAIT(1), SET_FIRST("f0a050"), KEYS(undo)};
-    const char *const shows[] = {in_frame(4, NO_FILE),
-                                 in_frame(5, written("4 slots in palette.ludo", 30, 99, 16, DIM))};
+    const char *const shows[] = {
+        in_frame(4, NO_FILE), in_frame(5, written("4 colours in palette.ludo", 30, 99, 16, DIM))};
     play how = tab_play(script, COUNT(script), 6, folder, COUNT(folder), shows, COUNT(shows));
     LUDO_CHECK(plays(&how));
     LUDO_CHECK(left_behind.writes == 1 && has("painted = 0x1d2b53, colour = 0xf0a050"));
@@ -189,7 +190,7 @@ static void check_a_file_that_appears_wins(void) {
     const file_change folder[] = {THE_LIBRARY, THE_CAT, {30, "palette.ludo", rooftops(), 0, 0}};
     static const held typing[] = {WAIT(1), CLICK(960, 310), TYPE("f0a")};
     static const held making[] = {WAIT(30), MAKE};
-    const char *const ten = written("10 slots in palette.ludo", 30, 99, 16, DIM);
+    const char *const ten = written("10 colours in palette.ludo", 30, 99, 16, DIM);
     const char *const made = SAID("palette.ludo was made by another program and was");
     const char *const after_typing[] = {
         in_frame(60, NO_FILE), in_frame(61, ten), in_frame(61, made),
@@ -279,9 +280,9 @@ static void check_a_painted_colour_joins_in(void) {
         in_frame(61, written("1 colour off the palette", 594, 504, 8, DIM)),
         in_frame(61, OFFERS_TO_ADD(GREEN)),
         in_frame(61, written("add 00aa33", 642, 531, 8, TEXT)),
-        in_frame(63, written("slot 11 of 11", 890, 126, 16, TEXT)),
+        in_frame(63, written("colour 11 of 11", 890, 126, 16, TEXT)),
         in_frame(63, written("colour_11", 890, 150, 8, TEXT)),
-        in_frame(65, written("slot 1 of 10", 890, 126, 16, TEXT)),
+        in_frame(65, written("colour 1 of 10", 890, 126, 16, TEXT)),
         in_frame(65, OFFERS_TO_ADD(GREEN)),
     };
     play how = tab_play(script, COUNT(script), 63, folder, COUNT(folder), shows, 5);
@@ -340,7 +341,7 @@ static void check_more_than_ten_have_pages(void) {
         in_frame(3, OFFERS_TO_ADD(0x400001)),
         in_frame(7, written("11 colours off the palette", 594, 504, 8, DIM)),
     };
-    const char *const refused[] = {in_frame(22, SAID("A palette has 256 slots at most."))};
+    const char *const refused[] = {in_frame(22, SAID("A palette has 256 colours at most."))};
     play how = tab_play(script, COUNT(script), 7, folder, COUNT(folder), shows, COUNT(shows));
     LUDO_CHECK(plays(&how));
     LUDO_CHECK(has("painted = 0x400000") && has("SLOTS: [11]"));

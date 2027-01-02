@@ -6,7 +6,7 @@
 
 enum { GREEN = 0x00aa55 };
 
-/* Rooftops' second slot, and where the hex value of the selected one is. */
+/* Rooftops' second palette slot, and where the hex value of the selected one is. */
 
 #define READ_AGAIN SAID("palette.ludo was changed by another program and")
 
@@ -18,7 +18,7 @@ static void check_an_edit_shows_within_a_second(void) {
     const char *const shows[] = {
         in_frame(61, DARK_BLUE_IS(ORANGE)),
         in_frame(121, DARK_BLUE_IS(GREEN)),
-        in_frame(121, written("slot 2 of 10", 890, 126, 16, TEXT)),
+        in_frame(121, written("colour 2 of 10", 890, 126, 16, TEXT)),
         in_frame(121, READ_AGAIN),
         in_frame(121, SAID_BELOW("was read again.")),
         in_frame(132, DARK_BLUE_IS(GREEN)), /* there is nothing to undo */
@@ -116,7 +116,7 @@ static void check_an_edit_in_the_middle_of_a_dials_drag(void) {
         in_frame(61, DARK_BLUE_IS(GREEN)),
         in_frame(61, DROPPED_BELOW),
         in_frame(61, "release_pointer_lock"),
-        in_frame(61, written("slot 2 of 10", 890, 126, 16, TEXT)),
+        in_frame(61, written("colour 2 of 10", 890, 126, 16, TEXT)),
         in_frame(61, written("R", 926, 446, 16, 0xe84848)),
         in_frame(63, DARK_BLUE_IS(GREEN)),
         in_frame(66, DARK_BLUE_IS(0x33aa55)),
@@ -144,7 +144,7 @@ static void check_an_edit_in_the_middle_of_a_slots_drag(void) {
         in_frame(61, DARK_BLUE_IS(GREEN)),
         in_frame(61, DROPPED_BELOW),
         in_frame(64, DARK_BLUE_IS(GREEN)),
-        in_frame(64, written("slot 2 of 10", 890, 126, 16, TEXT)),
+        in_frame(64, written("colour 2 of 10", 890, 126, 16, TEXT)),
     };
     const play how = {.frames = 64,
                       .script = script,
@@ -213,7 +213,7 @@ static void check_an_edit_drops_what_was_not_saved(void) {
 /* A click on a pixel goes by the palette that the file has now: the slot of its colour, or none. */
 static void check_a_pixel_is_picked_as_an_edit_comes(void) {
     static const char *const painted[] = {TWO_SLOTS("ff004d"), TWO_SLOTS("00aa33")};
-    static const char *const selected[] = {"slot 2 of 2", "slot 1 of 2"};
+    static const char *const selected[] = {"colour 2 of 2", "colour 1 of 2"};
     static const held script[] = {WAIT(60), CLICK(606, 180), WAIT(1)};
     for (size_t i = 0; i < COUNT(painted); i++) {
         const file_change folder[] = {ROOFTOPS,
@@ -234,7 +234,7 @@ static void check_a_colour_is_added_as_an_edit_brings_it(void) {
                                   PNG("a.png", PICTURE "x\n"),
                                   {58, "palette.ludo", TWO_SLOTS("00aa33"), 0, 0}};
     static const held script[] = {WAIT(59), CLICK(640, 534), WAIT(1)};
-    const char *const shows[] = {in_frame(62, written("slot 2 of 2", 890, 126, 16, TEXT))};
+    const char *const shows[] = {in_frame(62, written("colour 2 of 2", 890, 126, 16, TEXT))};
     LUDO_CHECK(tab_plays(script, COUNT(script), 62, folder, COUNT(folder), shows, COUNT(shows)));
     LUDO_CHECK(left_behind.writes == 0);
 }
@@ -242,7 +242,7 @@ static void check_a_colour_is_added_as_an_edit_brings_it(void) {
 /* ---- A file that is damaged, unreadable or gone -------------------------------------------- */
 
 #define READ_ONLY written("palette.ludo is read-only", 30, 99, 16, DANGER)
-#define TEN_SLOTS written("10 slots in palette.ludo", 30, 99, 16, DIM)
+#define TEN_SLOTS written("10 colours in palette.ludo", 30, 99, 16, DIM)
 
 /* As an editor that saves in place leaves it for a moment: cut in the middle, or empty. */
 static void check_a_damaged_file_is_read_only_until_it_is_mended(void) {

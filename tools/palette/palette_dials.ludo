@@ -1,25 +1,16 @@
--- The selected slot's colour on four dials: red, green and blue, or hue, saturation and value, and
+-- The selected palette slot's colour on four dials: red, green and blue, or hue, saturation and value, and
 -- lightness beside either. Below them is the button that gives the slot its painted colour again.
 
 use "../editors.ludo"
 use "../window/controls.ludo"
 use "../window/dial.ludo"
-use "../window/theme.ludo"
+use "../window/text_field.ludo"
 use "./colours.ludo"
 use "./palette.ludo"
 use "./palette_document.ludo"
 use "./palette_editor.ludo"
+use "./palette_layout.ludo"
 use "./palette_run.ludo"
-
-const RGB:   controls.Box = { x = 1094.0, y = 298.0, w = 76.0, h = 30.0 }
-const HSV:   controls.Box = { x = 1172.0, y = 298.0, w = 76.0, h = 30.0 }
-const WHY:   controls.Box = { x = 890.0, y = 334.0, w = 360.0, h = 8.0 } -- a number is refused
-const RESET: controls.Box = { x = 890.0, y = 514.0, w = 260.0, h = 36.0 }
-
-const LEFT:  f32 = 934.0 -- the middle of the first dial
-const APART: f32 = 90.0
-const DOWN:  f32 = 402.0
-const DIALS: usize = 4
 
 -- What the dials show. A colour alone forgets its hue when it turns grey, so what they were turned to
 -- is kept for as long as the slot is selected and has the colour that they gave it. It may move and
@@ -31,12 +22,12 @@ end
 
 pub type PaletteDials = struct
   is_rgb: bool = false
-  dials:  dial.Dials = {}
+  turned: dial.Dials = {} -- which of them the author turns or types into
   shown:  Shown = {}
 end
 
 -- Of the slot that is selected.
-fn parts_of(shown: Shown, selected: palette.Slot) -> colours.Parts
+fn parts_of(shown: Shown, selected: palette.PaletteSlot) -> colours.Parts
   if slot := shown.slot then
     return shown.parts if slot == selected.id and shown.parts.rgb == selected.colour
   end
@@ -79,21 +70,17 @@ fn row_of(parts: colours.Parts, is_rgb: bool) -> [4]dial.Dial
   }
 end
 
-fn middle(i: usize) -> f32
-  LEFT + i as f32 * APART
-end
-
 -- The place of the one that the pointer is on.
 pub fn dial_under(w: controls.Window) -> ?usize
-  for i in 0..<DIALS do
-    return i if dial.is_over(w, middle(i), DOWN)
+  for i in 0..<palette_layout.DIALS do
+    return i if dial.is_over(w, palette_layout.dial_x(i), palette_layout.DIALS_Y)
   end
   return none
 end
 
 fn dial_of(parts: colours.Parts, i: usize, part: colours.Part, name: string, scale: dial.Scale,
            colour: $.Color) -> dial.Dial
-  return { x = middle(i), y = DOWN, name = name, scale = scale,
+  return { x = palette_layout.dial_x(i), y = palette_layout.DIALS_Y, name = name, scale = scale,
            value = colours.value_of(parts, part), colour = colour }
 end
 
@@ -102,35 +89,43 @@ end
 -- ---------------------------------------------------------------------------
 
 pub fn hear(open: !editors.Editors, w: !controls.Window)
-  return if open.palette.document.palette.count == 0
+  return if palette_editor.is_empty(open.palette)
   -- One text field is open at a time. Another one that a press opened in this frame takes the keys.
   if open.palette.hex.is_open or open.palette.name.is_open then
-    dial.let_go(open!.palette.dials.dials) if open.palette.dials.dials.field.is_open
+    dial.let_go(open!.palette.dials.turned) if is_typing(open.palette.dials)
     return
   end
-  -- It was undone in the middle of the drag.
-  if open.palette.dials.dials.is_turning and not open.palette.document.is_changing then
-    dial.let_go(open!.palette.dials.dials)
-  end
-  slot  := open.palette.document.palette.slots[open.palette.document.selected]
-  parts := parts_of(open.palette.dials.shown, slot)
-  open!.palette.dials.shown = { parts = parts, slot = slot.id }
-  if dial.hear(open!.palette.dials.dials, w!, row_of(parts, open.palette.dials.is_rgb)) then
+  if hear_dials(open!.palette, w!) then
     if open.palette.document.is_changing or palette_editor.may_change(open.palette, open!.message) then
       turn(open!.palette)
     else
-      dial.let_go(open!.palette.dials.dials)
+      dial.let_go(open!.palette.dials.turned)
     end
   end
-  hear_buttons(open!.palette, w)
+  hear_buttons(open!, w)
+end
+
+-- True where the author did something to one.
+fn hear_dials(e: !palette_editor.PaletteEditor, w: !controls.Window) -> bool
+  -- It was undone in the middle of the drag.
+  dial.let_go(e!.dials.turned) if e.dials.turned.is_turning and not e.document.is_changing
+  slot  := palette_editor.selected_slot(e)
+  parts := parts_of(e.dials.shown, slot)
+  e!.dials.shown = { parts = parts, slot = slot.id }
+  dial.hear(e!.dials.turned, w!, row_of(parts, e.dials.is_rgb))
+end
+
+-- Into the field of one of them.
+pub fn is_typing(d: PaletteDials) -> bool
+  d.turned.field.is_open
 end
 
 -- What was done to a dial in this frame.
 fn turn(e: !palette_editor.PaletteEditor)
-  d := e.dials.dials
+  d := e.dials.turned
   part := part_at(e.dials.is_rgb, d.which)
   if d.has_begun and not palette_document.begin_change(e!.document) then
-    dial.let_go(e!.dials.dials)
+    dial.let_go(e!.dials.turned)
     return
   end
   return if d.is_wheel and not palette_run.go_on(e!, palette_run.Kind.wheel, d.which)
@@ -149,23 +144,24 @@ fn set(e: !palette_editor.PaletteEditor, part: colours.Part, value: f64)
   palette_document.set_colour(e!.document, e.document.selected, parts.rgb)
 end
 
-fn hear_buttons(e: !palette_editor.PaletteEditor, w: controls.Window)
-  if controls.is_clicked(w, RGB) then
-    e!.dials.is_rgb = true
+fn hear_buttons(open: !editors.Editors, w: controls.Window)
+  if controls.is_clicked(w, palette_layout.RGB) then
+    open!.palette.dials.is_rgb = true
   end
-  if controls.is_clicked(w, HSV) then
-    e!.dials.is_rgb = false
+  if controls.is_clicked(w, palette_layout.HSV) then
+    open!.palette.dials.is_rgb = false
   end
-  if controls.is_clicked(w, RESET) then -- where there is none to go back to, it does nothing
-    slot := palette_editor.selected_slot(e)
+  if controls.is_clicked(w, palette_layout.RESET) then -- where there is none to go back to, it does nothing
+    slot := palette_editor.selected_slot(open.palette)
     if painted := slot.painted then
-      palette_document.set_colour(e!.document, e.document.selected, painted)
+      return if not palette_editor.may_change(open.palette, open!.message)
+      palette_document.set_colour(open!.palette.document, open.palette.document.selected, painted)
     end
   end
 end
 
 -- There is a painted colour to go back to, and the slot has another.
-fn can_reset(slot: palette.Slot, can_change: bool) -> bool
+fn can_reset(slot: palette.PaletteSlot, can_change: bool) -> bool
   if painted := slot.painted then
     return can_change and painted != slot.colour
   end
@@ -177,14 +173,13 @@ end
 -- ---------------------------------------------------------------------------
 
 pub fn draw(e: palette_editor.PaletteEditor, w: controls.Window, screen: !Target)
-  controls.draw_button(screen!, w, RGB, "RGB", { is_on = e.dials.is_rgb })
-  controls.draw_button(screen!, w, HSV, "HSV", { is_on = not e.dials.is_rgb })
+  controls.draw_button(screen!, w, palette_layout.RGB, "RGB", { is_on = e.dials.is_rgb })
+  controls.draw_button(screen!, w, palette_layout.HSV, "HSV", { is_on = not e.dials.is_rgb })
   slot  := palette_editor.selected_slot(e)
   parts := parts_of(e.dials.shown, slot)
-  dial.draw(e.dials.dials, screen!, row_of(parts, e.dials.is_rgb))
-  if e.dials.dials.field.is_open then
-    controls.write(screen!, controls.fitting(e.dials.dials.field.why.view(), WHY.w, controls.SMALL), WHY.x, WHY.y,
-                   controls.SMALL, theme.danger())
-  end
-  controls.draw_button(screen!, w, RESET, "Reset to painted", { is_off = not can_reset(slot, e.document.can_change) })
+  dial.draw(e.dials.turned, screen!, row_of(parts, e.dials.is_rgb))
+  text_field.draw_why(e.dials.turned.field, screen!, palette_layout.WHY_VALUE)
+  controls.draw_button(screen!, w, palette_layout.RESET, "Reset to painted", {
+    is_off = not can_reset(slot, e.document.can_change),
+  })
 end

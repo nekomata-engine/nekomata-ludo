@@ -9,7 +9,8 @@ static const ludo_key right_shift[] = {LUDO_KEY_RIGHT_SHIFT};
 static const ludo_key letter_l[] = {LUDO_KEY_L};
 static const ludo_key control_l[] = {LUDO_KEY_LEFT_CONTROL, LUDO_KEY_L};
 
-/* Places on the swatches of Rooftops, four to a row. Three slots are between the first two here. */
+/* Places on the swatches of Rooftops, four to a row. Three palette slots are between the first two
+ * here. */
 #define DARK_PURPLE 370, 200
 #define YELLOW 370, 390
 #define INDIGO 500, 390
@@ -65,8 +66,8 @@ static void check_ramp(const held *script, size_t count, const char *selected) {
 static void check_shift_and_a_click_make_a_ramp(void) {
     static const held down[] = {ON(CLICK, DARK_PURPLE), ON(SHIFT_CLICK, YELLOW), KEYS(undo)};
     static const held up[] = {ON(CLICK, YELLOW), CLICK_WITH(right_shift, 370, 200), KEYS(undo)};
-    check_ramp(down, COUNT(down), "slot 3 of 10");
-    check_ramp(up, COUNT(up), "slot 7 of 10");
+    check_ramp(down, COUNT(down), "colour 3 of 10");
+    check_ramp(up, COUNT(up), "colour 7 of 10");
 }
 
 /* On the neighbour it says so, and nothing is selected, changed or moved, also when the mouse goes
@@ -82,9 +83,9 @@ static void check_a_ramp_needs_a_slot_between(void) {
                                   ON(POINT, DARK_PURPLE),
                                   WAIT(1)};
     const char *const shows[] = {
-        in_frame(3, written("There is no slot between the two for a ramp.", 850, 654, 8, TEXT)),
+        in_frame(3, written("There is no colour between the two for a ramp.", 850, 654, 8, TEXT)),
         in_frame(3, written("Insert one there first.", 850, 666, 8, TEXT)),
-        in_frame(6, written("slot 7 of 10", 890, 126, 16, TEXT)),
+        in_frame(6, written("colour 7 of 10", 890, 126, 16, TEXT)),
     };
     const play how = tab_play(script, COUNT(script), 6, folder, COUNT(folder), shows, COUNT(shows));
     LUDO_CHECK(plays(&how));
@@ -95,9 +96,9 @@ static void check_a_ramp_needs_a_slot_between(void) {
 static void check_a_ramp_needs_another_slot(void) {
     const file_change folder[] = {ROOFTOPS, THE_LIBRARY};
     static const held script[] = {ON(CLICK, YELLOW), ON(SHIFT_CLICK, YELLOW), WAIT(1)};
-    const char *const shows[] = {in_frame(5, written("slot 7 of 10", 890, 126, 16, TEXT))};
+    const char *const shows[] = {in_frame(5, written("colour 7 of 10", 890, 126, 16, TEXT))};
     const play how = tab_play(script, COUNT(script), 5, folder, COUNT(folder), shows, COUNT(shows));
-    LUDO_CHECK(never_does("tools.ludo", how, "There is no slot between"));
+    LUDO_CHECK(never_does("tools.ludo", how, "There is no colour between"));
     LUDO_CHECK(left_behind.writes == 0);
 }
 
@@ -110,7 +111,7 @@ static void check_a_read_only_palette_gets_no_ramp(void) {
     static const held script[] = {WAIT(1), CLICK_WITH(shift, 370, 300), WAIT(1)};
     const char *const shows[] = {
         in_frame(2, written("palette.ludo is read-only. Nothing can be", 850, 654, 8, TEXT)),
-        in_frame(4, written("slot 1 of 3", 890, 126, 16, TEXT)),
+        in_frame(4, written("colour 1 of 3", 890, 126, 16, TEXT)),
     };
     const play how = tab_play(script, COUNT(script), 4, folder, COUNT(folder), shows, COUNT(shows));
     LUDO_CHECK(plays(&how));

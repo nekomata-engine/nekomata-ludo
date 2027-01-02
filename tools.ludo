@@ -8,15 +8,13 @@
 use "./tools/art.ludo"
 use "./tools/art_colours.ludo"
 use "./tools/editors.ludo"
-use "./tools/palette/first_palette.ludo"
-use "./tools/palette/off_palette.ludo"
 use "./tools/palette/palette_document.ludo"
 use "./tools/palette/palette_editor.ludo"
-use "./tools/palette/palette_greyscale.ludo"
-use "./tools/palette/palette_name.ludo"
+use "./tools/palette/palette_frame.ludo"
 use "./tools/palette/palette_run.ludo"
 use "./tools/palette/palette_tab.ludo"
 use "./tools/palette/preview.ludo"
+use "./tools/palette/preview_colours.ludo"
 use "./tools/window/controls.ludo"
 use "./tools/window/message.ludo"
 use "./tools/window/theme.ludo"
@@ -41,7 +39,7 @@ const LOOK_EVERY: u32 = 60
 frame(screen: !Target, scratch: !Scratch)
   controls.hear(window!)
   message.pass(open!.message)
-  is_time_to_look := frames == 0 or open.palette.state == palette_editor.State.unread
+  is_time_to_look := frames == 0 or palette_editor.is_unread(open.palette)
   frames! = (frames + 1) % LOOK_EVERY
   palette_editor.look(open!.palette, project, open!.message) if is_time_to_look
   art.look(pngs!, project) if is_time_to_look
@@ -50,26 +48,16 @@ frame(screen: !Target, scratch: !Scratch)
   if pngs.news > 0 or colours.is_going or colours.changes != pngs.changes then
     art_colours.go_on(colours!, pngs!, project)
   end
-  open!.off.is_looking = colours.changes != pngs.changes or colours.found.number == 0
-  if open.palette.state == palette_editor.State.missing and open.palette.offered != colours.found.number then
-    first_palette.offer(open!, colours.found)
-  end
+  palette_frame.take_art(open!, colours.found, colours.changes != pngs.changes or colours.found.number == 0)
+
   open!.tab = controls.choose_tab(window, TABS, open.tab)
-  palette_document.keep(open!.palette.document, history!) if palette_run.hear(open!.palette, window)
+  palette_frame.end_run(open!, history!) if palette_run.hear(open!.palette, window)
   palette_tab.hear(open!, window!)
   controls.keep_pointer(window)
-  has_changed := palette_document.needs_history(open.palette.document)
-  if has_changed then
-    palette_document.keep(open!.palette.document, history!)
-    palette_name.say_what_undo_took(open!)
-  end
-  if has_changed or open.off.number != colours.found.number then
-    off_palette.find(open!, colours.found)
-  end
-  palette_editor.save(open!.palette, project, open!.message)
+  palette_frame.keep_history(open!, history!) if palette_document.needs_history(open.palette.document)
+  palette_frame.finish(open!, colours.found, project)
   preview.turn(open!.preview, pngs, project) if preview.needs_turn(open.preview, pngs.changes)
-  preview.recolour(open!)
-  palette_greyscale.follow(open!)
+  preview_colours.recolour(open!)
   preview.keep(open!.preview, settings)
 
   controls.fill(screen!, { w = $.graphics.canvas_size.x, h = $.graphics.canvas_size.y }, theme.back())

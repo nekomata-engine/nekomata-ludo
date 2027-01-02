@@ -172,7 +172,7 @@ static void check_a_field_has_the_keys_and_its_place(void) {
 
 /* ---- Changing a colour ------------------------------------------------------------------- */
 
-/* Rooftops' second and first slot, and where the hex value of the selected one is. */
+/* Rooftops' second and first palette slot, and where the hex value of the selected one is. */
 #define SELECT_BLACK CLICK(60, 200)
 /* Eight frames: the click on the slot, the one on the field, the text, Enter and its release, and
    one more. */
@@ -214,13 +214,13 @@ static void check_undo_takes_back_one_change_after_the_other(void) {
         KEYS(undo), /* and 21, and 23, with nothing left */
     };
     const char *const shows[] = {
-        in_frame(18, written("slot 2 of 10", 890, 126, 16, TEXT)),
+        in_frame(18, written("colour 2 of 10", 890, 126, 16, TEXT)),
         in_frame(18, filled(42, 136, 121, 150, 0x111111)),
         in_frame(19, filled(42, 136, 121, 150, 0)),
         in_frame(19, filled(175, 136, 122, 150, ORANGE)),
-        in_frame(19, written("slot 1 of 10", 890, 126, 16, TEXT)),
+        in_frame(19, written("colour 1 of 10", 890, 126, 16, TEXT)),
         in_frame(21, filled(175, 136, 122, 150, DARK_BLUE)),
-        in_frame(21, written("slot 2 of 10", 890, 126, 16, TEXT)),
+        in_frame(21, written("colour 2 of 10", 890, 126, 16, TEXT)),
     };
     LUDO_CHECK(tab_plays(changes, COUNT(changes), 19, folder, COUNT(folder), shows, 5));
     LUDO_CHECK(left_behind.writes == 3);
@@ -246,7 +246,7 @@ static void check_what_changes_nothing_is_not_written(void) {
                                   KEYS(undo)};
     const char *const shows[] = {
         in_frame(5, written("1D2B53", 958, 305, 16, TEXT)),
-        in_frame(19, written("slot 1 of 10", 890, 126, 16, TEXT)),
+        in_frame(19, written("colour 1 of 10", 890, 126, 16, TEXT)),
         in_frame(19, written("000000", 958, 305, 16, TEXT)),
     };
     LUDO_CHECK(tab_plays(script, COUNT(script), 25, folder, COUNT(folder), shows, COUNT(shows)));

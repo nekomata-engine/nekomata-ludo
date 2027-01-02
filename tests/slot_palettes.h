@@ -1,5 +1,5 @@
-/* A palette of three slots, and what the tools are to make of it. test_tools_slots.c has the tools
-   write each of these, and test_reload.c plays a game through them. */
+/* A palette of three palette slots, and what the tools are to make of it. test_tools_slots.c has
+   the tools write each of these, and test_reload.c plays a game through them. */
 #ifndef NEKOMATA_SLOT_PALETTES_H
 #define NEKOMATA_SLOT_PALETTES_H
 

@@ -235,6 +235,11 @@ pub fn draw(f: TextField, screen: !Target, b: controls.Box)
   end
 end
 
+-- Why the last thing was refused, where there is room for it.
+pub fn draw_why(f: TextField, screen: !Target, b: controls.Box)
+  controls.write_in(screen!, f.why.view(), b, controls.SMALL, theme.danger()) if f.is_open
+end
+
 -- What shows that there is a field to open.
 pub fn draw_closed(screen: !Target, w: controls.Window, b: controls.Box)
   edge: $.Color = theme.border()

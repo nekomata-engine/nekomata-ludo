@@ -1,5 +1,5 @@
 /* The parts of the Palette tab beside each other: what is done to one is not heard by another, and
-   what the dials remember belongs to the slot that is selected. */
+   what the dials remember belongs to the palette slot that is selected. */
 #include "test.h"
 #include "tools_play.h"
 
@@ -61,7 +61,7 @@ static void check_a_pixel_is_picked_while_a_number_is_typed(void) {
                                   ON(CLICK, EAR),  TYPE("34"),      KEYS(enter)};
     const char *const shows[] = {
         in_frame(5, NUMBER_IS_OPEN),
-        in_frame(6, written("slot 2 of 10", 890, 126, 16, TEXT)),
+        in_frame(6, written("colour 2 of 10", 890, 126, 16, TEXT)),
     };
     const play how =
         tab_play(script, COUNT(script), 10, folder, COUNT(folder), shows, COUNT(shows));
@@ -92,8 +92,8 @@ static void check_a_slots_drag_is_heard_by_nothing_else(void) {
         WAIT(1),
     };
     const char *const shows[] = {
-        in_frame(7, written("slot 1 of 10", 890, 126, 16, TEXT)),
-        in_frame(9, written("slot 1 of 10", 890, 126, 16, TEXT)),
+        in_frame(7, written("colour 1 of 10", 890, 126, 16, TEXT)),
+        in_frame(9, written("colour 1 of 10", 890, 126, 16, TEXT)),
         in_frame(9, written("sprite 1", 666, 307, 16, TEXT)),
     };
     const play how = tab_play(script, COUNT(script), 9, folder, COUNT(folder), shows, COUNT(shows));
@@ -112,7 +112,7 @@ static void check_a_ramp_is_made_while_a_field_is_open(void) {
                                    TYPE("y"),       KEYS(enter), KEYS(letter_l)};
     /* black, a ramp of three, and red, which is grey at the end */
     const char *const shows[] = {
-        in_frame(4, written("slot 1 of 10", 890, 126, 16, TEXT)),
+        in_frame(4, written("colour 1 of 10", 890, 126, 16, TEXT)),
         in_frame(8, filled(42, 312, 121, 151, 0xff004d)),
         in_frame(9, filled(42, 312, 121, 151, 0x8a8a8a)),
     };
@@ -164,7 +164,7 @@ static void check_a_dials_drag_is_heard_by_nothing_else(void) {
     const char *const shows[] = {
         in_frame(6, filled(175, 136, 122, 150, 0x502b53)),
         in_frame(7, filled(175, 136, 122, 150, 0x832b53)),
-        in_frame(10, written("slot 2 of 10", 890, 126, 16, TEXT)),
+        in_frame(10, written("colour 2 of 10", 890, 126, 16, TEXT)),
     };
     play how = tab_play(script, COUNT(script), 6, folder, COUNT(folder), shows, 1);
     LUDO_CHECK(plays(&how));
@@ -181,7 +181,7 @@ static void check_a_colour_is_added_while_a_field_is_open(void) {
     static const held script[] = {ON(CLICK, HEX), TYPE("111111"), ON(CLICK, ADD_COLOUR),
                                   TYPE("222222"), KEYS(enter)};
     const char *const shows[] = {in_frame(2, HEX_IS_OPEN),
-                                 in_frame(5, written("slot 11 of 11", 890, 126, 16, TEXT))};
+                                 in_frame(5, written("colour 11 of 11", 890, 126, 16, TEXT))};
     const play how = tab_play(script, COUNT(script), 8, folder, COUNT(folder), shows, 2);
     LUDO_CHECK(never_does("tools.ludo", how, in_frame(5, HEX_IS_OPEN)));
     LUDO_CHECK(left_behind.writes == 1 && strstr(left_behind.palette, "111111") == NULL);
@@ -223,8 +223,8 @@ static void check_a_hue_goes_with_its_slot(void) {
     static const held script[] = {TURN_WHITE,    KEYS(alt_right), KEYS(undo), ON(CLICK, NAME),
                                   TYPE("cloud"), KEYS(enter),     KEYS(undo)};
     const char *const shows[] = {
-        in_frame(1, hue_is("240")),  in_frame(3, written("slot 2 of 2", 890, 126, 16, TEXT)),
-        in_frame(3, hue_is("240")),  in_frame(5, written("slot 1 of 2", 890, 126, 16, TEXT)),
+        in_frame(1, hue_is("240")),  in_frame(3, written("colour 2 of 2", 890, 126, 16, TEXT)),
+        in_frame(3, hue_is("240")),  in_frame(5, written("colour 1 of 2", 890, 126, 16, TEXT)),
         in_frame(5, hue_is("240")),  in_frame(10, SELECTED("cloud")),
         in_frame(10, hue_is("240")), in_frame(12, SELECTED("sky")),
         in_frame(12, hue_is("240")),

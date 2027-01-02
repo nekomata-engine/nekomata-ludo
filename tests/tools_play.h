@@ -117,7 +117,7 @@ bool tools_begin(int argc, char **argv);
 extern const ludo_key enter[1];
 extern const ludo_key undo[2];
 
-/* On the tab: Rooftops' second swatch, and the hex value of the slot that is selected. */
+/* On the tab: Rooftops' second swatch, and the hex value of the palette slot that is selected. */
 #define SELECT_DARK_BLUE CLICK(200, 200)
 #define OPEN_HEX CLICK(960, 310)
 /* Eight frames. The sixth has Enter. */

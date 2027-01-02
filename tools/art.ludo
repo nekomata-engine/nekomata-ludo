@@ -5,6 +5,8 @@
 -- pictures that were not read since they came or changed, art_colours.ludo calls `read_next`. After that
 -- `image` has the picture.
 
+use "./letters.ludo"
+
 pub const MOST:         usize = 128
 pub const LONGEST_PATH: usize = 120 -- in bytes
 
@@ -119,19 +121,11 @@ end
 
 -- `likely` is where it is if no file came or went.
 fn find_in(pictures: [MOST]Picture, count: usize, path: []u8, likely: usize) -> ?usize
-  return likely if likely < count and is_same(pictures[likely].path.view(), path)
+  return likely if likely < count and letters.is_same(pictures[likely].path.view(), path)
   for i in 0..<count do
-    return i if is_same(pictures[i].path.view(), path)
+    return i if letters.is_same(pictures[i].path.view(), path)
   end
   return none
-end
-
-fn is_same(a: []u8, b: []u8) -> bool
-  return false if a.len != b.len
-  for i in 0..<a.len do
-    return false if a[i] != b[i]
-  end
-  true
 end
 
 const LIBRARIES: string = "libs/"
@@ -139,7 +133,7 @@ const ENDING:    string = ".png"
 
 fn is_picture(path: []u8) -> bool
   return false if path.len < ENDING.len
-  return false if path.len >= LIBRARIES.len and is_same(path[0..<LIBRARIES.len], LIBRARIES)
+  return false if path.len >= LIBRARIES.len and letters.is_same(path[0..<LIBRARIES.len], LIBRARIES)
   ending := path[path.len - ENDING.len..<path.len]
   for i in 0..<ENDING.len do
     lower := ending[i]

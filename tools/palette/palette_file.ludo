@@ -2,6 +2,7 @@
 -- comments, and a number or a list written another way. It refuses all else with the reason, because
 -- the whole file is written again, and what was not understood would be lost.
 
+use "../letters.ludo"
 use "./palette.ludo"
 
 pub const LONGEST_REASON: usize = 96
@@ -24,7 +25,7 @@ type Scan = struct
   why:  TextBuf[LONGEST_REASON] = {} -- empty until something is refused
 end
 
--- False with the reason in `why`, and with the slots that it had read by then in `into`.
+-- False with the reason in `why`, and with the palette slots that it had read by then in `into`.
 pub fn read(bytes: []u8, into: !palette.Palette, why: !TextBuf[LONGEST_REASON]) -> bool
   s: !Scan = {}
   into! = {}
@@ -106,7 +107,7 @@ fn take_quoted(s: !Scan, bytes: []u8)
 end
 
 fn is_at(s: Scan, bytes: []u8, text: []u8) -> bool
-  s.kind != Kind.odd and palette.is_same(bytes[s.from..<s.to], text)
+  s.kind != Kind.odd and letters.is_same(bytes[s.from..<s.to], text)
 end
 
 -- Only the first reason counts. Nothing is taken after it: the reading is at the file's end then.
@@ -172,7 +173,7 @@ fn read_file(s: !Scan, bytes: []u8, into: !palette.Palette)
   take(s!, bytes, ":")
   take(s!, bytes, "[")
   line  := s.line
-  count := take_number(s!, bytes, 0xffffffff, "the number of slots was expected")
+  count := take_number(s!, bytes, 0xffffffff, "the number of palette slots was expected")
   take(s!, bytes, "]")
   take(s!, bytes, "nekomata")
   take(s!, bytes, ".")
@@ -181,16 +182,17 @@ fn read_file(s: !Scan, bytes: []u8, into: !palette.Palette)
   read_list(s!, bytes, into!)
   if count as usize != into.count then
     room: ![LONGEST_REASON]u8 = { [_] = 0 }
-    refuse(s!, line, format(room!, "`[{}]` was expected, as the list has so many slots", into.count))
+    refuse(s!, line, format(room!, "`[{}]` was expected, as the list has so many palette slots", into.count))
   end
   read_functions(s!, bytes, into)
 end
 
 fn read_list(s: !Scan, bytes: []u8, into: !palette.Palette)
+  room: ![48]u8 = { [_] = 0 }
   take(s!, bytes, "{")
   while s.why.len == 0 and not is_at(s, bytes, "}") do
     if into.count == palette.MOST_SLOTS then
-      refuse(s!, s.line, "a palette has 256 slots at most")
+      refuse(s!, s.line, format(room!, "a palette has {} colours at most", palette.MOST_SLOTS))
       return
     end
     slot := read_slot(s!, bytes, into)
@@ -200,12 +202,12 @@ fn read_list(s: !Scan, bytes: []u8, into: !palette.Palette)
     break unless is_at(s, bytes, ",")
     take(s!, bytes, ",")
   end
-  refuse(s!, s.line, "a palette has a slot at least") if into.count == 0
+  refuse(s!, s.line, "a palette has a colour at least") if into.count == 0
   take(s!, bytes, "}")
 end
 
-fn read_slot(s: !Scan, bytes: []u8, before: palette.Palette) -> palette.Slot
-  slot: !palette.Slot = {}
+fn read_slot(s: !Scan, bytes: []u8, before: palette.Palette) -> palette.PaletteSlot
+  slot: !palette.PaletteSlot = {}
   has_painted := false
   has_colour  := false
   take(s!, bytes, "{")
@@ -223,15 +225,15 @@ fn read_slot(s: !Scan, bytes: []u8, before: palette.Palette) -> palette.Slot
       has_colour = true
       slot!.colour = read_colour(s!, bytes)
     else
-      refuse(s!, s.line, "a slot has only `name`, `painted` and `colour`")
+      refuse(s!, s.line, "a palette slot has only `name`, `painted` and `colour`")
     end
     break unless is_at(s, bytes, ",")
     take(s!, bytes, ",")
   end
   line := s.line
   take(s!, bytes, "}")
-  refuse(s!, line, "a slot has no name") if slot.name.len == 0
-  refuse(s!, line, "a slot has no colour") unless has_colour
+  refuse(s!, line, "a palette slot has no name") if slot.name.len == 0
+  refuse(s!, line, "a palette slot has no colour") unless has_colour
   slot
 end
 
@@ -259,7 +261,7 @@ fn read_name(s: !Scan, bytes: []u8, before: palette.Palette, out: !TextBuf[palet
     return
   end
   if _other := palette.find(before, name) then
-    refuse(s!, s.line, "another slot has this name")
+    refuse(s!, s.line, "another colour has this name")
     return
   end
   out!.append(name)
@@ -275,13 +277,13 @@ fn read_functions(s: !Scan, bytes: []u8, p: palette.Palette)
     is_pub := is_at(s, bytes, "pub")
     go_on(s!, bytes)
     if not is_pub or not is_at(s, bytes, "fn") then
-      refuse(s!, line, "only the slots' functions can follow the list")
+      refuse(s!, line, "only the colours' functions can follow the list")
       return
     end
     go_on(s!, bytes)
     slot := palette.find(p, bytes[s.from..<s.to]) or palette.MOST_SLOTS
     if slot == palette.MOST_SLOTS then
-      refuse(s!, s.line, "no slot has the name of this function")
+      refuse(s!, s.line, "no colour has the name of this function")
       return
     end
     refuse(s!, s.line, "this function is there twice") if seen[slot]
@@ -306,8 +308,8 @@ fn read_function(s: !Scan, bytes: []u8, slot: usize)
   take(s!, bytes, "SLOTS")
   take(s!, bytes, "[")
   line  := s.line
-  given := take_number(s!, bytes, 0xffffffff, "the number of a slot was expected")
-  refuse(s!, line, "this function gives the colour of another slot") if given as usize != slot
+  given := take_number(s!, bytes, 0xffffffff, "the number of a palette slot was expected")
+  refuse(s!, line, "this function gives the colour of another palette slot") if given as usize != slot
   take(s!, bytes, "]")
   take(s!, bytes, ")")
   take(s!, bytes, "end")
@@ -346,7 +348,7 @@ pub fn write(p: palette.Palette, out: !TextBuf[LONGEST_FILE])
   end
 end
 
-fn write_slot(slot: palette.Slot, longest: usize, has_painted: bool, out: !TextBuf[LONGEST_FILE])
+fn write_slot(slot: palette.PaletteSlot, longest: usize, has_painted: bool, out: !TextBuf[LONGEST_FILE])
   room: ![80]u8 = { [_] = 0 }
   out!.append(format(room!, "  { name = \"{}\",", slot.name.view()))
   write_spaces(longest - slot.name.len + 1, out!)

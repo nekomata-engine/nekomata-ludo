@@ -16,7 +16,7 @@ use "./palette_layout.ludo"
 use "./palette_name.ludo"
 use "./palette_ramp.ludo"
 use "./palette_slots.ludo"
-use "./preview.ludo"
+use "./preview_view.ludo"
 
 -- ---------------------------------------------------------------------------
 -- Input
@@ -28,7 +28,7 @@ pub fn hear(open: !editors.Editors, w: !controls.Window)
   palette_hex.hear(open!, w!)
   palette_name.hear(open!, w!)
   palette_dials.hear(open!, w!)
-  preview.hear(open!, w!)
+  preview_view.hear(open!, w!)
   palette_greyscale.hear(open!, w)
   first_palette.hear(open!, w)
   off_palette.hear(open!, w)
@@ -54,7 +54,7 @@ fn hear_shortcuts(open: !editors.Editors)
   palette_greyscale.hear_shortcut(open!)
 end
 
--- The slot whose swatch the pointer is on.
+-- The palette slot whose swatch the pointer is on.
 fn slot_under(slots: usize, w: controls.Window) -> ?usize
   for i in 0..<slots do
     return i if controls.is_hovered(w, palette_layout.cell(slots, i))
@@ -80,38 +80,36 @@ pub fn draw(open: editors.Editors, w: controls.Window, screen: !Target)
   end
   first_palette.draw(open, w, screen!) if palette_editor.is_missing(open.palette)
   off_palette.draw(open, w, screen!)
-  preview.draw(open.preview, w, screen!)
+  preview_view.draw(open.preview, w, screen!)
   draw_warning(screen!) if not open.palette.has_library
-end
-
-fn write_at(screen: !Target, b: controls.Box, text: []u8, size: f32, colour: $.Color)
-  controls.write(screen!, controls.fitting(text, b.w, size), b.x, b.y, size, colour)
 end
 
 fn draw_intro(screen: !Target, e: palette_editor.PaletteEditor)
   room: ![80]u8 = { [_] = 0 }
-  write_at(screen!, palette_layout.NOT_SAVED, "not saved", controls.LARGE, theme.danger()) if e.not_saved
+  controls.write_in(screen!, "not saved", palette_layout.NOT_SAVED, controls.LARGE, theme.danger()) if e.not_saved
   if e.is_unreadable then
-    write_at(screen!, palette_layout.INTRO, "palette.ludo is read-only", controls.LARGE, theme.danger())
-    write_at(screen!, palette_layout.WHY, "the file could not be read", controls.SMALL, theme.danger())
+    draw_read_only(screen!, "the file could not be read")
     return
   end
   match e.state do
     unread then return end
     missing then
-      write_at(screen!, palette_layout.INTRO, "This folder has no palette.ludo", controls.LARGE, theme.text_dim())
+      controls.write_in(screen!, "This folder has no palette.ludo", palette_layout.INTRO, controls.LARGE,
+                        theme.text_dim())
     end
-    read_only then
-      write_at(screen!, palette_layout.INTRO, "palette.ludo is read-only", controls.LARGE, theme.danger())
-      write_at(screen!, palette_layout.WHY, e.why.view(), controls.SMALL, theme.danger())
-    end
+    read_only then draw_read_only(screen!, e.why.view()) end
     ready then
-      slots: string = "slots"
-      slots = "slot" if e.document.palette.count == 1
-      text := format(room!, "{} {} in palette.ludo", e.document.palette.count, slots)
-      write_at(screen!, palette_layout.INTRO, text, controls.LARGE, theme.text_dim())
+      colours: string = "colours"
+      colours = "colour" if e.document.palette.count == 1
+      text := format(room!, "{} {} in palette.ludo", e.document.palette.count, colours)
+      controls.write_in(screen!, text, palette_layout.INTRO, controls.LARGE, theme.text_dim())
     end
   end
+end
+
+fn draw_read_only(screen: !Target, why: []u8)
+  controls.write_in(screen!, "palette.ludo is read-only", palette_layout.INTRO, controls.LARGE, theme.danger())
+  controls.write_in(screen!, why, palette_layout.WHY, controls.SMALL, theme.danger())
 end
 
 -- In greyscale the painted colours stay as they are.
@@ -130,7 +128,7 @@ fn draw_swatches(screen: !Target, w: controls.Window, e: palette_editor.PaletteE
   end
 end
 
-fn painted_of(slot: palette.Slot) -> ?$.Color
+fn painted_of(slot: palette.PaletteSlot) -> ?$.Color
   if painted := slot.painted then
     return palette.colour_of(painted)
   end
@@ -138,10 +136,10 @@ fn painted_of(slot: palette.Slot) -> ?$.Color
 end
 
 -- The column beside the swatches.
-fn draw_selected(screen: !Target, slot: palette.Slot, e: palette_editor.PaletteEditor)
+fn draw_selected(screen: !Target, slot: palette.PaletteSlot, e: palette_editor.PaletteEditor)
   room: ![40]u8 = { [_] = 0 }
-  number := format(room!, "slot {} of {}", e.document.selected + 1, e.document.palette.count)
-  write_at(screen!, palette_layout.NUMBER, number, controls.LARGE, theme.text())
+  number := format(room!, "colour {} of {}", e.document.selected + 1, e.document.palette.count)
+  controls.write_in(screen!, number, palette_layout.NUMBER, controls.LARGE, theme.text())
   draw_colour(screen!, palette_layout.COLOUR, palette.colour_of(slot.colour), "colour")
   if painted := slot.painted then
     draw_colour(screen!, palette_layout.PAINTED, palette.colour_of(painted), "painted")

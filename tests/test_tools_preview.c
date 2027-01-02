@@ -37,7 +37,7 @@ static void check_the_cat_is_shown_before_and_after(void) {
         written("as painted", 594, 146, 8, DIM),
         written("with the palette", 738, 146, 8, DIM),
         written("sprite 1", 666, 307, 16, TEXT),
-        in_frame(2, written("slot 2 of 10", 890, 126, 16, TEXT)),
+        in_frame(2, written("colour 2 of 10", 890, 126, 16, TEXT)),
     };
     LUDO_CHECK(tab_plays(script, 2, 2, folder, COUNT(folder), shows, 3));
     LUDO_CHECK(pixel_at(BEFORE(0, 0)) == DARK_BLUE && pixel_at(AFTER(0, 0)) == DARK_BLUE);
@@ -179,7 +179,7 @@ static void check_off_palette_pixels_are_marked(void) {
     LUDO_CHECK(pixel_at(BEFORE(3, 0)) == SURFACE_HIGH && pixel_at(AFTER(4, 0)) == SURFACE);
 }
 
-/* On either picture. Off the palette and see-through, the slot stays selected that was. */
+/* On either picture. Off the palette and see-through, the palette slot stays selected that was. */
 static void check_a_click_on_a_pixel_selects_its_slot(void) {
     const file_change folder[] = {ROOFTOPS, THE_LIBRARY, PNG("kinds.png", KINDS)};
     static const held script[] = {WAIT(1),
@@ -190,13 +190,13 @@ static void check_a_click_on_a_pixel_selects_its_slot(void) {
                                   CLICK_ON(AFTER(4, 0)),
                                   CLICK_ON(BEFORE(3, 0))};
     const char *const shows[] = {
-        in_frame(1, written("slot 1 of 10", 890, 126, 16, TEXT)),
-        in_frame(2, written("slot 2 of 10", 890, 126, 16, TEXT)),
-        in_frame(4, written("slot 2 of 10", 890, 126, 16, TEXT)),
-        in_frame(6, written("slot 5 of 10", 890, 126, 16, TEXT)),
-        in_frame(8, written("slot 5 of 10", 890, 126, 16, TEXT)),
-        in_frame(10, written("slot 5 of 10", 890, 126, 16, TEXT)),
-        in_frame(12, written("slot 5 of 10", 890, 126, 16, TEXT)),
+        in_frame(1, written("colour 1 of 10", 890, 126, 16, TEXT)),
+        in_frame(2, written("colour 2 of 10", 890, 126, 16, TEXT)),
+        in_frame(4, written("colour 2 of 10", 890, 126, 16, TEXT)),
+        in_frame(6, written("colour 5 of 10", 890, 126, 16, TEXT)),
+        in_frame(8, written("colour 5 of 10", 890, 126, 16, TEXT)),
+        in_frame(10, written("colour 5 of 10", 890, 126, 16, TEXT)),
+        in_frame(12, written("colour 5 of 10", 890, 126, 16, TEXT)),
     };
     LUDO_CHECK(tab_plays(script, COUNT(script), 13, folder, COUNT(folder), shows, COUNT(shows)));
 }

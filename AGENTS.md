@@ -9,9 +9,11 @@ ludo at the same time.
 - `tools.ludo` and `tools/`: the tools window, a program of its own. `tools/window/` has its colours and its
   controls, and knows nothing of palettes. `tools/palette/` has the Palette tab: `palette.ludo` is a palette in
   hand, `palette_document.ludo` has its commands and undo, `palette_file.ludo` reads and writes its file,
-  `palette_editor.ludo` is what the tab has open and saves it, `palette_layout.ludo` says where things are,
-  `colours.ludo` has the maths of colours, `palette_tab.ludo` has the input and the drawing of the whole tab, and
-  the other files have a part of it each, such as the dials or the preview of a sprite.
+  `palette_editor.ludo` is what the tab has open and saves it, `palette_frame.ludo` has the tab's turns in a
+  frame, `palette_layout.ludo` says where everything is, `colours.ludo` has the maths of colours,
+  `palette_tab.ludo` has the input and the drawing of the whole tab, and the other files have a part of it each,
+  such as the dials. `palette_run.ludo` says when a run of wheel turns or of a held key ends. `preview.ludo` says
+  which sprite is shown, `preview_colours.ludo` colours it, and `preview_view.ludo` draws it.
   `tools/art.ludo` finds the game's PNGs and hears of their changes, and `tools/art_colours.ludo` counts their
   colours. `tools/editors.ludo` is the one value with what every tab has open. The scripts in `tools/` are the
   repository's: `check-window.py` plays the tools and a game in two real windows, for `make window-check`.
