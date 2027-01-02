@@ -1,0 +1,22 @@
+-- What is in the open animation file, and which animation is selected. It knows nothing of files, of input or of
+-- drawing.
+
+use "./animations.ludo"
+
+pub type Document = struct
+  animations: animations.Animations = {}
+  selected:   usize = 0 -- an animation's index, where there is one
+end
+
+-- Other animations. The one that was selected is so again: by its name, or else the one in its place.
+pub fn open(d: !Document, a: animations.Animations)
+  name := d.animations.names[d.selected].text
+  d!.animations = a
+  if i := animations.find(a, name.view()) then
+    d!.selected = i
+  elseif a.count == 0 then
+    d!.selected = 0
+  elseif d.selected >= a.count then
+    d!.selected = a.count - 1
+  end
+end

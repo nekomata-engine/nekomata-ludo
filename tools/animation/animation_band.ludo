@@ -1,0 +1,151 @@
+-- The band: the animations of the file as they play side by side, on one clock. All that they show comes from the
+-- functions of the library, which a game's players use too. An animation event is shown for a while after it happened.
+-- Beside them are play and pause, restart, and the speed.
+
+use "anim"
+use "nekomata"
+use "../editors.ludo"
+use "../window/controls.ludo"
+use "../window/theme.ludo"
+use "./animation_editor.ludo"
+use "./animation_layout.ludo"
+use "./animation_sheet.ludo"
+use "./animations.ludo"
+
+const SPEEDS:       [4]f64    = { 0.25, 0.5, 1.0, 2.0 }
+const SPEED_LABELS: [4]string = { "0.25x", "0.5x", "1x", "2x" }
+const NORMAL: usize = 2
+
+const FRAME: f64 = 1.0 / 60.0 -- a turn of the tools, in seconds
+const FLASH: u32 = 24 -- turns, 0.4 seconds
+
+pub type Band = struct
+  time:      f64 = 0.0 -- seconds since the start, for all animations
+  is_paused: bool = false
+  speed:     usize = NORMAL -- in `SPEEDS`
+  flashes:   [animation_layout.PREVIEWS]Flash = { [_] = {} } -- for each animation that is shown
+end
+
+pub type Flash = struct
+  event: animations.Name = {} -- that happened last
+  turns: u32 = 0 -- it is still shown for so many
+end
+
+pub fn restart(b: !Band)
+  b!.time = 0.0
+  forget_events(b!)
+end
+
+pub fn forget_events(b: !Band)
+  b!.flashes = { [_] = {} }
+end
+
+-- ---------------------------------------------------------------------------
+-- Input
+-- ---------------------------------------------------------------------------
+
+pub fn hear(open: !editors.Editors, w: controls.Window)
+  toggle(open!) if controls.is_clicked(w, animation_layout.PLAY)
+  restart(open!.animation.band) if controls.is_clicked(w, animation_layout.RESTART)
+  for i in 0..<SPEEDS.len do
+    open!.animation.band.speed = i if controls.is_clicked(w, animation_layout.SPEED_BUTTONS[i])
+  end
+end
+
+pub fn hear_shortcuts(open: !editors.Editors)
+  toggle(open!) if $.input.key_pressed($.input.Key.p)
+  restart(open!.animation.band) if $.input.key_pressed($.input.Key.home)
+end
+
+fn toggle(open: !editors.Editors)
+  open!.animation.band.is_paused = not open.animation.band.is_paused
+end
+
+-- ---------------------------------------------------------------------------
+-- Playing
+-- ---------------------------------------------------------------------------
+
+-- Once in each frame, after everything that can change the file.
+pub fn play(e: !animation_editor.AnimationEditor)
+  for i in 0..<animation_layout.PREVIEWS do
+    e!.band.flashes[i].turns -= 1 if e.band.flashes[i].turns > 0
+  end
+  return if e.band.is_paused or e.document.animations.count == 0
+  from := e.band.time
+  to   := from + FRAME * SPEEDS[e.band.speed]
+  e!.band.time = to
+  playing := e.document.animations.animations[0..<e.document.animations.count]
+  frames  := e.document.animations.frames[0..<e.document.animations.frame_count]
+  happened: ![animation_layout.PREVIEWS]?usize = { [_] = none }
+  for i in 0..<shown(playing.len) do
+    happened![i] = last_event(playing, frames, e.document.animations.events[0..<frames.len], i, from, to)
+  end
+  for i in 0..<animation_layout.PREVIEWS do
+    if place := happened[i] then
+      e!.band.flashes[i] = { event = e.document.animations.events[place], turns = FLASH }
+    end
+  end
+end
+
+fn shown(count: usize) -> usize
+  return animation_layout.PREVIEWS if count > animation_layout.PREVIEWS
+  count
+end
+
+-- The animation frame whose event happened last in this time: back from the one that is shown at its end, and round.
+fn last_event(playing: []anim.Animation, frames: []anim.AnimationFrame, events: []animations.Name, number: usize,
+              from: f64, to: f64) -> ?usize
+  return none unless now := anim.frame_at(playing, frames, number, to)
+  first := playing[number].first
+  count := playing[number].count
+  for i in 0..<count do
+    place := first + (now - first + count - i) % count
+    continue if events[place].text.len == 0
+    return place if anim.starts_between(playing, frames, number, place, from, to) > 0
+  end
+  return none
+end
+
+-- ---------------------------------------------------------------------------
+-- Drawing
+-- ---------------------------------------------------------------------------
+
+pub fn draw(e: animation_editor.AnimationEditor, sheet: ?nekomata.Sheet, w: controls.Window, screen: !Target)
+  playing := e.document.animations.animations[0..<e.document.animations.count]
+  frames  := e.document.animations.frames[0..<e.document.animations.frame_count]
+  for i in 0..<shown(playing.len) do
+    b := animation_layout.preview(i)
+    controls.fill(screen!, b, theme.back())
+    if number := anim.sprite_at(playing, frames, i, e.band.time) then
+      animation_sheet.draw_sprite(sheet, number, b, screen!)
+    end
+    draw_words(e.document.animations.names[i], e.band.flashes[i], i, screen!)
+    edge: $.Color = theme.border()
+    edge = theme.accent() if i == e.document.selected
+    controls.outline(screen!, b, 1.0, edge)
+  end
+  label: string = "Pause"
+  label = "Play" if e.band.is_paused
+  controls.draw_button(screen!, w, animation_layout.PLAY, label, {})
+  controls.draw_button(screen!, w, animation_layout.RESTART, "Restart", {})
+  for i in 0..<SPEEDS.len do
+    controls.draw_button(screen!, w, animation_layout.SPEED_BUTTONS[i], SPEED_LABELS[i], { is_on = i == e.band.speed })
+  end
+  draw_time(playing, frames, e.document.selected, e.band.time, screen!) if playing.len > 0
+end
+
+fn draw_words(name: animations.Name, flash: Flash, i: usize, screen: !Target)
+  controls.write_in(screen!, name.text.view(), animation_layout.preview_name(i), controls.SMALL, theme.text())
+  return if flash.turns == 0
+  controls.write_in(screen!, flash.event.text.view(), animation_layout.preview_event(i), controls.SMALL, theme.accent())
+end
+
+-- How far an animation is into its round. A `once` stays at its end.
+fn draw_time(playing: []anim.Animation, frames: []anim.AnimationFrame, number: usize, time: f64, screen: !Target)
+  room: ![48]u8 = { [_] = 0 }
+  text := format(room!, "no frames")
+  if ms := anim.round_ms(playing, frames, number, time) then
+    text = format(room!, "{} / {} ms", ms as u64, animations.length_ms(playing[number], frames))
+  end
+  controls.write_in(screen!, text, animation_layout.TIME, controls.SMALL, theme.text_dim())
+end

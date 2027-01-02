@@ -1,0 +1,51 @@
+-- The time axis that the ruler and all rows share: where a time is, and how wide a block. It knows nothing of input
+-- or of drawing. All places are in pixels from the left of the rows' time.
+
+use "anim"
+
+pub type Timeline = struct
+  pixels: f64 = 0.5 -- for each ms
+  scroll: f64 = 0.0 -- so many are off at the left
+end
+
+-- However short its time is, a block can be seen and pressed.
+const NARROWEST: f64 = 24.0
+
+pub fn x_of(t: Timeline, ms: f64) -> f64
+  ms * t.pixels - t.scroll
+end
+
+pub fn ms_at(t: Timeline, x: f64) -> f64
+  (x + t.scroll) / t.pixels
+end
+
+pub fn block_width(t: Timeline, ms: u32) -> f64
+  w := ms as f64 * t.pixels
+  return NARROWEST if w < NARROWEST
+  w
+end
+
+-- The left of the block at this place in `frames`. Each begins where the one before ends, so a narrow one that is
+-- drawn wider moves the others.
+pub fn block_x(t: Timeline, it: anim.Animation, frames: []anim.AnimationFrame, place: usize) -> f64
+  x := -t.scroll
+  for i in it.first..<place do
+    x += block_width(t, frames[i].ms)
+  end
+  x
+end
+
+-- The line that goes through the block of the frame that is shown, as far as its time has passed. `round_ms` is how
+-- far into its round the animation is.
+pub fn playhead_x(t: Timeline, it: anim.Animation, frames: []anim.AnimationFrame, place: usize,
+                  round_ms: f64) -> f64
+  before: u64 = 0
+  for i in it.first..<place do
+    before += frames[i].ms as u64
+  end
+  ms := frames[place].ms
+  passed := (round_ms - before as f64) / ms as f64
+  passed = 0.0 if passed < 0.0
+  passed = 1.0 if passed > 1.0
+  block_x(t, it, frames, place) + passed * block_width(t, ms)
+end

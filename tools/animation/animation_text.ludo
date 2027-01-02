@@ -1,0 +1,71 @@
+-- The text of the open file, as it is on the disk. Only the lines that are shown are kept, and they are read again
+-- when others are to be shown or the file is another: a file can be long, and what is open is copied in each frame.
+
+use "../editors.ludo"
+use "../window/controls.ludo"
+use "../window/theme.ludo"
+use "./animation_layout.ludo"
+
+const LONGEST_LINE: usize = 272 -- in bytes: a line has room for 66 letters, of 4 bytes at most
+
+pub type Text = struct
+  lines:    [animation_layout.TEXT_LINES]TextBuf[LONGEST_LINE] = { [_] = {} }
+  first:    usize = 0 -- line of the file that is shown, from 0
+  total:    usize = 0 -- lines of the file
+  is_stale: bool = false -- others are to be shown than `lines` has
+end
+
+-- Once in each frame, after everything that can change the file.
+pub fn follow(t: !Text, folder: $.storage.Folder, path: []u8)
+  return if not t.is_stale
+  t!.is_stale = false
+  bytes := $.storage.read_file(folder, path) rescue return
+  t!.total = count_lines(bytes)
+  t!.first = last_first(t) if t.first > last_first(t)
+  for i in 0..<animation_layout.TEXT_LINES do
+    t!.lines[i].clear()
+  end
+  number: usize = 0
+  from: usize = 0
+  for i in 0..<bytes.len + 1 do
+    continue if i < bytes.len and bytes[i] != 0x0a
+    if number >= t.first and number - t.first < animation_layout.TEXT_LINES then
+      to := i
+      to = i - 1 if i > from and bytes[i - 1] == 0x0d
+      room := animation_layout.text_line(0).w
+      t!.lines[number - t.first].append(controls.fitting(bytes[from..<to], room, controls.SMALL))
+    end
+    number += 1
+    from = i + 1
+  end
+end
+
+fn count_lines(bytes: []u8) -> usize
+  lines: usize = 0
+  for byte in bytes do
+    lines += 1 if byte == 0x0a
+  end
+  lines += 1 if bytes.len > 0 and bytes[bytes.len - 1] != 0x0a
+  lines
+end
+
+fn last_first(t: Text) -> usize
+  return 0 if t.total <= animation_layout.TEXT_LINES
+  t.total - animation_layout.TEXT_LINES
+end
+
+pub fn hear(open: !editors.Editors, w: controls.Window)
+  return if not controls.is_hovered(w, animation_layout.TEXT)
+  first := controls.scrolled(open.animation.text.first, 3, last_first(open.animation.text))
+  open!.animation.text.is_stale = true if first != open.animation.text.first
+  open!.animation.text.first = first
+end
+
+pub fn draw(t: Text, screen: !Target)
+  controls.fill(screen!, animation_layout.TEXT, theme.back())
+  controls.outline(screen!, animation_layout.TEXT, 1.0, theme.border())
+  for i in 0..<animation_layout.TEXT_LINES do
+    continue if t.lines[i].len == 0
+    controls.write_in(screen!, t.lines[i].view(), animation_layout.text_line(i), controls.SMALL, theme.text_dim())
+  end
+end

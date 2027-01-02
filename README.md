@@ -7,7 +7,8 @@ palette that code and sprites follow.
 
 Beside it is `anim`, a library of its own that plays animations.
 
-With them comes a tools window, also written in ludo, which changes a game's palette while the game runs.
+With them comes a tools window, also written in ludo, which changes a game's palette while the game runs, and
+plays its animations.
 
 It is an experiment beside [nekomata](https://github.com/nekomata-engine/nekomata), the engine whose
 games are written in Lua, and takes its names from there.
@@ -51,6 +52,12 @@ colours.
 
 [The Palette tab](docs/palette-tab.md) describes all of it: colour ramps, greyscale, the preview of a sprite, adding
 and renaming colours, and your text editor at the same time.
+
+## See a game's animations
+
+The tab *Animation* of the same window plays all animations of a file in `animations/` side by side, as the game
+plays them, with their frames on a ruler and their events. A change that you save in your text editor shows within
+a second. [The Animation tab](docs/animation-tab.md) describes it. It cannot change a file yet.
 
 ## Work on it
 

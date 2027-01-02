@@ -20,10 +20,19 @@ ludo at the same time.
   which sprite is shown, `preview_colours.ludo` colours it, and `preview_view.ludo` draws it.
   `tools/open_file.ludo` has what every editor does with its file: it finds what another program did to it, writes
   it and tells the author. `tools/changes.ludo` has what undo keeps. Both know nothing of palettes.
-  `tools/art.ludo` finds the game's PNGs and hears of their changes, and `tools/art_colours.ludo` counts their
-  colours. `tools/editors.ludo` is the one value with what every tab has open. The scripts in `tools/` are the
-  repository's: `check-window.py` plays the tools and a game in two real windows, for `make window-check`.
-- `docs/palette-tab.md`: the manual of the Palette tab, for authors.
+  `tools/animation/` has the Animation tab: `animations.ludo` is an animation file in hand, `animation_file.ludo`
+  reads it, `animation_document.ludo` has it with what is selected, `animation_editor.ludo` is what the tab has open,
+  `animation_frame.ludo` has the tab's turns in a frame, `animation_layout.ludo` says where everything is,
+  `animation_tab.ludo` calls the parts, and each part has a file with its input and its drawing:
+  `animation_files.ludo` the list, `animation_band.ludo` what plays, `animation_ruler.ludo`, `animation_rows.ludo`,
+  `animation_blocks.ludo` the blocks of a row, `animation_sheet.ludo` the sprites and `animation_text.ludo`.
+  `timeline.ludo` has the maths of the time axis.
+  `tools/scan.ludo` reads the words and numbers of a file's source for both editors, and `tools/names.ludo` says
+  what can be a name. `tools/art.ludo` finds the game's PNGs and hears of their changes, and
+  `tools/art_colours.ludo` counts their colours. `tools/editors.ludo` is the one value with what every
+  tab has open. The scripts in `tools/` are the repository's: `check-window.py` plays the tools and a game in two
+  real windows, for `make window-check`.
+- `docs/palette-tab.md` and `docs/animation-tab.md`: the manuals of the two tabs, for authors.
 - `tests/`: `nekomata.ludo` and `anim.ludo` are the libraries' own test programs. `test_library.c` plays them,
   the example and each mistake that stops with a message, and `test_reload.c` saves files while a game runs.
   `test_tools.c` plays the tools with scripted hands over a folder in memory, in the words of `tools_play.h`.
@@ -45,7 +54,7 @@ ludo at the same time.
 - **add to the tools** → a control knows nothing of what it stands for. Input changes what is open, drawing
   changes nothing. A new editor takes `tools/open_file.ludo` and `tools/changes.ludo`, as the Palette tab
   does. A change to a palette is a command in `palette_document.ludo`. Each feature has a file of its own where it can,
-  as `palette_hex.ludo` has, and a play in `tests/`. What an author sees of it goes in `docs/palette-tab.md`
+  as `palette_hex.ludo` has, and a play in `tests/`. What an author sees of it goes in the tab's manual in `docs/`
 - **change a library** → raise its version line if that version has a tag. Never edit a game's copy
 - **look for a ticket** → they are in this repository; the palette editor is nekomata-engine/nekomata-ludo#2.
   Its spec, and tickets for the language, are in `ludo-lang/ludo`. Write issue numbers in full, as the

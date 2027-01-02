@@ -31,37 +31,58 @@ static void path_of(char *out, const char *file) {
     (void)snprintf(out, PATH, "%s/%s", played_from, file);
 }
 
-const char *rooftops(void) {
-    static char text[8192];
-    char path[PATH];
-    if (text[0] == '\0') {
-        path_of(path, "rooftops_palette.ludo");
-        FILE *file = fopen(path, "rb");
-        if (file == NULL || fread(text, 1, sizeof text - 1, file) == 0) {
-            (void)fprintf(stderr, "cannot read %s\n", path);
-        }
-        if (file != NULL) {
-            (void)fclose(file);
-        }
-    }
-    return text;
-}
-
 static void give_up(const char *why) {
     (void)fprintf(stderr, "%s\n", why);
     exit(1);
 }
 
-const char *rooftops_with(const char *from, const char *to) {
-    static char text[8192];
-    const char *at = strstr(rooftops(), from);
-    if (at == NULL) {
-        give_up("rooftops_with: Rooftops' palette does not have that part");
-        return text;
+enum { LONGEST_TEXT = 8192 };
+
+/* Reads the file once. */
+static const char *text_of(char text[LONGEST_TEXT], const char *file) {
+    char path[PATH];
+    if (text[0] == '\0') {
+        path_of(path, file);
+        FILE *it = fopen(path, "rb");
+        if (it == NULL || fread(text, 1, LONGEST_TEXT - 1, it) == 0) {
+            (void)fprintf(stderr, "cannot read %s\n", path);
+        }
+        if (it != NULL) {
+            (void)fclose(it);
+        }
     }
-    (void)snprintf(text, sizeof text, "%.*s%s%s", (int)(at - rooftops()), rooftops(), to,
-                   at + strlen(from));
     return text;
+}
+
+static const char *text_with(char out[LONGEST_TEXT], const char *text, const char *from,
+                             const char *to) {
+    const char *at = strstr(text, from);
+    if (at == NULL) {
+        give_up("the file that the tests change does not have that part");
+        return out;
+    }
+    (void)snprintf(out, LONGEST_TEXT, "%.*s%s%s", (int)(at - text), text, to, at + strlen(from));
+    return out;
+}
+
+const char *rooftops(void) {
+    static char text[LONGEST_TEXT];
+    return text_of(text, "rooftops_palette.ludo");
+}
+
+const char *rooftops_with(const char *from, const char *to) {
+    static char text[LONGEST_TEXT];
+    return text_with(text, rooftops(), from, to);
+}
+
+const char *cat(void) {
+    static char text[LONGEST_TEXT];
+    return text_of(text, "examples/animation/animations/cat.ludo");
+}
+
+const char *cat_with(const char *from, const char *to) {
+    static char text[LONGEST_TEXT];
+    return text_with(text, cat(), from, to);
 }
 
 /* ---- Engines that tell what the folder has at the end --------------------------------- */

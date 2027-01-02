@@ -1,0 +1,104 @@
+-- What the Animation tab has open: the folder's animation files, one of them, and how it is shown. tools/open_file.ludo
+-- looks at the file.
+--
+-- What its parts do with input, and how they look, is in the files of their own.
+
+use "../open_file.ludo"
+use "../scan.ludo"
+use "../window/message.ludo"
+use "./animation_band.ludo"
+use "./animation_document.ludo"
+use "./animation_file.ludo"
+use "./animation_files.ludo"
+use "./animation_rows.ludo"
+use "./animation_text.ludo"
+use "./animations.ludo"
+use "./timeline.ludo"
+
+const LIBRARY: string = "libs/anim/anim.ludo"
+
+pub type AnimationEditor = struct
+  files:       animation_files.Files = {}
+  file:        open_file.OpenFile = {} -- with no path while there is none
+  document:    animation_document.Document = {} -- with nothing in it, of a file that was not understood
+  why:         TextBuf[scan.LONGEST_REASON] = {} -- it was not
+  has_library: bool = false -- the game has anim, which the files need
+
+  band:        animation_band.Band = {}
+  timeline:    timeline.Timeline = {}
+  first_row:   usize = 0 -- that is shown
+  text:        animation_text.Text = {}
+end
+
+pub fn has_file(e: AnimationEditor) -> bool
+  e.file.path.len > 0
+end
+
+-- Right now, and not only once a second.
+pub fn needs_look(e: AnimationEditor) -> bool
+  not e.files.is_listed or has_file(e) and open_file.is_unread(e.file)
+end
+
+-- Once a second while the tab is shown. The first file opens by itself. Where the open one is gone, the one that has
+-- its place in the list opens.
+pub fn look(e: !AnimationEditor, folder: $.storage.Folder, m: !message.Message)
+  e!.has_library = open_file.is_there(folder, LIBRARY)
+  path := e.file.path
+  animation_files.look(e!.files, folder, path.view())
+  if has_file(e) then
+    look_at_file(e!, folder, m!)
+    return if not open_file.is_missing(e.file)
+  end
+  count := e.files.count
+  if count == 0 then
+    close_file(e!)
+  elseif e.files.at < count then
+    open_file_at(e!, e.files.at)
+  else
+    open_file_at(e!, count - 1)
+  end
+  look_at_file(e!, folder, m!) if has_file(e)
+end
+
+-- Where the file is another than what is open, this starts afresh with it. What the preview and the views show goes
+-- on.
+pub fn look_at_file(e: !AnimationEditor, folder: $.storage.Folder, m: !message.Message)
+  if bytes := open_file.look(folder, e!.file, false, m!) then
+    a: !animations.Animations = {}
+    e!.why.clear()
+    if not open_file.is_missing(e.file) then
+      if animation_file.read(bytes, a!, e!.why) then
+        open_file.understand(e!.file)
+      else
+        a = {}
+      end
+    end
+    animation_document.open(e!.document, a)
+    animation_rows.keep_in_view(e!)
+    animation_band.forget_events(e!.band)
+    e!.text.is_stale = true
+  end
+end
+
+-- What is in it is for the look that follows in the same frame. The speed, and whether all stands still, stay.
+pub fn open_file_at(e: !AnimationEditor, i: usize)
+  path := animation_files.path_of(e.files, i)
+  e!.files.at = i
+  animation_files.bring_into_view(e!.files, i)
+  open_file.open(e!.file, path.view())
+  start_afresh(e!)
+end
+
+fn close_file(e: !AnimationEditor)
+  return if not has_file(e)
+  e!.file = {}
+  start_afresh(e!)
+end
+
+fn start_afresh(e: !AnimationEditor)
+  e!.document = {}
+  e!.why.clear()
+  e!.first_row = 0
+  e!.text = {}
+  animation_band.restart(e!.band)
+end
