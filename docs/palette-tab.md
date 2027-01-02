@@ -117,7 +117,8 @@ only a view. The palette keeps its colours, and the bands show the painted ones 
   40 letters at most. It can be no word of ludo's own, and no other slot's name.
 
 The tools do not touch your code. When you delete or rename a slot that the game uses, its compile errors
-in the terminal name each place, and the game goes on as it was until you have changed them.
+in the terminal name each place, and the game shows the first of them over its picture. It goes on as it was
+until you have changed them all.
 
 ## The preview
 
