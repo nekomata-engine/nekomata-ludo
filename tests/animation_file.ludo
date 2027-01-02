@@ -1,4 +1,4 @@
--- What the tools read as an animation file, and what they refuse with its reason.
+-- What the tools read as an animation file, what they refuse with its reason, and what they write.
 -- test_tools_animation_file.c plays this beside a copy of the tools.
 
 use "anim"
@@ -50,7 +50,8 @@ fn the_form_of_the_editor()
   $.assert(letters.is_same(a.names[1].text.view(), "bonk") and bonk.mode == anim.Mode.once, "the second")
   $.assert(bonk.first == 2 and bonk.count == 1, "and its frame")
   $.assert(a.frames[0].sprite == 3 and a.frames[0].ms == 125, "a frame")
-  $.assert(letters.is_same(a.events[0].text.view(), "step") and a.events[1].text.len == 0, "and an event")
+  $.assert(letters.is_same(animations.event_at(a.events, a.event_of[0]), "step"), "and an event")
+  $.assert(a.event_of[1] == animations.NO_EVENT, "and none")
   $.assert(a.frames[2].sprite == 7 and a.frames[2].ms == 300, "and the last frame")
 end
 the_form_of_the_editor()
@@ -165,7 +166,58 @@ fn files_that_are_too_large()
     many!.append(format(room!, "{ name = \"a{}\", first = 0, count = 0 },", i))
   end
   expect_refused(many.view(), "line 2: the tools have room for 64 animations in a file")
+  many!.clear()
+  many!.append("use \"anim\"\npub const ANIMATIONS: [1]anim.Animation = { { name = \"a\", first = 0, count = 65 } }\npub const FRAMES: [65]anim.AnimationFrame = {")
+  for i in 0 as u32..<65 do
+    many!.append(format(room!, "{ sprite = 1, ms = 1, event = \"e{}\" },", i))
+  end
+  expect_refused(many.view(), "line 3: the tools have room for 64 different events in a file")
 end
 files_that_are_too_large()
 
-$.print("an animation file is read as it should be")
+fn expect_written(a: animations.Animations, want: []u8)
+  out: !TextBuf[animation_file.LONGEST_FILE] = {}
+  animation_file.write(a, out!)
+  $.print(out.view()) if not letters.is_same(out.view(), want)
+  $.assert(letters.is_same(out.view(), want), "this file is written")
+end
+
+const TWO_ANIMATIONS: string = "use \"anim\"\n\npub const WALK: usize = 0\npub const BONK_2: usize = 1\n\npub const STEP_EVENT: string = \"step\"\npub const A_HIT_EVENT: string = \"a_hit\"\n\npub const ANIMATIONS: [2]anim.Animation = {\n  { name = \"walk\", first = 0, count = 2 },\n  { name = \"bonk_2\", mode = anim.Mode.once, first = 2, count = 2 },\n}\n\npub const FRAMES: [4]anim.AnimationFrame = {\n  { sprite = 3, ms = 125, event = \"step\" },\n  { sprite = 4, ms = 125 },\n  { sprite = 7, ms = 300, event = \"a_hit\" },\n  { sprite = 4294967295, ms = 4294967295, event = \"step\" },\n}\n"
+const NO_FRAMES: string = "use \"anim\"\n\npub const IDLE: usize = 0\n\npub const ANIMATIONS: [1]anim.Animation = {\n  { name = \"idle\", first = 0, count = 0 },\n}\n\npub const FRAMES: [0]anim.AnimationFrame = {}\n"
+const NOTHING: string = "use \"anim\"\n\npub const ANIMATIONS: [0]anim.Animation = {}\n\npub const FRAMES: [0]anim.AnimationFrame = {}\n"
+
+fn what_was_written_is_read_and_written_again()
+  expect_written(expect_read(TWO_ANIMATIONS), TWO_ANIMATIONS)
+  expect_written(expect_read(NO_FRAMES), NO_FRAMES)
+  expect_written(expect_read(NOTHING), NOTHING)
+  -- Constants that are missing are made, and comments are lost.
+  expect_written(expect_read("use \"anim\" -- mine\npub const ANIMATIONS: [1]anim.Animation = { { count = 0, first = 0, name = \"idle\" } } pub const FRAMES: [0]anim.AnimationFrame = {}"),
+                 NO_FRAMES)
+end
+what_was_written_is_read_and_written_again()
+
+-- The writer has room for the longest file that there can be.
+fn the_longest_file()
+  a: !animations.Animations = { count = animations.MOST, frame_count = animations.MOST_FRAMES,
+                                event_count = animations.MOST_EVENTS }
+  for i in 0..<animations.MOST do
+    room: ![animations.LONGEST_NAME]u8 = { [_] = 0x78 }
+    room![0] = 0x61 + (i / 8) as u8
+    room![1] = 0x61 + (i % 8) as u8
+    a!.names[i] = animations.named(room)
+    room![2] = 0x79
+    a!.events[i] = animations.named(room)
+    a!.animations[i] = { name = "", mode = anim.Mode.once, first = 0, count = 16 }
+  end
+  for i in 0..<animations.MOST_FRAMES do
+    a!.frames[i] = { sprite = 4294967295, ms = 4294967295 }
+    a!.event_of[i] = i % animations.MOST_EVENTS
+  end
+  animations.correct_first(a!)
+  out: !TextBuf[animation_file.LONGEST_FILE] = {}
+  animation_file.write(a, out!)
+  $.assert(animations.is_same(expect_read(out.view()), a), "and it is read again")
+end
+the_longest_file()
+
+$.print("an animation file is read and written as it should be")

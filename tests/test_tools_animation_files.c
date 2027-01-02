@@ -177,7 +177,7 @@ static void check_what_is_missing_is_said(void) {
                  "pub const FRAMES: [0]anim.AnimationFrame = {}\n"}};
     const char *const says[] = {
         written("0 animations in animations/new.ludo", 30, 99, 16, DIM),
-        written("this file has no animations", 243, 244, 8, MUTED),
+        written("this file has no animations", 431, 253, 16, MUTED),
     };
     LUDO_CHECK(tab_plays(script, COUNT(script), 3, nothing_in_it, COUNT(nothing_in_it), says,
                          COUNT(says)));

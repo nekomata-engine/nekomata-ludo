@@ -10,6 +10,7 @@ pub const PANEL: controls.Box = { x = 20.0, y = 70.0, w = 1240.0, h = 630.0 }
 
 -- What the tab has open, and below it what is wrong with it.
 pub const INTRO: controls.Box = { x = 30.0, y = 99.0, w = 850.0, h = 16.0 }
+pub const NOT_SAVED: controls.Box = { x = 890.0, y = 99.0, w = 144.0, h = 16.0 }
 pub const WHY:   controls.Box = { x = 30.0, y = 119.0, w = 850.0, h = 8.0 }
 
 -- Below all of it: what the mouse and the keys do.
@@ -35,8 +36,7 @@ pub fn file_name(b: controls.Box) -> controls.Box
 end
 
 -- ---------------------------------------------------------------------------
--- The band: every animation as it plays, and what makes them play. Between the two is room for buttons, 240
--- wide from 738 on.
+-- The band: every animation as it plays, what changes a whole animation, and what makes them play.
 -- ---------------------------------------------------------------------------
 
 pub const AREA: controls.Box = { x = 235.0, y = 130.0, w = 1015.0, h = 538.0 } -- all that is beside the files
@@ -56,6 +56,19 @@ end
 pub fn preview_event(i: usize) -> controls.Box
   { x = AREA.x + i as f32 * PREVIEW_W, y = AREA.y + 71.0, w = PREVIEW_W - 6.0, h = 8.0 }
 end
+
+-- What is done to the selected animation, and undo.
+pub const UNDO:     controls.Box = { x = 738.0, y = 130.0, w = 88.0, h = 26.0 }
+pub const REVERSE:  controls.Box = { x = 832.0, y = 130.0, w = 146.0, h = 26.0 }
+pub const RATE:     controls.Box = { x = 928.0, y = 167.0, w = 50.0, h = 16.0 } -- what the numbers beside it are
+pub const EVEN_OUT: controls.Box = { x = 738.0, y = 194.0, w = 240.0, h = 26.0 }
+
+pub const RATE_BUTTONS: [4]controls.Box = {
+  { x = 738.0, y = 162.0, w = 44.0, h = 26.0 },
+  { x = 784.0, y = 162.0, w = 44.0, h = 26.0 },
+  { x = 830.0, y = 162.0, w = 44.0, h = 26.0 },
+  { x = 876.0, y = 162.0, w = 44.0, h = 26.0 },
+}
 
 pub const PLAY:    controls.Box = { x = 988.0, y = 130.0, w = 110.0, h = 30.0 }
 pub const RESTART: controls.Box = { x = 1108.0, y = 130.0, w = 142.0, h = 30.0 }
@@ -81,13 +94,33 @@ pub fn row(i: usize) -> controls.Box
   { x = AREA.x, y = RULER.y + RULER.h + i as f32 * ROW_H, w = AREA.w, h = ROW_H - 2.0 }
 end
 
--- In a row: the animation's name, and below it how it plays, with room for buttons beside that.
+-- In a row: the animation's name, and below it how it plays, with the other buttons beside that.
 pub fn row_name(r: controls.Box) -> controls.Box
   { x = r.x + 8.0, y = r.y + 4.0, w = RULER.x - r.x - 14.0, h = 16.0 }
 end
 
 pub fn row_mode(r: controls.Box) -> controls.Box
   { x = r.x + 8.0, y = r.y + 24.0, w = 40.0, h = 14.0 }
+end
+
+pub const ROW_BUTTONS: usize = 3
+
+pub fn row_button(r: controls.Box, i: usize) -> controls.Box
+  { x = r.x + 51.0 + i as f32 * 33.0, y = r.y + 24.0, w = 30.0, h = 14.0 }
+end
+
+-- Over the name while it is typed. What is said about it is at the right of the box, over the blocks.
+pub fn row_field(r: controls.Box) -> controls.Box
+  { x = r.x + 2.0, y = r.y + 2.0, w = RULER.x - r.x + 60.0, h = 30.0 }
+end
+
+pub fn beside_field(field: controls.Box) -> controls.Box
+  { x = field.x + field.w, y = field.y, w = AREA.x + AREA.w - field.x - field.w, h = field.h }
+end
+
+-- In the row after the last one.
+pub fn add(r: controls.Box) -> controls.Box
+  { x = r.x + 6.0, y = r.y + 6.0, w = RULER.x - r.x - 12.0, h = 30.0 }
 end
 
 -- The blocks' part of a row.

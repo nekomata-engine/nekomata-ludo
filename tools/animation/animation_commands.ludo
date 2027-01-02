@@ -1,0 +1,109 @@
+-- The commands that change whole animations. Each is one change of animation_document.ludo, or a part of the one that
+-- is under way. `number` is an animation's index, and there must be one.
+
+use "anim"
+use "./animation_document.ludo"
+use "./animations.ludo"
+
+-- At the end, with no frames, as a loop. It has a name for which `animations.why_no_new_animation_name` has no reason.
+-- It is selected then. A file that is full stays as it is.
+pub fn add(d: !animation_document.Document, name: []u8)
+  return if d.animations.count == animations.MOST
+  is_alone := animation_document.begin_change(d!)
+  return if not d.changes.is_changing
+  i := d.animations.count
+  d!.animations.animations[i] = { name = "", first = d.animations.frame_count, count = 0 }
+  d!.animations.names[i] = animations.named(name)
+  d!.animations.count += 1
+  animation_document.select(d!, i)
+  animation_document.finish_change(d!) if is_alone
+end
+
+-- To a name as in `add`.
+pub fn rename(d: !animation_document.Document, number: usize, name: []u8)
+  is_alone := animation_document.begin_change(d!)
+  return if not d.changes.is_changing
+  d!.animations.names[number] = animations.named(name)
+  animation_document.finish_change(d!) if is_alone
+end
+
+-- Puts a copy after it, with a name that is free, and selects it. Where the file has no room for it, all stays as
+-- it is.
+pub fn duplicate(d: !animation_document.Document, number: usize)
+  count := d.animations.animations[number].count
+  return if d.animations.count == animations.MOST or count > animations.MOST_FRAMES - d.animations.frame_count
+  is_alone := animation_document.begin_change(d!)
+  return if not d.changes.is_changing
+  name := d.animations.names[number]
+  copy := animations.copy_name(d.animations, name.text.view())
+  i := d.animations.count
+  while i > number + 1 do
+    d!.animations.animations[i] = d.animations.animations[i - 1]
+    d!.animations.names[i] = d.animations.names[i - 1]
+    i -= 1
+  end
+  d!.animations.animations[i] = { name = "", mode = d.animations.animations[number].mode, count = 0, first = 0 }
+  d!.animations.names[i] = copy
+  d!.animations.count += 1
+  animations.correct_first(d!.animations)
+  animations.insert_frames(d!.animations, i, 0, count)
+  from := d.animations.animations[number].first
+  for place in from..<from + count do
+    d!.animations.frames[place + count] = d.animations.frames[place]
+    d!.animations.event_of[place + count] = d.animations.event_of[place]
+  end
+  animation_document.select(d!, i)
+  animation_document.finish_change(d!) if is_alone
+end
+
+-- The next one is selected then, or the last. The only one stays.
+pub fn delete(d: !animation_document.Document, number: usize)
+  return if d.animations.count == 1
+  is_alone := animation_document.begin_change(d!)
+  return if not d.changes.is_changing
+  animations.remove_frames(d!.animations, number, 0, d.animations.animations[number].count)
+  for i in number + 1..<d.animations.count do
+    d!.animations.animations[i - 1] = d.animations.animations[i]
+    d!.animations.names[i - 1] = d.animations.names[i]
+  end
+  d!.animations.count -= 1
+  d!.selected = number
+  d!.selected_frame = none
+  animation_document.finish_change(d!) if is_alone
+end
+
+pub fn set_mode(d: !animation_document.Document, number: usize, mode: anim.Mode)
+  is_alone := animation_document.begin_change(d!)
+  return if not d.changes.is_changing
+  d!.animations.animations[number].mode = mode
+  animation_document.finish_change(d!) if is_alone
+end
+
+-- The frames in the other order, each with its event.
+pub fn reverse(d: !animation_document.Document, number: usize)
+  is_alone := animation_document.begin_change(d!)
+  return if not d.changes.is_changing
+  it := d.animations.animations[number]
+  for i in 0..<it.count / 2 do
+    low   := it.first + i
+    high  := it.first + it.count - 1 - i
+    moved := d.animations.frames[low]
+    event := d.animations.event_of[low]
+    d!.animations.frames[low] = d.animations.frames[high]
+    d!.animations.event_of[low] = d.animations.event_of[high]
+    d!.animations.frames[high] = moved
+    d!.animations.event_of[high] = event
+  end
+  animation_document.finish_change(d!) if is_alone
+end
+
+-- Each frame lasts as long as one does at so many a second.
+pub fn even_out(d: !animation_document.Document, number: usize, rate: u32)
+  is_alone := animation_document.begin_change(d!)
+  return if not d.changes.is_changing
+  it := d.animations.animations[number]
+  for place in it.first..<it.first + it.count do
+    d!.animations.frames[place].ms = (1000 + rate / 2) / rate
+  end
+  animation_document.finish_change(d!) if is_alone
+end

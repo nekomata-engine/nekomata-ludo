@@ -196,6 +196,8 @@ end
 pub type Button = struct
   is_on:  bool = false -- it stands for a choice, and that is the one in use
   is_off: bool = false -- it cannot be used now, which the input has to ask for itself
+  is_danger: bool = false -- it takes something away
+  size:   f32 = LARGE -- of its letters
 end
 
 pub fn draw_button(screen: !Target, w: Window, b: Box, text: []u8, button: Button)
@@ -205,11 +207,12 @@ pub fn draw_button(screen: !Target, w: Window, b: Box, text: []u8, button: Butto
   edge: $.Color = theme.border()
   edge = theme.accent() if down or not button.is_off and is_hovered(w, b)
   colour: $.Color = theme.text()
+  colour = theme.danger() if button.is_danger
   colour = theme.text_muted() if button.is_off
   colour = theme.on_accent() if down
   fill(screen!, b, ground)
   outline(screen!, b, 1.0, edge)
-  write_in_middle(screen!, text, b, LARGE, colour)
+  write_in_middle(screen!, text, b, button.size, colour)
 end
 
 const TABS_AT: f32 = 20.0 -- from the window's left and top

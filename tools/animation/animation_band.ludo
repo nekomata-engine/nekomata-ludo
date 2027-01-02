@@ -78,11 +78,11 @@ pub fn play(e: !animation_editor.AnimationEditor)
   frames  := e.document.animations.frames[0..<e.document.animations.frame_count]
   happened: ![animation_layout.PREVIEWS]?usize = { [_] = none }
   for i in 0..<shown(playing.len) do
-    happened![i] = last_event(playing, frames, e.document.animations.events[0..<frames.len], i, from, to)
+    happened![i] = last_event(playing, frames, e.document.animations.event_of[0..<frames.len], i, from, to)
   end
   for i in 0..<animation_layout.PREVIEWS do
     if place := happened[i] then
-      e!.band.flashes[i] = { event = e.document.animations.events[place], turns = FLASH }
+      e!.band.flashes[i] = { event = e.document.animations.events[e.document.animations.event_of[place]], turns = FLASH }
     end
   end
 end
@@ -93,14 +93,14 @@ fn shown(count: usize) -> usize
 end
 
 -- The animation frame whose event happened last in this time: back from the one that is shown at its end, and round.
-fn last_event(playing: []anim.Animation, frames: []anim.AnimationFrame, events: []animations.Name, number: usize,
-              from: f64, to: f64) -> ?usize
+fn last_event(playing: []anim.Animation, frames: []anim.AnimationFrame, event_of: []usize, number: usize, from: f64,
+              to: f64) -> ?usize
   return none unless now := anim.frame_at(playing, frames, number, to)
   first := playing[number].first
   count := playing[number].count
   for i in 0..<count do
     place := first + (now - first + count - i) % count
-    continue if events[place].text.len == 0
+    continue if event_of[place] == animations.NO_EVENT
     return place if anim.starts_between(playing, frames, number, place, from, to) > 0
   end
   return none

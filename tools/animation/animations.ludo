@@ -3,13 +3,17 @@
 --
 -- The two lists are the library's own, as in the file, so that its functions can play them as they stand: take a view
 -- of each. The names and the animation events are beside them, as the library's texts can only be written in a
--- program's source. An item and its text have one place and have to move together.
+-- program's source. `animations[i]` has the name `names[i]`, and `frames[i]` the event `event_of[i]`, which is a place
+-- in `events` or `NO_EVENT`. What is at one place has to move together, as `insert_frames` and `remove_frames` do.
+--
+-- `events` has each name once, in the order in which the frames have them first. `tidy_events` makes it so again.
 --
 -- The animation frames of the first animation come first, then those of the second, and so on, with none between two
 -- and none left over.
 --
 -- ludo's interpreter copies a struct that is passed or named, and this is a large one. What is called often takes
--- the views that it needs.
+-- the views that it needs. A text is the worst, with a value for each letter that it has room for, so the frames have
+-- none of their own.
 
 use "anim"
 use "../letters.ludo"
@@ -17,10 +21,19 @@ use "../names.ludo"
 
 pub const MOST:         usize = 64
 pub const MOST_FRAMES:  usize = 1024 -- of all animations of a file
+pub const MOST_EVENTS:  usize = 64 -- different ones
 pub const LONGEST_NAME: usize = names.LONGEST
+
+pub const NO_EVENT: usize = MOST_EVENTS
 
 pub type Name = struct
   text: TextBuf[LONGEST_NAME] = {}
+end
+
+pub fn named(text: []u8) -> Name
+  name: !Name = {}
+  name!.text.append(text)
+  name
 end
 
 pub type Animations = struct
@@ -28,8 +41,10 @@ pub type Animations = struct
   names:       [MOST]Name = { [_] = {} }
   count:       usize = 0
   frames:      [MOST_FRAMES]anim.AnimationFrame = { [_] = { sprite = 1, ms = 1 } } -- nor is their `event`
-  events:      [MOST_FRAMES]Name = { [_] = {} } -- or nothing
+  event_of:    [MOST_FRAMES]usize = { [_] = NO_EVENT }
   frame_count: usize = 0
+  events:      [MOST_EVENTS]Name = { [_] = {} }
+  event_count: usize = 0
 end
 
 -- The animation of this name.
@@ -48,6 +63,109 @@ pub fn length_ms(it: anim.Animation, frames: []anim.AnimationFrame) -> u64
   total
 end
 
+-- Whether both make the same file.
+pub fn is_same(a: Animations, b: Animations) -> bool
+  return false if a.count != b.count or a.frame_count != b.frame_count
+  for i in 0..<a.count do
+    return false if a.animations[i].count != b.animations[i].count or a.animations[i].mode != b.animations[i].mode
+    return false if not letters.is_same(a.names[i].text.view(), b.names[i].text.view())
+  end
+  for i in 0..<a.frame_count do
+    return false if a.frames[i].sprite != b.frames[i].sprite or a.frames[i].ms != b.frames[i].ms
+    return false if not letters.is_same(event_at(a.events, a.event_of[i]), event_at(b.events, b.event_of[i]))
+  end
+  true
+end
+
+-- ---------------------------------------------------------------------------
+-- Animation frames
+-- ---------------------------------------------------------------------------
+
+-- Makes room for so many in an animation, before its frame `at`, or at its end where `at` is its `count`. They are to
+-- be filled, and have no event. The caller asks first whether there is room for them.
+pub fn insert_frames(a: !Animations, number: usize, at: usize, count: usize)
+  from := a.animations[number].first + at
+  i := a.frame_count
+  while i > from do
+    i -= 1
+    a!.frames[i + count] = a.frames[i]
+    a!.event_of[i + count] = a.event_of[i]
+  end
+  for j in from..<from + count do
+    a!.frames[j] = { sprite = 1, ms = 1 }
+    a!.event_of[j] = NO_EVENT
+  end
+  a!.animations[number].count += count
+  a!.frame_count += count
+  correct_first(a!)
+end
+
+pub fn remove_frames(a: !Animations, number: usize, at: usize, count: usize)
+  from := a.animations[number].first + at
+  for i in from..<a.frame_count - count do
+    a!.frames[i] = a.frames[i + count]
+    a!.event_of[i] = a.event_of[i + count]
+  end
+  a!.animations[number].count -= count
+  a!.frame_count -= count
+  correct_first(a!)
+end
+
+-- To be called after the animations or their `count` changed.
+pub fn correct_first(a: !Animations)
+  first: usize = 0
+  for i in 0..<a.count do
+    a!.animations[i].first = first
+    first += a.animations[i].count
+  end
+end
+
+-- ---------------------------------------------------------------------------
+-- Animation events
+-- ---------------------------------------------------------------------------
+
+-- The name of the event at this place of `events`, or nothing for `NO_EVENT`.
+pub fn event_at(events: []Name, place: usize) -> []u8
+  return "" if place == NO_EVENT
+  events[place].text.view()
+end
+
+pub fn find_event(a: Animations, event: []u8) -> ?usize
+  for i in 0..<a.event_count do
+    return i if letters.is_same(a.events[i].text.view(), event)
+  end
+  return none
+end
+
+-- The place of this name, for `event_of`, and a new one where no frame had it. None where there is no room for it.
+pub fn take_event(a: !Animations, event: []u8) -> ?usize
+  if i := find_event(a, event) then
+    return i
+  end
+  return none if a.event_count == MOST_EVENTS
+  a!.events[a.event_count] = named(event)
+  a!.event_count += 1
+  return a.event_count - 1
+end
+
+-- Takes away the events that no frame has any more, and puts the others in the order of the frames.
+pub fn tidy_events(a: !Animations)
+  before := a.events
+  places: ![MOST_EVENTS]usize = { [_] = NO_EVENT } -- where each is from now on
+  count: usize = 0
+  for i in 0..<a.frame_count do
+    was := a.event_of[i]
+    continue if was == NO_EVENT
+    if places[was] == NO_EVENT then
+      places![was] = count
+      a!.events[count] = before[was]
+      count += 1
+    end
+    a!.event_of[i] = places[was]
+  end
+  a!.event_count = count
+end
+
 -- ---------------------------------------------------------------------------
 -- Names
 -- ---------------------------------------------------------------------------
@@ -59,6 +177,15 @@ const EVENT_ENDING: string = "_event"
 fn capital(byte: u8) -> u8
   return byte - 0x20 if byte >= 0x61 and byte <= 0x7a
   byte
+end
+
+-- The constant of the animation with this name. An event's has `_EVENT` after it.
+pub fn constant_of(name: []u8) -> Name
+  letters_up: ![LONGEST_NAME]u8 = { [_] = 0 }
+  for i in 0..<name.len do
+    letters_up![i] = capital(name[i])
+  end
+  named(letters_up[0..<name.len])
 end
 
 -- Whether this is the constant of the animation with this name.
@@ -76,15 +203,23 @@ pub fn is_event_constant(text: []u8, event: []u8) -> bool
   is_constant(text[0..<event.len], event) and is_constant(text[event.len..<text.len], EVENT_ENDING)
 end
 
--- Why neither an animation nor an event can have this name, or nothing.
-pub fn why_no_name(name: []u8) -> ?string
-  return "a name has a letter at least" if name.len == 0
-  return "a name begins with a letter or _" if letters.is_digit(name[0])
+-- Why no name of an animation or an event can begin with this, or nothing: no more letters could make it right.
+pub fn why_no_beginning(name: []u8) -> ?string
+  return "a name begins with a letter or _" if name.len > 0 and letters.is_digit(name[0])
   for byte in name do
     return "a name has only small letters, digits and _" unless letters.is_letter(byte) or letters.is_digit(byte)
     return "a name has only small letters, digits and _" if byte >= 0x41 and byte <= 0x5a
   end
   return "a name has 40 letters at most" if name.len > LONGEST_NAME
+  return none
+end
+
+-- Why neither an animation nor an event can have this name, or nothing.
+pub fn why_no_name(name: []u8) -> ?string
+  return "a name has a letter at least" if name.len == 0
+  if reason := why_no_beginning(name) then
+    return reason
+  end
   return "_ alone is no name" if letters.is_same(name, "_")
   return none
 end
@@ -102,4 +237,55 @@ end
 pub fn has_constant_of(name: []u8, event: []u8) -> bool
   return false if name.len != event.len + EVENT_ENDING.len
   letters.is_same(name[0..<event.len], event) and letters.is_same(name[event.len..<name.len], EVENT_ENDING)
+end
+
+-- Why this animation can have no such name here, or nothing. A new one has `renamed` as none.
+pub fn why_no_new_animation_name(a: Animations, renamed: ?usize, name: []u8) -> ?string
+  if reason := why_no_animation_name(name) then
+    return reason
+  end
+  if other := find(a, name) then
+    return "another animation has this name" if other != (renamed or MOST)
+  end
+  for i in 0..<a.event_count do
+    return "an animation event has the constant of this name" if has_constant_of(name, a.events[i].text.view())
+  end
+  return none
+end
+
+-- For a copy of `walk` that is `walk_copy`, or `walk_copy_2` and so on where that is taken. A copy of a copy is
+-- counted on. A long name is cut, so that the ending has room.
+pub fn copy_name(a: Animations, name: []u8) -> Name
+  stem := name[0..<stem_len(name)]
+  room: ![24]u8 = { [_] = 0 }
+  number: u32 = 1
+  while true do
+    ending := format(room!, "_copy")
+    ending = format(room!, "_copy_{}", number) if number > 1
+    kept := stem.len
+    kept = LONGEST_NAME - ending.len if kept > LONGEST_NAME - ending.len
+    copy: !Name = named(stem[0..<kept])
+    copy!.text.append(ending)
+    if _taken := find(a, copy.text.view()) then
+      number += 1
+    else
+      return copy
+    end
+  end
+  {}
+end
+
+-- So much of a name is before its `_copy` or `_copy_2`, or all of it.
+fn stem_len(name: []u8) -> usize
+  to := name.len
+  while to > 0 and letters.is_digit(name[to - 1]) do
+    to -= 1
+  end
+  if to < name.len then
+    return name.len if to == 0 or name[to - 1] != 0x5f
+    to -= 1
+  end
+  ending := "_copy"
+  return name.len if to < ending.len or not letters.is_same(name[to - ending.len..<to], ending)
+  to - ending.len
 end

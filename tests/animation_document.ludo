@@ -1,0 +1,248 @@
+-- The commands that change whole animations, and their undo. test_tools_animation_file.c plays this beside a copy of
+-- the tools.
+
+use "anim"
+use "./tools/animation/animation_commands.ludo"
+use "./tools/animation/animation_document.ludo"
+use "./tools/animation/animations.ludo"
+use "./tools/letters.ludo"
+
+type Hand = struct
+  d:       animation_document.Document = {}
+  history: animation_document.History = {}
+end
+
+fn add_frame(a: !animations.Animations, sprite: usize, ms: u32, event: []u8)
+  number := a.count - 1
+  animations.insert_frames(a!, number, a.animations[number].count, 1)
+  place := a.frame_count - 1
+  a!.frames[place] = { sprite = sprite, ms = ms }
+  a!.event_of[place] = animations.take_event(a!, event) or 0 if event.len > 0
+end
+
+-- `walk` with the sprites 1, 2, 3 and then `bonk` with 4, 5.
+fn start() -> animations.Animations
+  a: !animations.Animations = { count = 1 }
+  a!.names[0] = animations.named("walk")
+  add_frame(a!, 1, 100, "step")
+  add_frame(a!, 2, 110, "")
+  add_frame(a!, 3, 120, "land")
+  a!.names[1] = animations.named("bonk")
+  a!.count = 2
+  animations.correct_first(a!)
+  a!.animations[1].mode = anim.Mode.once
+  add_frame(a!, 4, 130, "step")
+  add_frame(a!, 5, 140, "")
+  a
+end
+
+fn begin() -> Hand
+  t: !Hand = {}
+  animation_document.open(t!.d, start(), true)
+  keep(t!)
+  t
+end
+
+-- As in the file, such as "walk 1step 2 3land | bonk once 4step 5".
+fn expect(t: Hand, want: []u8, why: string)
+  out:  !TextBuf[1000] = {}
+  room: ![120]u8 = { [_] = 0 }
+  for i in 0..<t.d.animations.count do
+    it := t.d.animations.animations[i]
+    out!.append(" | ") if i > 0
+    out!.append(t.d.animations.names[i].text.view())
+    out!.append(" once") if it.mode == anim.Mode.once
+    for place in it.first..<it.first + it.count do
+      out!.append(format(room!, " {}{}", t.d.animations.frames[place].sprite,
+                         animations.event_at(t.d.animations.events, t.d.animations.event_of[place])))
+    end
+  end
+  said: ![1200]u8 = { [_] = 0 }
+  $.assert(letters.is_same(out.view(), want), format(said!, "{}: it is {}", why, out.view()))
+end
+
+-- As at the end of a frame.
+fn keep(t: !Hand)
+  _was_taken := animation_document.keep(t!.d, t!.history)
+end
+
+fn undo(t: !Hand)
+  animation_document.undo(t!.d)
+  $.assert(animation_document.keep(t!.d, t!.history), "there is a step to take back")
+end
+
+const START: string = "walk 1step 2 3land | bonk once 4step 5"
+
+fn commands()
+  t: !Hand = begin()
+  expect(t, START, "the start")
+  $.assert(not t.d.can_undo, "nothing to take back yet")
+  t!.d.selected_frame = 1
+
+  animation_commands.reverse(t!.d, 0)
+  keep(t!)
+  expect(t, "walk 3land 2 1step | bonk once 4step 5", "an event goes with its frame")
+  $.assert(letters.is_same(t.d.animations.events[0].text.view(), "land"), "the events are in the order of the frames")
+
+  animation_commands.duplicate(t!.d, 0)
+  keep(t!)
+  expect(t, "walk 3land 2 1step | walk_copy 3land 2 1step | bonk once 4step 5", "a copy is after it")
+  selected := t.d.selected_frame or 99
+  $.assert(t.d.selected == 1 and selected == 99, "and is selected, with no frame")
+
+  animation_commands.duplicate(t!.d, 1)
+  keep(t!)
+  $.assert(letters.is_same(t.d.animations.names[2].text.view(), "walk_copy_2"), "a copy of a copy is counted on")
+
+  animation_commands.delete(t!.d, 0)
+  keep(t!)
+  expect(t, "walk_copy 3land 2 1step | walk_copy_2 3land 2 1step | bonk once 4step 5", "the first goes")
+
+  animation_commands.add(t!.d, "idle")
+  animation_commands.set_mode(t!.d, 3, anim.Mode.once)
+  keep(t!)
+  expect(t, "walk_copy 3land 2 1step | walk_copy_2 3land 2 1step | bonk once 4step 5 | idle",
+         "a second change in one frame is refused")
+  $.assert(t.d.selected == 3, "a new one is selected")
+
+  animation_commands.set_mode(t!.d, 2, anim.Mode.loop)
+  keep(t!)
+  animation_commands.rename(t!.d, 2, "hit")
+  keep(t!)
+  expect(t, "walk_copy 3land 2 1step | walk_copy_2 3land 2 1step | hit 4step 5 | idle", "a mode and a name")
+
+  for _i in 0 as u32..<7 do
+    undo(t!)
+  end
+  expect(t, START, "all is taken back")
+  selected = t.d.selected_frame or 99
+  $.assert(t.d.selected == 0 and selected == 1 and not t.d.can_undo, "and the same is selected as then")
+end
+commands()
+
+fn times()
+  rates:  [4]u32 = { 6, 8, 12, 24 }
+  wanted: [4]u32 = { 167, 125, 83, 42 }
+  for i in 0..<rates.len do
+    t: !Hand = begin()
+    animation_commands.even_out(t!.d, 1, rates[i])
+    $.assert(t.d.animations.frames[3].ms == wanted[i] and t.d.animations.frames[4].ms == wanted[i], "each frame of it")
+    $.assert(t.d.animations.frames[2].ms == 120, "and no other")
+  end
+end
+times()
+
+-- It is no step, and nothing is to be saved.
+fn what_changes_nothing()
+  t: !Hand = begin()
+  animation_commands.rename(t!.d, 0, "walk")
+  $.assert(not t.d.changes.is_unsaved and not animation_document.needs_history(t.d), "the same name")
+  animation_commands.set_mode(t!.d, 0, anim.Mode.loop)
+  $.assert(not t.d.changes.is_unsaved, "the same mode")
+  animation_commands.delete(t!.d, 1)
+  keep(t!)
+  animation_commands.delete(t!.d, 0)
+  expect(t, "walk 1step 2 3land", "the only one stays")
+end
+what_changes_nothing()
+
+-- A drag gives a command in each frame.
+fn a_change_of_several_frames()
+  t: !Hand = begin()
+  $.assert(animation_document.begin_change(t!.d), "it begins")
+  animation_commands.reverse(t!.d, 1)
+  animation_document.undo(t!.d)
+  $.assert(not animation_document.needs_history(t.d), "it cannot be taken back while it is under way")
+  animation_commands.rename(t!.d, 1, "hit")
+  animation_document.finish_change(t!.d)
+  keep(t!)
+  expect(t, "walk 1step 2 3land | hit once 5 4step", "both")
+  undo(t!)
+  expect(t, START, "in one step")
+end
+a_change_of_several_frames()
+
+-- An event that no frame has any more is gone, also from the list.
+fn events_go_with_their_frames()
+  t: !Hand = begin()
+  animation_commands.delete(t!.d, 0)
+  $.assert(t.d.animations.event_count == 1, "one event is left")
+  $.assert(t.d.animations.event_of[0] == 0 and t.d.animations.frame_count == 2, "the first frame has it")
+end
+events_go_with_their_frames()
+
+fn expect_copy(name: []u8, want: []u8)
+  a: !animations.Animations = { count = 3 }
+  a!.names[0] = animations.named(name)
+  a!.names[1] = animations.named("run_copy")
+  a!.names[2] = animations.named("run_copy_3")
+  copy := animations.copy_name(a, name)
+  room: ![120]u8 = { [_] = 0 }
+  $.assert(letters.is_same(copy.text.view(), want), format(room!, "{} and not {}", want, copy.text.view()))
+end
+
+fn names_of_copies()
+  expect_copy("walk", "walk_copy")
+  expect_copy("walk_2", "walk_2_copy")
+  expect_copy("walk_copy", "walk_copy_2")
+  expect_copy("walk_copy_7", "walk_copy")
+  expect_copy("walk_copy_", "walk_copy__copy")
+  expect_copy("walk_copy2", "walk_copy2_copy")
+  expect_copy("7", "7_copy")
+  expect_copy("run", "run_copy_2")
+  expect_copy("abcdefghijabcdefghijabcdefghijabcdefghij", "abcdefghijabcdefghijabcdefghijabcde_copy")
+end
+names_of_copies()
+
+fn expect_no_name(renamed: ?usize, name: []u8, want: []u8)
+  reason := animations.why_no_new_animation_name(start(), renamed, name) or "it is one"
+  $.assert(letters.is_same(reason, want), reason)
+end
+
+fn names_that_are_refused()
+  expect_no_name(none, "walk", "another animation has this name")
+  expect_no_name(1, "walk", "another animation has this name")
+  expect_no_name(0, "walk", "it is one")
+  expect_no_name(0, "step", "it is one")
+  expect_no_name(0, "step_event", "an animation event has the constant of this name")
+  expect_no_name(0, "hop_event", "it is one")
+  expect_no_name(none, "frames", "the animation file itself uses this name")
+  expect_no_name(none, "", "a name has a letter at least")
+end
+names_that_are_refused()
+
+-- The one that was selected is so still, by its name.
+fn another_file_from_outside()
+  t: !Hand = begin()
+  animation_commands.reverse(t!.d, 1)
+  keep(t!)
+  t!.d.selected = 1
+  t!.d.selected_frame = 1
+  other: !animations.Animations = start()
+  other!.names[0] = start().names[1]
+  other!.names[1] = start().names[0]
+  animation_document.open(t!.d, other, true)
+  selected := t.d.selected_frame or 99
+  $.assert(t.d.selected == 0 and selected == 1, "it has another place")
+  animation_document.undo(t!.d)
+  $.assert(not animation_document.keep(t!.d, t!.history), "and no history")
+  t!.d.selected = 1
+  animation_document.open(t!.d, { count = 1 }, true)
+  selected = t.d.selected_frame or 99
+  $.assert(t.d.selected == 0 and selected == 99, "without frames none is selected")
+end
+another_file_from_outside()
+
+-- 340 frames and 2. A copy of the first has room twice.
+fn a_full_file()
+  t: !Hand = begin()
+  animations.insert_frames(t!.d.animations, 0, 0, 337)
+  for _i in 0 as u32..<3 do
+    animation_commands.duplicate(t!.d, 0)
+    keep(t!)
+  end
+  $.assert(t.d.animations.count == 4 and t.d.animations.frame_count == 1022, "a third copy has no room")
+end
+a_full_file()
+
+$.print("whole animations are changed as they should be")

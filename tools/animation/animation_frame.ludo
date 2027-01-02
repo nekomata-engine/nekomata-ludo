@@ -1,9 +1,12 @@
 -- What the Animation tab does in each frame beside its input and its drawing, while it is shown. tools.ludo makes these
--- calls: `look` once a second and where it is needed at once, then the tab's input, and `finish`.
+-- calls: `look` once a second and where it is needed at once, then the tab's input, `keep_history` where there is
+-- something to keep, and `finish`.
 
 use "../editors.ludo"
 use "./animation_band.ludo"
+use "./animation_document.ludo"
 use "./animation_editor.ludo"
+use "./animation_rows.ludo"
 use "./animation_sheet.ludo"
 use "./animation_text.ludo"
 
@@ -16,8 +19,21 @@ pub fn look(open: !editors.Editors, folder: $.storage.Folder)
   animation_sheet.look(open!.sheet, folder)
 end
 
--- After all input, and after everything that can change the palette.
+-- The history is a value of its own, and large, so this is only called when it is to change.
+pub fn keep_history(open: !editors.Editors, history: !animation_document.History)
+  if animation_document.keep(open!.animation.document, history!) then
+    animation_rows.keep_in_view(open!.animation)
+    animation_rows.bring_into_view(open!.animation, open.animation.document.selected)
+  end
+end
+
+-- After all input, and after everything that can change the palette. What is open is saved before another file opens.
 pub fn finish(open: !editors.Editors, folder: $.storage.Folder)
+  animation_editor.save(open!.animation, folder, open!.message)
+  if i := open.animation.wanted then
+    open!.animation.wanted = none
+    animation_editor.open_file_at(open!.animation, i) if i < open.animation.files.count
+  end
   look(open!, folder) if needs_look(open) -- the input has gone to another file, or to this tab for the first time
   path := open.animation.file.path
   animation_text.follow(open!.animation.text, folder, path.view())
