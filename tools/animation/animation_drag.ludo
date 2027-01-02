@@ -30,13 +30,31 @@ pub type Drag = struct
   place:   usize = 0 -- its frame that was pressed, from 0
   from_ms: u32 = 0 -- its time at the press
   from_x:  f32 = 0.0 -- where that was
+  last:    $.vec2 = $.vec2(0.0, 0.0) -- where the pointer was in the last frame of it
   turns:   u32 = 0 -- a press on the same block is the second of a double click for so many frames
 end
 
 -- To be called once the press has selected the row.
 pub fn hear(open: !editors.Editors, w: controls.Window)
   open!.animation.drag.turns -= 1 if open.animation.drag.turns > 0
-  press(open!, w) if w.pressed
+  if w.pressed then
+    end_unheard(open!, w)
+    press(open!, w)
+  end
+  go_on(open!, w)
+end
+
+-- A new press while there is a drag: no frame heard how that ended. Otherwise its change would stay open, and all
+-- other editing would wait. It ends where the pointer was last.
+fn end_unheard(open: !editors.Editors, w: controls.Window)
+  before: !controls.Window = w
+  before!.pointer = open.animation.drag.last
+  before!.held = false
+  go_on(open!, before)
+end
+
+fn go_on(open: !editors.Editors, w: controls.Window)
+  open!.animation.drag.last = w.pointer
   drag := open.animation.drag
   if drag.kind == Kind.edge then
     change_time(open!, w, drag)
@@ -56,6 +74,7 @@ fn press(open: !editors.Editors, w: controls.Window)
   before := open.animation.drag
   open!.animation.drag = {}
   return unless number := animation_rows.row_under(open.animation, w)
+  animation_document.select(open!.animation.document, number) -- where the end of a drag selected another
   track := animation_layout.track(animation_layout.row(number - open.animation.first_row))
   return if not controls.is_under_pointer(w, track)
   it     := open.animation.document.animations.animations[number]
