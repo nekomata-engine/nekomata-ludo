@@ -103,6 +103,13 @@ const char *rooftops(void);
    .            see-through, and s too, whose colour is its red */
 #define PICTURE "picture\n"
 
+/* SHADES "300" has 300 colours in as many columns and rows: shade n, which is 0x400000 + n, is in n
+   + 1 pixels, and the rest is see-through. */
+#define SHADES "shades "
+
+/* "all unlike" is 60 by 60 pixels, no two of one colour: from 0x800000 on. */
+#define ALL_UNLIKE "all unlike"
+
 /* The sheet of Rooftops, as it is there: two cells of 16 by 16, which are its cat. */
 #define ROOFTOPS_CAT                                                                               \
     PICTURE "b.....b..b....b.b.....b..b....b.\n"                                                   \

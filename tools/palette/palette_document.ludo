@@ -116,6 +116,11 @@ end
 -- Commands
 -- ---------------------------------------------------------------------------
 
+-- Has it written as it is, which is no step.
+pub fn save_as_it_is(d: !Document)
+  d!.is_unsaved = true if d.can_change
+end
+
 pub fn set_colour(d: !Document, slot: usize, colour: u32)
   is_alone := begin_change(d!)
   return if not d.is_changing

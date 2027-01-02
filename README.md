@@ -29,6 +29,11 @@ Clone this repository, and give the tools the folder that has your game's `palet
 ludo tool tools.ludo my_game/
 ```
 
+A game without a `palette.ludo` gets a first palette from the colours of its PNGs, those in `libs/` left out.
+Pico-8's colours have their usual names, and any other is `colour_` and its number. With more than 256
+colours it takes the 256 used most, and without a PNG it is Pico-8's sixteen. Nothing is written until you
+press *Make the file* or change something.
+
 The tab *Palette* shows each slot with its name, its colour and, in a band at its right, its painted
 colour. A click selects one. To give it another colour, click the hex value, type six digits and press
 Enter. Escape leaves the colour as it was.
@@ -48,7 +53,9 @@ that still have the old one, and the game goes on as it was until you have chang
 
 Beside the swatches is a sprite of one of the game's PNGs, as it was painted and with the palette. Arrows
 go to the next one, a click on a pixel selects its colour, and a red cross is on each pixel whose colour the
-palette does not have. The PNGs are never written.
+palette does not have. The PNGs are never written. Below it are the colours of all the PNGs that are off the
+palette, each with a button that adds it as a slot. A colour that you paint while the tools are open is there soon
+after you save the PNG.
 
 Each change is saved at once, and on Linux a game that runs beside the tools takes it on. Ctrl+Z takes back
 one change after the other, and saves too. When the file cannot be written, the tab says *not saved* and
@@ -57,7 +64,7 @@ keeps the change, and the next one is saved with it.
 You can edit `palette.ludo` in a text editor at the same time. The file on the disk always wins: within a
 second the tab shows what you saved there and says that it read the file again. A change that was not
 finished or not saved in the tools is dropped, and Ctrl+Z starts afresh. A file that you delete is not
-written again.
+written again by itself: the tab shows a first palette in its place.
 
 The tools read the form that [`nekomata.ludo`](libs/nekomata/nekomata.ludo) shows for a palette, with any
 spacing and with comments. They write the whole file, in the spacing of that form and without the comments. A

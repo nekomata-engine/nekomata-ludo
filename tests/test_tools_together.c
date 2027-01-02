@@ -24,6 +24,7 @@ static const ludo_key alt_right[] = {LUDO_KEY_LEFT_ALT, LUDO_KEY_RIGHT};
 #define DELETE 1190, 580
 #define INSERT 1070, 580
 #define NEXT_SPRITE 840, 310
+#define ADD_COLOUR 640, 524
 /* A hand of tools_play.h at one of these. */
 #define ON(hand, ...) hand(__VA_ARGS__)
 
@@ -137,6 +138,30 @@ static void check_a_dials_drag_is_heard_by_nothing_else(void) {
     LUDO_CHECK(strstr(left_behind.palette, "painted = 0x1d2b53, colour = 0x832b53") != NULL);
 }
 
+/* The colour that is off the palette is added once, and what was typed is not entered. */
+static void check_a_colour_is_added_while_a_field_is_open(void) {
+    const file_change folder[] = {ROOFTOPS, THE_LIBRARY, {.path = "a.png", .text = PICTURE "x\n"}};
+    static const held script[] = {ON(CLICK, HEX), TYPE("111111"), ON(CLICK, ADD_COLOUR),
+                                  TYPE("222222"), KEYS(enter)};
+    const char *const shows[] = {in_frame(2, HEX_IS_OPEN),
+                                 in_frame(5, written("slot 11 of 11", 890, 126, 16, TEXT))};
+    const play how = tab_play(script, COUNT(script), 8, folder, COUNT(folder), shows, 2);
+    LUDO_CHECK(never_does("tools.ludo", how, in_frame(5, HEX_IS_OPEN)));
+    LUDO_CHECK(left_behind.writes == 1 && strstr(left_behind.palette, "111111") == NULL);
+    LUDO_CHECK(strstr(left_behind.palette, "painted = 0x00aa33, colour = 0x00aa33") != NULL);
+}
+
+/* A swatch that is let go on the button adds nothing, and neither does a press that began
+ * elsewhere. */
+static void check_a_slots_drag_adds_no_colour(void) {
+    const file_change folder[] = {ROOFTOPS, THE_LIBRARY, {.path = "a.png", .text = PICTURE "x\n"}};
+    static const held script[] = {ON(PRESS, BLACK), ON(PRESS, ADD_COLOUR), ON(POINT, ADD_COLOUR),
+                                  PRESS(700, 680),  ON(POINT, ADD_COLOUR), WAIT(1)};
+    const play how = tab_play(script, COUNT(script), 6, folder, COUNT(folder), NULL, 0);
+    LUDO_CHECK(plays(&how));
+    LUDO_CHECK(left_behind.writes == 0);
+}
+
 /* ---- What the dials remember ---------------------------------------------------------------- */
 
 /* The hue, as the first dial says it. */
@@ -200,6 +225,8 @@ int main(int argc, char **argv) {
     check_a_pixel_is_picked_while_a_number_is_typed();
     check_a_slots_drag_is_heard_by_nothing_else();
     check_a_dials_drag_is_heard_by_nothing_else();
+    check_a_colour_is_added_while_a_field_is_open();
+    check_a_slots_drag_adds_no_colour();
     check_a_hue_goes_with_its_slot();
     check_no_slot_gets_the_hue_of_another();
     if (ludo_test_failures != 0) {

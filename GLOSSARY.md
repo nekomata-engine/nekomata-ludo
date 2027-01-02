@@ -15,7 +15,13 @@ _Avoid_: slot alone (a place for saved bytes, in ludo)
 The colour that a palette slot has in the PNGs. A palette slot without one is for code only.
 
 **Off-palette pixel**:
-A pixel whose colour is no palette slot's painted colour. It is drawn as it was painted.
+A pixel whose colour is no palette slot's painted colour. It is drawn as it was painted. Its colour is *off the
+palette*.
+
+**First palette**:
+The one that the tools window makes for a game that has no `palette.ludo`: from the colours of its PNGs, or
+Pico-8's sixteen. It is no file until the author changes it or asks for the file.
+_Avoid_: default palette
 
 **Colour ramp**:
 A run of neighbouring palette slots whose colours step evenly from the first to the last.

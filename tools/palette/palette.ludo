@@ -106,15 +106,17 @@ end
 
 -- `colour_` and this number, or the next one that no slot has.
 pub fn free_name(p: Palette, number: usize) -> TextBuf[LONGEST_NAME]
+  free := number
+  while _taken := find(p, numbered_name(free).view()) do
+    free += 1
+  end
+  numbered_name(free)
+end
+
+pub fn numbered_name(number: usize) -> TextBuf[LONGEST_NAME]
   name: !TextBuf[LONGEST_NAME] = {}
   room: ![LONGEST_NAME]u8 = { [_] = 0 }
-  free := number
-  name!.append(format(room!, "colour_{}", free))
-  while _taken := find(p, name.view()) do
-    free += 1
-    name!.clear()
-    name!.append(format(room!, "colour_{}", free))
-  end
+  name!.append(format(room!, "colour_{}", number))
   name
 end
 

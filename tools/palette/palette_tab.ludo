@@ -4,6 +4,8 @@ use "../editors.ludo"
 use "../window/controls.ludo"
 use "../window/keys.ludo"
 use "../window/theme.ludo"
+use "./first_palette.ludo"
+use "./off_palette.ludo"
 use "./palette.ludo"
 use "./palette_dials.ludo"
 use "./palette_document.ludo"
@@ -25,6 +27,8 @@ pub fn hear(open: !editors.Editors, w: !controls.Window)
   palette_name.hear(open!, w!)
   palette_dials.hear(open!, w!)
   preview.hear(open!, w!)
+  first_palette.hear(open!, w)
+  off_palette.hear(open!, w)
   hear_shortcuts(open!) if not w.is_typing
   if i := slot_under(open.palette.document.palette.count, w) then
     if w.pressed then
@@ -66,6 +70,8 @@ pub fn draw(open: editors.Editors, w: controls.Window, screen: !Target)
     palette_slots.draw(open.palette, w, screen!)
     palette_dials.draw(open.palette, w, screen!)
   end
+  first_palette.draw(open, w, screen!) if open.palette.state == palette_editor.State.missing
+  off_palette.draw(open, w, screen!)
   preview.draw(open.preview, w, screen!)
   draw_warning(screen!) if not open.palette.has_library
 end

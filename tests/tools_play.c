@@ -77,9 +77,45 @@ static uint32_t pixel_of(uint8_t letter) {
     return 0;
 }
 
+static ludo_decode_status decode_shades(void *context, ludo_image_id image, const uint8_t *digits,
+                                        size_t length) {
+    size_t wide = 0;
+    for (size_t i = 0; i < length; i++) {
+        wide = wide * 10 + (size_t)(digits[i] - '0');
+    }
+    if (stub->resize_image(context, image, (int32_t)wide, (int32_t)wide) != LUDO_RESIZED) {
+        return LUDO_DECODE_NO_MEMORY;
+    }
+    uint32_t *pixels = stub->get_pixels(context, image);
+    for (size_t i = 0; i < wide * wide; i++) {
+        const size_t shade = i % wide;
+        pixels[i] = i / wide <= shade ? 0xff400000u + (uint32_t)shade : 0;
+    }
+    return LUDO_DECODE_OK;
+}
+
+static ludo_decode_status decode_all_unlike(void *context, ludo_image_id image) {
+    enum { WIDE = 60 };
+    if (stub->resize_image(context, image, WIDE, WIDE) != LUDO_RESIZED) {
+        return LUDO_DECODE_NO_MEMORY;
+    }
+    uint32_t *pixels = stub->get_pixels(context, image);
+    for (uint32_t i = 0; i < WIDE * WIDE; i++) {
+        pixels[i] = 0xff800000u + i;
+    }
+    return LUDO_DECODE_OK;
+}
+
 static ludo_decode_status decode_image(void *context, ludo_image_id image, const uint8_t *bytes,
                                        size_t length) {
     const size_t head = sizeof PICTURE - 1;
+    const size_t shades = sizeof SHADES - 1;
+    if (length > shades && memcmp(bytes, SHADES, shades) == 0) {
+        return decode_shades(context, image, bytes + shades, length - shades);
+    }
+    if (length == sizeof ALL_UNLIKE - 1 && memcmp(bytes, ALL_UNLIKE, length) == 0) {
+        return decode_all_unlike(context, image);
+    }
     if (length <= head || memcmp(bytes, PICTURE, head) != 0) {
         return stub->decode_image(context, image, bytes, length);
     }
