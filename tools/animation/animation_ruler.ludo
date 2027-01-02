@@ -1,12 +1,28 @@
--- The ruler over the rows: the time in milliseconds.
+-- The ruler over the rows: the time in milliseconds. The wheel over it and the rows zooms and scrolls their time axis.
 
+use "../editors.ludo"
 use "../window/controls.ludo"
+use "../window/keys.ludo"
 use "../window/theme.ludo"
 use "./animation_layout.ludo"
 use "./timeline.ludo"
 
 const STEPS: [10]f64 = { 10.0, 20.0, 50.0, 100.0, 200.0, 500.0, 1000.0, 2000.0, 5000.0, 10000.0 }
 const NARROWEST: f64 = 60.0 -- between two marks, in pixels
+const SCROLL: f64 = 60.0 -- pixels for each notch of the wheel
+
+-- While a name is typed, the blocks stay under it.
+pub fn hear(open: !editors.Editors, w: controls.Window)
+  return if w.is_typing or not controls.is_hovered(w, animation_layout.TIME_AREA)
+  turned := $.input.scroll()
+  if keys.is_shift_down() then
+    along := turned.y
+    along = turned.x if along == 0.0 -- some systems turn the wheel sideways for Shift
+    timeline.scroll_by(open!.animation.timeline, along as f64 * SCROLL) if along != 0.0
+  elseif turned.y != 0.0 then
+    timeline.zoom(open!.animation.timeline, -turned.y as f64, (w.pointer.x - animation_layout.RULER.x) as f64)
+  end
+end
 
 fn step_of(t: timeline.Timeline) -> f64
   for step in STEPS do

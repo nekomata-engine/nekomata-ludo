@@ -27,6 +27,8 @@ ludo at the same time.
   and each part has a file with its input and its drawing: `animation_files.ludo` the list, `animation_band.ludo` what
   plays, `animation_actions.ludo` the buttons that change whole animations, `animation_name.ludo` a name that is
   typed, `animation_ruler.ludo`, `animation_rows.ludo`, `animation_blocks.ludo` the blocks of a row,
+  `animation_drag.ludo` what the mouse does on them, `animation_event.ludo` an animation event's name that is typed,
+  `animation_block_commands.ludo` the changes of one animation frame, `timeline.ludo` the time axis,
   `animation_sheet.ludo` the sprites and `animation_text.ludo`.
   `timeline.ludo` has the maths of the time axis.
   `tools/scan.ludo` reads the words and numbers of a file's source for both editors, and `tools/names.ludo` says

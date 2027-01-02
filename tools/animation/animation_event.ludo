@@ -1,0 +1,85 @@
+-- The name of an animation event as it is typed, over the block that has it.
+
+use "../editors.ludo"
+use "../window/controls.ludo"
+use "../window/text_field.ludo"
+use "../window/theme.ludo"
+use "./animation_block_commands.ludo"
+use "./animation_editor.ludo"
+use "./animation_layout.ludo"
+use "./animation_name.ludo"
+use "./animations.ludo"
+use "./timeline.ludo"
+
+pub type EventNaming = struct
+  field:  text_field.TextField = {}
+  number: usize = 0 -- the animation
+  place:  usize = 0 -- its frame, from 0
+end
+
+pub fn open(e: !animation_editor.AnimationEditor, number: usize, place: usize)
+  i    := e.document.animations.animations[number].first + place
+  name := animations.named(animations.event_at(e.document.animations.events, e.document.animations.event_of[i]))
+  e!.event_naming = { number = number, place = place }
+  text_field.open(e!.event_naming.field, name.text.view(), controls.LARGE)
+end
+
+fn box(e: animation_editor.AnimationEditor) -> controls.Box
+  number := e.event_naming.number
+  it     := e.document.animations.animations[number]
+  frames := e.document.animations.frames[0..<e.document.animations.frame_count]
+  left   := timeline.block_x(e.timeline, it, frames, it.first + e.event_naming.place)
+  animation_layout.event_field(animation_layout.row(number - e.first_row), left as i32 as f32)
+end
+
+-- As with an animation's name: a letter that no name can have is refused, and a name that will not do stays with its
+-- reason. An empty one takes the event away.
+pub fn hear(open: !editors.Editors, w: !controls.Window)
+  return if not open.animation.event_naming.field.is_open
+  text_field.hear(open!.animation.event_naming.field, w!, box(open.animation))
+  return if not open.animation.event_naming.field.is_open
+  while text_field.take_letter(open!.animation.event_naming.field) do
+    if reason := animations.why_no_beginning(open.animation.event_naming.field.text.view()) then
+      text_field.refuse(open!.animation.event_naming.field, reason)
+    end
+  end
+  is_entered := open.animation.event_naming.field.is_entered
+  return if not is_entered and open.animation.event_naming.field.why.len > 0
+  name   := open.animation.event_naming.field.text
+  number := open.animation.event_naming.number
+  place  := open.animation.event_naming.place
+  i      := open.animation.document.animations.animations[number].first + place
+  if reason := animations.why_no_new_event(open.animation.document.animations, i, name.view()) then
+    text_field.complain(open!.animation.event_naming.field, reason)
+  elseif is_entered and animation_editor.may_change(open.animation, open!.message) then
+    text_field.close(open!.animation.event_naming.field)
+    animation_block_commands.set_event(open!.animation.document, number, place, name.view())
+  end
+end
+
+-- Over the rows.
+pub fn draw(e: animation_editor.AnimationEditor, screen: !Target)
+  return if not e.event_naming.field.is_open
+  b := box(e)
+  text_field.draw(e.event_naming.field, screen!, b)
+  if e.event_naming.field.text.len == 0 then
+    controls.write(screen!, "event name", b.x + 12.0, b.y + 11.0, controls.LARGE, theme.text_muted())
+  end
+  if e.event_naming.field.why.len > 0 then
+    draw_beside(e.event_naming.field.why.view(), theme.danger(), b, screen!)
+  elseif e.event_naming.field.text.len == 0 then
+    draw_beside("Enter: no event  Esc: cancel", theme.text_dim(), b, screen!)
+  else
+    draw_beside("Enter: name  Esc: cancel", theme.text_dim(), b, screen!)
+  end
+end
+
+-- At the field's right, or at its left where the rows end too soon.
+fn draw_beside(text: []u8, colour: $.Color, field: controls.Box, screen: !Target)
+  beside := animation_layout.beside_field(field)
+  w := animation_name.beside_width(text)
+  if w > beside.w then
+    beside = { x = field.x - w, y = field.y, w = w, h = field.h }
+  end
+  animation_name.draw_beside(text, colour, beside, screen!)
+end

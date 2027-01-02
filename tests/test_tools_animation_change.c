@@ -28,8 +28,8 @@ static const ludo_key down[] = {LUDO_KEY_DOWN};
 #define SELECTED(words, i) written(words, 243, ROW(i) + 4, 16, TEXT)
 #define MODE_IS(words, i) written(words, 247, ROW(i) + 27, 8, TEXT)
 /* The field over a name, and what is at its right. */
-#define FIELD(i) outlined(237, ROW(i) + 2, 250, 30, 1, ACCENT)
-#define REFUSED(words, i) written(words, 495, ROW(i) + 13, 8, DANGER)
+#define FIELD(i) outlined(237, ROW(i) + 2, 250, 38, 1, ACCENT)
+#define REFUSED(words, i) written(words, 495, ROW(i) + 17, 8, DANGER)
 #define INTRO(words) written(words, 30, 99, 16, DIM)
 #define NOT_SAVED written("not saved", 890, 99, 16, DANGER)
 
@@ -116,7 +116,7 @@ static void check_an_animation_is_renamed(void) {
     (void)snprintf(file, sizeof file, "%.*s\"stroll\"%s", (int)(name - at), at, name + 6);
     const char *const shows[] = {
         in_frame(4, FIELD(1)),
-        in_frame(4, written("Enter: rename  Esc: cancel", 495, 297, 8, DIM)),
+        in_frame(4, written("Enter: rename  Esc: cancel", 495, 301, 8, DIM)),
         in_frame(6, SELECTED("stroll", 1)),
     };
     CAT_PLAYS(script, 8, shows, file, 1);
@@ -134,13 +134,13 @@ static void check_an_animation_is_duplicated(void) {
                                   ON(CLICK, DUP(2)) /* let go in 13 */};
     const char *const shows[] = {
         in_frame(4, FIELD(2)),
-        in_frame(4, written("walk_copy", 245, 337, 16, 0x1e1e1e)),
+        in_frame(4, written("walk_copy", 245, 341, 16, 0x1e1e1e)),
         in_frame(5, SELECTED("walk_copy", 2)),
         in_frame(5, NAME("bonk", 3)),
-        in_frame(8, written("walk_copy_2", 245, 337, 16, 0x1e1e1e)),
+        in_frame(8, written("walk_copy_2", 245, 341, 16, 0x1e1e1e)),
         in_frame(10, SELECTED("run", 2)),
         in_frame(10, NAME("walk_copy", 3)),
-        in_frame(13, written("run_copy", 245, 381, 16, 0x1e1e1e)),
+        in_frame(13, written("run_copy", 245, 385, 16, 0x1e1e1e)),
     };
     const file_change folder[] = {CAT, THE_ANIM_LIBRARY, SPRITES};
     LUDO_CHECK(tab_plays(script, COUNT(script), 14, folder, COUNT(folder), shows, COUNT(shows)));
@@ -229,7 +229,7 @@ static void check_a_name_is_refused_as_it_is_typed(void) {
         in_frame(5, REFUSED("a name has only small letters, digits and _", 1)),
         in_frame(6, REFUSED("another animation has this name", 1)),
         in_frame(7, REFUSED("another animation has this name", 1)),
-        in_frame(9, written("Enter: rename  Esc: cancel", 495, 297, 8, DIM)),
+        in_frame(9, written("Enter: rename  Esc: cancel", 495, 301, 8, DIM)),
         in_frame(10, SELECTED("idles", 1)),
     };
     const file_change folder[] = {CAT, THE_ANIM_LIBRARY, SPRITES};

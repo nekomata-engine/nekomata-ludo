@@ -8,6 +8,7 @@ use "../window/theme.ludo"
 use "./animation_actions.ludo"
 use "./animation_blocks.ludo"
 use "./animation_document.ludo"
+use "./animation_drag.ludo"
 use "./animation_editor.ludo"
 use "./animation_layout.ludo"
 use "./animations.ludo"
@@ -85,6 +86,7 @@ pub fn draw(e: animation_editor.AnimationEditor, sheet: ?nekomata.Sheet, w: cont
   playing := e.document.animations.animations[0..<e.document.animations.count]
   frames  := e.document.animations.frames[0..<e.document.animations.frame_count]
   event_of := e.document.animations.event_of[0..<frames.len]
+  grip := animation_drag.grip(e, w)
   for i in 0..<shown(playing.len, e.first_row) do
     number := e.first_row + i
     r := animation_layout.row(i)
@@ -92,8 +94,8 @@ pub fn draw(e: animation_editor.AnimationEditor, sheet: ?nekomata.Sheet, w: cont
     animation_actions.draw_row(playing[number], playing.len == 1, r, w, screen!)
     selected: ?usize = none
     selected = e.document.selected_frame if number == e.document.selected
-    animation_blocks.draw(playing, frames, event_of, e.document.animations.events, number, selected, e.timeline,
-                          e.band.time, sheet, animation_layout.track(r), screen!)
+    animation_blocks.draw(playing, frames, event_of, e.document.animations.events, number, selected, grip,
+                          e.timeline, e.band.time, sheet, animation_layout.track(r), screen!)
   end
   if slot := add_slot(playing.len, e.first_row) then
     animation_actions.draw_add(animation_layout.row(slot), w, screen!)

@@ -253,6 +253,27 @@ pub fn why_no_new_animation_name(a: Animations, renamed: ?usize, name: []u8) -> 
   return none
 end
 
+-- Why the animation frame at this place of `frames` can have no such event, or nothing. An empty one takes it away.
+pub fn why_no_new_event(a: Animations, place: usize, event: []u8) -> ?string
+  return none if event.len == 0
+  if reason := why_no_name(event) then
+    return reason
+  end
+  for i in 0..<a.count do
+    return "an animation has the constant of this event" if has_constant_of(a.names[i].text.view(), event)
+  end
+  return none if a.event_count < MOST_EVENTS
+  if _it := find_event(a, event) then
+    return none
+  end
+  had := a.event_of[place]
+  for i in 0..<a.frame_count do
+    return "the tools have room for 64 different events" if i != place and a.event_of[i] == had
+  end
+  return "the tools have room for 64 different events" if had == NO_EVENT
+  return none
+end
+
 -- For a copy of `walk` that is `walk_copy`, or `walk_copy_2` and so on where that is taken. A copy of a copy is
 -- counted on. A long name is cut, so that the ending has room.
 pub fn copy_name(a: Animations, name: []u8) -> Name

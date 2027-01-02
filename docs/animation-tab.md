@@ -9,6 +9,7 @@ once, so that the running game takes it on.
 - [Mouse and keys](#mouse-and-keys)
 - [What plays](#what-plays)
 - [The rows](#the-rows)
+- [Changing a block](#changing-a-block)
 - [Changing an animation](#changing-an-animation)
 - [Names](#names)
 - [Saving and undo](#saving-and-undo)
@@ -38,6 +39,12 @@ works, and says in red that the files will not compile.
 | Wheel over the files | Goes to more of them |
 | Click a row, or Up and Down | Selects an animation. Down on the last one brings *+ Add* into view |
 | Click a block | Selects it. A click beside the blocks selects none |
+| Drag the right edge of a block | Changes its time in steps of 10 ms, and with Shift of 1 ms |
+| Drag a block onto another | Moves it there |
+| Double click a block or its flag | Opens the name of its animation event |
+| Delete or Backspace | Deletes the selected block |
+| Wheel over the rows or the ruler | Zooms the time axis |
+| Shift and the wheel there | Scrolls the time axis |
 | Click `loop` or `once` in a row | Switches between the two |
 | Click `ren`, `dup` or `del` in a row | Renames, duplicates or deletes the animation |
 | Control+Z, or *Undo* | Takes back the last change |
@@ -63,6 +70,22 @@ see it.
 Five rows are shown, and after the last animation is one with *+ Add*. Up and Down go to the others. A block that you
 select is yellow. What is longer than the ruler is cut at its end.
 
+The wheel away from you makes all blocks wider, and the time under the pointer stays where it is. With Shift it goes to
+earlier times, and towards you to later ones. At the left end of the ruler a picture or a number that is not wholly in
+the row is left out. Where two flags are close, the name of the first ends at the second.
+
+## Changing a block
+
+- **Time.** Drag the right edge of a block. It lights up in blue where a press takes it. The time goes in steps of
+  10 ms, or of 1 ms while you hold Shift, and is 1 ms at least. The blocks after it move along.
+- **Place.** Drag a block onto another of its animation. It takes that place, and those between move up. Let go after
+  the last block to put it at the end.
+- **Animation event.** Double click a block, type the name and press Enter. Escape, or a click elsewhere, leaves it as
+  it was. An empty name takes the event away. Several blocks can have the same event.
+- **Delete** takes the selected block away. The next one is selected then.
+
+A whole drag is one step of undo, and is saved when you let go.
+
 ## Changing an animation
 
 - ***+ Add***, after the last row, adds an animation at the end. Type its name and press Enter.
@@ -84,7 +107,10 @@ with the reason beside it:
 - It has small letters, digits and `_`, begins with no digit, and has 40 letters at most.
 - No other animation of the file has it.
 - It would not have the constant of an event: with an event `step` there can be no animation `step_event`.
-- `animations` and `frames` are the names of the two lists.
+- `animations` and `frames` are the names of the two lists, and no animation can have them.
+
+An event's name follows the same rules, but several frames can have it, and `frames` is no trouble. With an animation
+`step_event` there can be no event `step`.
 
 The tab never changes your game's code. After you rename or delete an animation that the game uses, its compile errors
 in the terminal name the places.
@@ -106,7 +132,7 @@ have is left empty.
 ## Your text editor at the same time
 
 A change to the file or to `sprites.png` shows within a second. What plays goes on, and the selected animation stays
-selected. The file on the disk always wins: a name that you are typing, or a change that could not be saved, is dropped
+selected. The file on the disk always wins: a name that you are typing, a drag, or a change that could not be saved, is dropped
 then, and a message says so. When the open file is deleted, the one beside it opens.
 
 ## A file that is read-only
